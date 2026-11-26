@@ -115,8 +115,32 @@ def drop_outlines(P, UV, groups, mats, texs):
     return {mc: [t for t in ts if (mc, t) not in drop] for mc, ts in groups.items()}
 
 
-def convert(data, out, base, sub, name):
-    read_skeleton(os.path.join(data, 'skeletons', 'thps5_human.ske.xbx'))	# sanity: THUG data present
+def longer_arms(P, pos, f):
+    """Lengthen and thicken arms that came out short and thin (The Warriors
+    mods, Marcus 2026-11-26: "baby arms"). Past the elbow joint the arm is
+    stretched along X by f; the upper arm gets a little more girth and the
+    forearm and hand more, round each arm's own axis."""
+    ex = abs(pos['Bone_Forearm_L'][0])
+    sx = abs(pos['Bone_Bicep_L'][0]) + 2.0
+    P = P.copy()
+    for side in (1, -1):
+        x = P[:, 0] * side
+        arm = (x > sx) & (P[:, 1] > 45)
+        if not arm.any():
+            continue
+        cy = np.median(P[arm & (x > ex), 1]); cz = np.median(P[arm & (x > ex), 2])
+        t = np.clip((x - sx) / max(ex - sx, 1e-3), 0, 1)
+        g = 1.0 + 0.08 * t + 0.07 * np.clip((x - ex) / 2.0, 0, 1)	# girth: 1 at the shoulder, 1.15 past the elbow
+        g = np.where(arm, g, 1.0)
+        P[:, 1] = np.where(arm, cy + (P[:, 1] - cy) * g, P[:, 1])
+        P[:, 2] = np.where(arm, cz + (P[:, 2] - cz) * g, P[:, 2])
+        far = arm & (x > ex)
+        P[:, 0] = np.where(far, side * (ex + (x - ex) * f), P[:, 0])
+    return P
+
+
+def convert(data, out, base, sub, name, arms=None):
+    _, skel = read_skeleton(os.path.join(data, 'skeletons', 'thps5_human.ske.xbx'))	# sanity: THUG data present
     mats, meshes = TF.read_skin(base + '.skin.wpc')
     texs = TF.read_tex(base + '.tex.wpc')
     P = []; N = []; UV = []; W = []; BI = []
@@ -131,6 +155,8 @@ def convert(data, out, base, sub, name):
         groups.setdefault(m['mat'], []).extend(tuple(i + n0 for i in t) for t in tris_of(m['idx']))
         n0 += len(v)
     P = np.concatenate(P); N = np.concatenate(N); UV = np.concatenate(UV).astype(np.float64)
+    if arms:
+        P = longer_arms(P, skel, arms)
     groups = {mc: ts for mc, ts in drop_outlines(P, UV, groups, mats, texs).items() if ts}
     if len(P) > 65535:
         raise ValueError('%s: too many vertices' % name)

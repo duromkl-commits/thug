@@ -35,7 +35,6 @@ L = [
     ('Grind Session Characters/Grind Session Characters/Skaters/Grind Session Characters/Rex/Rex_GrindSession', 'rt_rex', 'Rex', 0, None, ''),
     ('Grind Session Characters/Grind Session Characters/Skaters/Grind Session Characters/Skator/Skator_GrindSession', 'rt_skator', 'Skator', 0, None, ''),
     ('Grind Session Characters/Grind Session Characters/Skaters/Grind Session Characters/Stanley/Stanley_GrindSession', 'rt_stanley', 'Stanley', 0, None, ''),
-    ('Grind Session Characters/Grind Session Characters/Skaters/Grind Session Characters/Stinger/Stinger_GrindSession', 'rt_stinger', 'Stinger', 0, None, ''),
     ('Grind Session Characters/Grind Session Characters/Skaters/Grind Session Characters/Willy Santos/WillySantos_GrindSession', 'rt_willy_santos', 'Willy Santos', 0, None, ''),
     ('J.C. Denton/JC Denton/denton', 'rt_j_c_denton', 'J.C. Denton', 0, None, ''),
     ('Jill Valentine (PS1)/Jill Valentine (PS1)/JillSandwich_fixes', 'rt_jill_valentine', 'Jill Valentine', 1, None, ''),
@@ -73,47 +72,19 @@ L = [
     ('Tiny Hawk (Tony Hawks Project 8)/Tiny Hawk/TinyHawk', 'rt_tiny_hawk', 'Tiny Hawk', 0, 0.6, 'tiny_hawk'),
     ('Tommy Vercetti/Tommy Vercetti/tommyvercetti', 'rt_tommy_vercetti', 'Tommy Vercetti', 0, None, ''),
     ('Too Much Coffee Man (Half-Life Deathmatch)/Too Much Coffee Man Half Life/tmcmhalflife', 'rt_too_much_coffee_man', 'Too Much Coffee Man', 0, None, ''),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/1 - Wasa B/Skater_WasaB', 'rt_wasa_b', 'Wasa B', 0, None, 'wasab_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/1 - Wasa B/Wasa B B/Skater_WasaB_B', 'rt_wasa_b_2', 'Wasa B', 0, None, 'wasab_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/1 - Wasa B/Wasa B C/Skater_WasaB_C', 'rt_wasa_b_3', 'Wasa B', 0, None, 'wasab_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/1 - Wasa B/Wasa B D/Skater_WasaB_D', 'rt_wasa_b_4', 'Wasa B', 0, None, 'wasab_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/1 - Wasa B/Wasa B E/Skater_WasaB_E', 'rt_wasa_b_5', 'Wasa B', 0, None, 'wasab_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/2 - Roxie/Skater_Roxie', 'rt_roxie', 'Roxie', 1, None, 'roxie_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/2 - Roxie/Roxie B/Skater_Roxie_B', 'rt_roxie_2', 'Roxie', 1, None, 'roxie_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/2 - Roxie/Roxie C/Skater_Roxie_C', 'rt_roxie_3', 'Roxie', 1, None, 'roxie_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/2 - Roxie/Roxie D/Skater_Roxie_D', 'rt_roxie_4', 'Roxie', 1, None, 'roxie_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/2 - Roxie/Roxie E/Skater_Roxie_E', 'rt_roxie_5', 'Roxie', 1, None, 'roxie_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/3 - Lunk/skater_lunk', 'rt_lunk', 'Lunk', 0, None, 'lunk_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/3 - Lunk/Lunk B/Skater_Lunk_B', 'rt_lunk_2', 'Lunk', 0, None, 'lunk_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/3 - Lunk/Lunk C/Skater_Lunk_C', 'rt_lunk_3', 'Lunk', 0, None, 'lunk_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/3 - Lunk/Lunk D/Skater_Lunk_D', 'rt_lunk_4', 'Lunk', 0, None, 'lunk_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/3 - Lunk/Lunk E/Skater_Lunk_E', 'rt_lunk_5', 'Lunk', 0, None, 'lunk_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/4 - Vixen/skater_vixen', 'rt_vixen', 'Vixen', 1, None, 'vixen_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/4 - Vixen/Vixen B/skater_vixen_b', 'rt_vixen_2', 'Vixen', 1, None, 'vixen_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/4 - Vixen/Vixen C/skater_vixen_c', 'rt_vixen_3', 'Vixen', 1, None, 'vixen_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/4 - Vixen/Vixen D/skater_vixen_d', 'rt_vixen_4', 'Vixen', 1, None, 'vixen_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/4 - Vixen/Vixen E/skater_vixen_e', 'rt_vixen_5', 'Vixen', 1, None, 'vixen_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/5 - Stig/skater_stig', 'rt_stig', 'Stig', 0, None, 'stig_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/5 - Stig/Stig B/skater_stig_b', 'rt_stig_2', 'Stig', 0, None, 'stig_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/5 - Stig/Stig C/skater_stig_c', 'rt_stig_3', 'Stig', 0, None, 'stig_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/5 - Stig/Stig D/skater_stig_d', 'rt_stig_4', 'Stig', 0, None, 'stig_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/5 - Stig/Stig E/skater_stig_e', 'rt_stig_5', 'Stig', 0, None, 'stig_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/6 - Rica/skater_rica', 'rt_rica', 'Rica', 1, None, 'rica_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/6 - Rica/Rica B/skater_rica_b', 'rt_rica_2', 'Rica', 1, None, 'rica_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/6 - Rica/Rica C/skater_rica_c', 'rt_rica_3', 'Rica', 1, None, 'rica_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/6 - Rica/Rica D/skater_rica_d', 'rt_rica_4', 'Rica', 1, None, 'rica_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/6 - Rica/Rica E/skater_rica_e', 'rt_rica_5', 'Rica', 1, None, 'rica_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/7 - Ice Mocha/Skater_IceMocha', 'rt_ice_mocha', 'Ice Mocha', 1, None, 'icemocha_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/7 - Ice Mocha/Ice Mocha B/Skater_IceMocha_b', 'rt_ice_mocha_2', 'Ice Mocha', 1, None, 'icemocha_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/7 - Ice Mocha/Ice Mocha C/Skater_IceMocha_c', 'rt_ice_mocha_3', 'Ice Mocha', 1, None, 'icemocha_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/7 - Ice Mocha/Ice Mocha D/Skater_IceMocha_d', 'rt_ice_mocha_4', 'Ice Mocha', 1, None, 'icemocha_voice'),
-    ('Whirl Tour Model Pack/Skaters/Whirl Tour/7 - Ice Mocha/Ice Mocha E/Skater_IceMocha_e', 'rt_ice_mocha_5', 'Ice Mocha', 1, None, 'icemocha_voice'),
 ]
+
+# Arms stretched past the elbow (and thickened), thaw_to_thug.longer_arms:
+# The Warriors' arms came out short and thin (Marcus 2026-11-26)
+ARMS = {'rt_fox': 1.2, 'rt_snow': 1.2, 'rt_swan': 1.2, 'rt_vermin': 1.2}
 
 if __name__ == '__main__':
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import thaw_to_thug
     data, out, mods = sys.argv[1:4]
+    only = set(sys.argv[4:])	# optional: just these keys
     for path, key, *_ in L:
-        nv, nt, a, b = thaw_to_thug.convert(data, out, os.path.join(mods, path), 'rethawed/mods', key)
+        if only and key not in only:
+            continue
+        nv, nt, a, b = thaw_to_thug.convert(data, out, os.path.join(mods, path), 'rethawed/mods', key, arms=ARMS.get(key))
         print('%-26s %5d v %5d t  h %.1f' % (key, nv, nt, b[1] - a[1]))
