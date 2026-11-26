@@ -19,6 +19,7 @@ int  cm_open( const char *path );
 #endif
 int  cm_read( short *out, int frames );		/* frames decoded, 0 at the end */
 void cm_close( void );
+int  cm_seek( unsigned int frame );	/* jump to a 48 kHz frame, 1 if done */
 
 /* Soundtrack (custom_music.cpp). */
 

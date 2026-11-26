@@ -79,6 +79,11 @@ extern "C" void vita_log_printf( const char *sys, const char *fmt, ... );
 #define TEST_FROM_CD 0
 #define WAIT_AFTER_STOP_STREAM		0		// Set to 1 if we need to wait for stream to clear after stopping a stream
 
+#ifdef THUG_DESKTOP
+unsigned int	PCMAudio_DesktopTell( void );		// Vita/p_music.cpp
+void			PCMAudio_DesktopSeek( unsigned int t );
+#endif
+
 namespace Pcm
 {
 
@@ -222,9 +227,69 @@ uint32 GenerateUniqueID(uint32 id)
 	return id;
 }
 
+#ifdef THUG_DESKTOP
+// Music continuity (Marcus 2026-11-26): whatever stops the soundtrack
+// (cutscenes, saves, movies, menus) leaves the song and the place it was at;
+// the next time a song is picked, that one carries on from there instead.
+// Only a song ending, a skip or a playlist change moves to another song.
+// Level loads pause the music rather than stop it (UsingCD below).
+static char			s_reprise_nom[ MAX_TRACKNAME_STRING_LENGTH ] = "";
+static unsigned int	s_reprise_pos = 0;
+static int			s_pause_chargement = 0;	// frames since the last load (0 = no load pause)
+
+static void reprise_note( void )
+{
+	if ( gMusicStreamType != MUSIC_STREAM_TYPE_NONE || gCurrentTrackList != TRACKLIST_PERM || !gTrackName[0] )
+		return;
+	if ( PCMAudio_GetMusicStatus( ) != PCM_STATUS_RUNNING )
+		return;
+	Mdl::Skate *skate_mod = Mdl::Skate::Instance();
+	if ( skate_mod && skate_mod->GetGameMode( ) && skate_mod->GetGameMode( )->IsFrontEnd( ) )
+		return;
+	strncpy( s_reprise_nom, gTrackName, sizeof( s_reprise_nom ) - 1 );
+	s_reprise_nom[ sizeof( s_reprise_nom ) - 1 ] = 0;
+	s_reprise_pos = PCMAudio_DesktopTell( );
+	vita_log_printf( "PCM", "music kept: %s at %u", s_reprise_nom, s_reprise_pos );
+}
+
+
+// From RandomTrackUpdate / TrackUpdate when no song plays: the kept song, if
+// it is still in the playlist and allowed.
+static bool reprise_joue( TrackList *pTrackList, bool perm )
+{
+	if ( !s_reprise_nom[0] )
+		return false;
+	char nom[ MAX_TRACKNAME_STRING_LENGTH ];
+	strcpy( nom, s_reprise_nom );
+	const unsigned int pos = s_reprise_pos;
+	s_reprise_nom[0] = 0;
+	if ( !perm )
+		return false;
+	for ( int i = 0; i < pTrackList->numTracks; i++ )
+	{
+		if ( masque_lit( pTrackList->trackForbidden, i ) || stricmp( pTrackList->trackInfo[ i ].trackName, nom ) )
+			continue;
+		PlayTrack( nom );
+		if ( PCMAudio_GetMusicStatus( ) == PCM_STATUS_RUNNING )
+		{
+			PCMAudio_DesktopSeek( pos );
+			current_music_track = i;
+			masque_met( pTrackList->trackPlayed, i );
+			vita_log_printf( "PCM", "music resumed: %s at %u", nom, pos );
+			return true;
+		}
+		return false;
+	}
+	return false;
+}
+#endif
+
 void StopMusic( void )
 {
 	if (NoMusicPlease()) return;
+#ifdef THUG_DESKTOP
+	reprise_note( );
+#endif
 	
 	// the counter has to reach SONG_UPDATE_INTERVAL before a new song is played...
 	// so resetting the counter keeps a new song from playing right away.
@@ -1242,7 +1307,15 @@ bool UsingCD( void )
 	//		Dbg_Message( "uninitialized" );
 			return ( false );
 		}
+#ifdef THUG_DESKTOP
+		// No disc to share on the PC: a load pauses the song (unpaused by
+		// Update once frames run again), it doesn't throw it away.
+		if ( !s_pause_chargement )
+			PCMAudio_Pause( true, MUSIC_CHANNEL );
+		s_pause_chargement = 1;
+#else
 		StopMusic( );
+#endif
 		StopStreams( );
 	}	
 	#endif
@@ -1254,6 +1327,15 @@ bool UsingCD( void )
 void PlayTrack( const char *filename, bool loop )
 {
 	if (NoMusicPlease()) return;
+#ifdef THUG_DESKTOP
+	{
+		// another song asked for in play: the kept one is dropped (the
+		// front end's own menu song keeps it for the level after)
+		Mdl::Skate *sk = Mdl::Skate::Instance();
+		if ( !( sk && sk->GetGameMode( ) && sk->GetGameMode( )->IsFrontEnd( ) ) )
+			s_reprise_nom[0] = 0;
+	}
+#endif
 
 	if (gMusicStreamType)
 	{
@@ -1586,6 +1668,9 @@ void SkipMusicTrack( void )
 		// will stop the current song, auto update will
 		// cause music to continue with the next track...
 		StopMusic( );
+#ifdef THUG_DESKTOP
+		s_reprise_nom[0] = 0;	// a skip moves on
+#endif
 	}
 }
 
@@ -1700,6 +1785,10 @@ void RandomTrackUpdate( void )
 
 		gMusicStreamType = MUSIC_STREAM_TYPE_NONE;		// Just in case we were playing a music stream
 		sSetCorrectMusicVolume();
+#ifdef THUG_DESKTOP
+		if ( !gMusicLooping && reprise_joue( pTrackList, gCurrentTrackList == TRACKLIST_PERM ) )
+			return;
+#endif
 
 		// Replay track if looping
 		if (gMusicLooping)
@@ -1850,6 +1939,10 @@ void TrackUpdate( void )
 
 		gMusicStreamType = MUSIC_STREAM_TYPE_NONE;		// Just in case we were playing a music stream
 		sSetCorrectMusicVolume();
+#ifdef THUG_DESKTOP
+		if ( !gMusicLooping && reprise_joue( pTrackList, trackList == TRACKLIST_PERM ) )
+			return;
+#endif
 		
 		// Replay track if looping
 		if (gMusicLooping)
@@ -1898,6 +1991,15 @@ void Update( void )
 	
 	Dbg_MsgAssert( gPcmInitialized,( "Calling Pcm::Update when PCM Audio not initialized." ));
 
+#ifdef THUG_DESKTOP
+	// A load paused the song: frames are running again, so let it go on
+	// (a few frames late, a burst of loads keeps it paused till the last).
+	if ( s_pause_chargement && ++s_pause_chargement > 10 )
+	{
+		s_pause_chargement = 0;
+		PCMAudio_Pause( sMusicIsPaused, MUSIC_CHANNEL );
+	}
+#endif
 	int err_no = PCMAudio_Update( );
 	if ( err_no != 0 )
 	{

@@ -62,6 +62,13 @@ int cm_read( short *out, int frames )
 	return (int)lu;
 }
 
+int cm_seek( unsigned int frame )
+{
+	if( !s_ouvert )
+		return 0;
+	return ma_decoder_seek_to_pcm_frame( &s_dec, (ma_uint64)frame ) == MA_SUCCESS;
+}
+
 void cm_close( void )
 {
 	if( s_ouvert )

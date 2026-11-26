@@ -114,6 +114,7 @@ static volatile bool	s_fini			= true;
 // Desktop: the song playing is a file from custom_music (custom_music.cpp),
 // decoded straight to 48 kHz stereo instead of read from music_pcm.wad.
 static volatile bool	s_perso			= false;
+static volatile unsigned int	s_perso_frames	= 0;	/* frames of the custom song handed out */
 static volatile uint32	s_prechargee	= 0;
 static volatile bool	s_a_precharger	= false;
 
@@ -298,6 +299,7 @@ static int thread_audio( SceSize, void * )
 				sceKernelUnlockMutex( s_mutex, 1 );
 				continue;
 			}
+			s_perso_frames += (unsigned int)n;
 			if( n < GRAIN )
 				memset( s_sortie + n * AUDIO_CANAUX, 0, ( GRAIN - n ) * AUDIO_CANAUX * sizeof( short ));
 			sceKernelUnlockMutex( s_mutex, 1 );
@@ -483,6 +485,7 @@ static bool demarre_perso( int i )
 	verrouille();
 	const bool ok = custom_music_open( i ) != 0;
 	s_perso = ok;
+	s_perso_frames = 0;
 	s_joue  = ok;
 	s_pause = false;
 	s_fini  = !ok;
@@ -1339,6 +1342,44 @@ bool	PCMAudio_PlayMusicTrack( const char *p_nom, bool )
 	return demarre( checksum_de_piste( p_nom ));
 }
 bool	PCMAudio_PlaySoundtrackMusicTrack( int, int )		{ return true; }
+
+#ifdef THUG_DESKTOP
+// Where the song playing is (music.cpp keeps it when something stops the
+// music, to pick the song up there again): custom songs in 48 kHz frames,
+// music_pcm.wad songs in bytes of ADPCM data (whole blocks).
+unsigned int	PCMAudio_DesktopTell( void )
+{
+	verrouille();
+	unsigned int t;
+	if( s_perso )
+		t = s_perso_frames;
+	else
+	{
+		const unsigned int pas_joues = ( s_blocs > s_bloc ) ? (unsigned int)( s_blocs - s_bloc ) * ADPCM_BLOC : 0;
+		t = ( s_pos_lue > pas_joues ) ? s_pos_lue - pas_joues : 0;
+	}
+	deverrouille();
+	return t;
+}
+
+// Right after PCMAudio_PlayMusicTrack: jump to a place PCMAudio_DesktopTell gave.
+void	PCMAudio_DesktopSeek( unsigned int t )
+{
+	verrouille();
+	if( s_perso )
+	{
+		if( cm_seek( t ))
+			s_perso_frames = t;
+	}
+	else if( t < s_pos_taille )
+	{
+		s_pos_lue = ( t / ADPCM_BLOC ) * ADPCM_BLOC;
+		s_bloc = s_blocs = 0;
+		++s_generation;
+	}
+	deverrouille();
+}
+#endif
 
 
 // Pitch in percent, as the scripts give it (100 = as recorded).
