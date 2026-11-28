@@ -2021,6 +2021,59 @@ static const char *s_portrait_scripts =
 	"desktop_toast text = <text>\n"
 	"endscript\n";
 
+// Options > Extra Games (retro_frontend.cpp): the PS1 discs in
+// roms\PlayStation, played inside THUG's window. A disc left suspended asks
+// Continue / Start Over first.
+static const char *s_extra_games_scripts =
+	"script desktop_extra_games_menu\n"
+	"if ScreenElementExists id = current_menu_anchor\n"
+	"DestroyScreenElement id = current_menu_anchor\n"
+	"endif\n"
+	"FormatText ChecksumName = title_icon \"%i_options\" i = ( THEME_PREFIXES [ current_theme_prefix ] )\n"
+	"make_new_themed_scrolling_menu title = \"EXTRA GAMES\" title_icon = <title_icon> dims = (600,237) pos = (229,80) right_bracket_z = 1\n"
+	"SetScreenElementProps { id = sub_menu event_handlers = [ { pad_back generic_menu_pad_back params = { callback = launch_setup_options_menu } } ] }\n"
+	"create_helper_text generic_helper_text\n"
+	"kill_start_key_binding\n"
+	"if NOT DesktopAddExtraGames\n"
+	"theme_menu_add_item text = \"No discs in roms PlayStation\" id = desktop_xg_none highlight_bar_scale = (2.8,0.8) centered ignore_width no_bg\n"
+	"endif\n"
+	"finish_themed_scrolling_menu bg_width = 4 time = 0.2\n"
+	"if GotParam focus_id\n"
+	"FireEvent type = focus target = sub_vmenu data = { child_id = <focus_id> }\n"
+	"endif\n"
+	"endscript\n"
+	"script desktop_extra_game_item\n"
+	"theme_menu_add_item text = <display_name> id = <item_id> highlight_bar_scale = (2.8,0.8) centered ignore_width no_bg pad_choose_script = desktop_extra_game_pick pad_choose_params = { file = <file> name = <display_name> focus_id = <item_id> }\n"
+	"endscript\n"
+	"script desktop_extra_game_pick\n"
+	"if DesktopExtraGameHasState file = <file>\n"
+	"if ScreenElementExists id = current_menu_anchor\n"
+	"DestroyScreenElement id = current_menu_anchor\n"
+	"endif\n"
+	"FormatText ChecksumName = title_icon \"%i_options\" i = ( THEME_PREFIXES [ current_theme_prefix ] )\n"
+	"make_new_themed_scrolling_menu title = \"EXTRA GAMES\" title_icon = <title_icon> dims = (600,237) pos = (229,80) right_bracket_z = 1\n"
+	"SetScreenElementProps { id = sub_menu event_handlers = [ { pad_back generic_menu_pad_back params = { callback = desktop_extra_games_menu focus_id = <focus_id> } } ] }\n"
+	"create_helper_text generic_helper_text\n"
+	"kill_start_key_binding\n"
+	"theme_menu_add_item text = <name> id = desktop_xg_title highlight_bar_scale = (2.8,0.8) centered ignore_width no_bg not_focusable\n"
+	"theme_menu_add_item text = \"Continue\" id = desktop_xg_continue highlight_bar_scale = (2.8,0.8) centered ignore_width no_bg pad_choose_script = desktop_extra_game_play pad_choose_params = { file = <file> focus_id = <focus_id> resume }\n"
+	"theme_menu_add_item text = \"Start Over\" id = desktop_xg_restart highlight_bar_scale = (2.8,0.8) centered ignore_width no_bg pad_choose_script = desktop_extra_game_play pad_choose_params = { file = <file> focus_id = <focus_id> }\n"
+	"finish_themed_scrolling_menu bg_width = 4 time = 0.2\n"
+	"FireEvent type = focus target = sub_vmenu data = { child_id = desktop_xg_continue }\n"
+	"else\n"
+	"desktop_extra_game_play file = <file> focus_id = <focus_id>\n"
+	"endif\n"
+	"endscript\n"
+	"script desktop_extra_game_play\n"
+	"if ScreenElementExists id = current_menu_anchor\n"
+	"DestroyScreenElement id = current_menu_anchor\n"
+	"endif\n"
+	"if NOT DesktopPlayExtraGame <...>\n"
+	"desktop_toast text = \"Could not start it: see thug.log\"\n"
+	"endif\n"
+	"desktop_extra_games_menu focus_id = <focus_id>\n"
+	"endscript\n";
+
 static void patch_portraits_menu( const unsigned char *qb, const std::vector<Jeton> &j, std::vector<Modif> &m )
 {
 	const uint32_t n = crc( "create_setup_options_menu" ), cible = crc( "options_credits" ), item = crc( "theme_menu_add_item" );
@@ -2032,9 +2085,10 @@ static void patch_portraits_menu( const unsigned char *qb, const std::vector<Jet
 		if( b >= j.size() || qb[j[b].pos] == T_ENDSCRIPT ) { VLOG( "MUS", "options menu: Credits not found" ); return; }
 		while( b > k && !est_nom( qb, j[b], item )) --b;
 		if( b == k ) return;
-		Ecrit w1; compile_q( w1, s_portrait_scripts );
+		Ecrit w1; compile_q( w1, s_portrait_scripts ); compile_q( w1, s_extra_games_scripts );
 		m.push_back( Modif{ j[k].pos, 0, w1.o } );
 		Ecrit w2; compile_q( w2,
+			"theme_menu_add_item { text = \"Extra Games\" id = options_desktop_extra_games pad_choose_script = options_menu_exit pad_choose_params = { new_menu_script = desktop_extra_games_menu } centered no_bg }\n"
 			"theme_menu_add_item { text = \"Build New Portraits\" id = options_desktop_portraits pad_choose_script = desktop_build_portraits centered no_bg }\n"
 			"theme_menu_add_item { text = \"Rebuild All Portraits\" id = options_desktop_portraits_all pad_choose_script = desktop_build_portraits pad_choose_params = { all } centered no_bg }\n" );
 		m.push_back( Modif{ j[b].pos, 0, w2.o } );

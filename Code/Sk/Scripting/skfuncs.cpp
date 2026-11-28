@@ -3591,6 +3591,59 @@ bool ScriptDesktopQuitGame(Script::CStruct *pParams, Script::CScript *pScript)
 	return true;
 }
 
+// Extra Games (desktop/src/retro_frontend.cpp): PS1 discs in roms\PlayStation.
+extern "C" int desktop_retro_count( void );
+extern "C" const char *desktop_retro_file( int i );
+extern "C" int desktop_retro_has_state( const char *file );
+extern "C" int desktop_retro_run( const char *file, int resume );
+
+static const char *nom_jeu( const char *f, char *b, int n )
+{
+	snprintf( b, n, "%s", f );
+	char *p = strrchr( b, '.' );
+	if ( p ) *p = 0;
+	return b;
+}
+
+// @script | DesktopAddExtraGames | desktop: runs desktop_extra_game_item once
+// per disc with file, display_name and item_id; false when there are none
+bool ScriptDesktopAddExtraGames(Script::CStruct *pParams, Script::CScript *pScript)
+{
+	const int n = desktop_retro_count();
+	for ( int i = 0; i < n; i++ )
+	{
+		char b[256];
+		Script::CStruct* pItem = new Script::CStruct;
+		pItem->AddString( Script::GenerateCRC( "file" ), desktop_retro_file( i ) );
+		pItem->AddString( CRCD(0x2ab66cb8,"display_name"), nom_jeu( desktop_retro_file( i ), b, sizeof( b ) ) );
+		pItem->AddChecksum( Script::GenerateCRC( "item_id" ), Script::GenerateCRC( desktop_retro_file( i ) ) ^ 0x5eed0004 );
+		Script::RunScript( Script::GenerateCRC( "desktop_extra_game_item" ), pItem, pScript->mpObject );
+		delete pItem;
+	}
+	return n > 0;
+}
+
+// @script | DesktopExtraGameHasState | desktop: true when the disc was left suspended
+bool ScriptDesktopExtraGameHasState(Script::CStruct *pParams, Script::CScript *pScript)
+{
+	const char *f = NULL;
+	pParams->GetString( Script::GenerateCRC( "file" ), &f, Script::NO_ASSERT );
+	return f && desktop_retro_has_state( f );
+}
+
+// @script | DesktopPlayExtraGame | desktop: plays the disc in THUG's window
+// until the player leaves; resume carries on from the suspended state
+bool ScriptDesktopPlayExtraGame(Script::CStruct *pParams, Script::CScript *pScript)
+{
+	const char *f = NULL;
+	pParams->GetString( Script::GenerateCRC( "file" ), &f, Script::NO_ASSERT );
+	if ( !f ) return false;
+	Pcm::PauseMusic( 1 );
+	const int ok = desktop_retro_run( f, pParams->ContainsFlag( Script::GenerateCRC( "resume" ) ) ? 1 : 0 );
+	Pcm::PauseMusic( 0 );
+	return ok != 0;
+}
+
 // @script | DesktopAddModelItems | desktop: runs desktop_model_item once per
 // unlocked skater, in the select screen's order, with name, display_name
 // and item_id

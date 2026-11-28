@@ -751,6 +751,7 @@ extern "C" void vglSwapBuffers( GLboolean )
 // scaling and PS2-look pass).
 static GLuint s_film_prog = 0, s_film_tex = 0;
 static int    s_film_w = 0, s_film_h = 0;
+static float  s_film_aspect = 0.0f;	// > 0: shape to show it at (emulated consoles), else w / h
 
 extern "C" void desktop_movie_frame( const unsigned char *rgba, int w, int h )
 {
@@ -825,7 +826,7 @@ extern "C" void desktop_movie_frame( const unsigned char *rgba, int w, int h )
 	glClear( GL_COLOR_BUFFER_BIT );
 	// Fit inside the render target, which the present scales to 4:3 or 16:9.
 	const float cible = desktop_ecran_43() ? 4.0f / 3.0f : 16.0f / 9.0f;
-	const float film = (float)w / (float)h;
+	const float film = s_film_aspect > 0.0f ? s_film_aspect : (float)w / (float)h;
 	float sx = 1.0f, sy = 1.0f;
 	if( film > cible ) sy = cible / film; else sx = film / cible;
 	glUseProgram( s_film_prog );
@@ -847,6 +848,15 @@ extern "C" void desktop_movie_frame( const unsigned char *rgba, int w, int h )
 	s_letterbox = false;
 	vglSwapBuffers( GL_FALSE );
 	s_letterbox = lb;
+}
+
+// Extra Games (retro_frontend.cpp): a console frame shown at the console's
+// picture shape (a PS1 512x240 frame is still 4:3 on the TV).
+extern "C" void desktop_retro_frame( const unsigned char *rgba, int w, int h, float aspect )
+{
+	s_film_aspect = aspect;
+	desktop_movie_frame( rgba, w, h );
+	s_film_aspect = 0.0f;
 }
 
 

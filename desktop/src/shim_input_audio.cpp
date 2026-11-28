@@ -64,6 +64,12 @@ extern "C" void desktop_pad_close( void )
 	s_pad = NULL;
 }
 
+// The PS / Guide button (Extra Games: hold it to come back to THUG).
+extern "C" int desktop_pad_guide( void )
+{
+	return s_pad && SDL_GameControllerGetButton( s_pad, SDL_CONTROLLER_BUTTON_GUIDE );
+}
+
 static void open_pad( void )
 {
 	if( s_pad )

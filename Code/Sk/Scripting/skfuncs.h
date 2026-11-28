@@ -151,6 +151,9 @@ bool ScriptSelectCurrentSkater(Script::CStruct *pParams, Script::CScript *pScrip
 #ifdef THUG_DESKTOP
 bool ScriptDesktopSelectSkater(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopQuitGame(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopAddExtraGames(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopExtraGameHasState(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopPlayExtraGame(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopZeroArm(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopAirFlipBail(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopAirTrickMark(Script::CStruct *pParams, Script::CScript *pScript);

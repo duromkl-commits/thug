@@ -42,7 +42,8 @@ struct DesktopConfig
 	float head_bob;			// on-foot camera bob with each step (0 = off, 1 = default)
 	float score_scale;		// goal score targets x this (1 = as shipped)
 	float time_scale;		// goal time limits x this (1 = as shipped)
-	char data_root[1024];		// folder holding "data" (default: the exe's folder)
+	char data_root[1024];
+	char ps1_bios[1024];		// Extra Games: folder with the PS1 BIOS (SCPH1001.BIN etc.)		// folder holding "data" (default: the exe's folder)
 };
 
 const DesktopConfig &desktop_config( void );

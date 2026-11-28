@@ -107,6 +107,8 @@ static const char *s_default_ini =
 	"[paths]\n"
 	"; folder that holds the game's \"data\" folder; empty = this folder\n"
 	"data=\n"
+	"; Extra Games: folder holding the PlayStation BIOS (SCPH1001.BIN, ...); empty = roms\\bios\n"
+	"ps1_bios=F:\\Games\\Emulation\\.Emulators\\DuckStation\\bios\n"
 	"\n"
 	"[debug]\n"
 	"dump_shaders=0\n"
@@ -198,6 +200,7 @@ static void parse( FILE *f )
 		else if( !strcmp( k, "dump_shaders" ))  s_cfg.dump_shaders = iv;
 		else if( !strcmp( k, "full_log" ))      s_cfg.full_log = iv;
 		else if( !strcmp( k, "data" ))          snprintf( s_cfg.data_root, sizeof( s_cfg.data_root ), "%s", v );
+		else if( !strcmp( k, "ps1_bios" ))      snprintf( s_cfg.ps1_bios, sizeof( s_cfg.ps1_bios ), "%s", v );
 	}
 }
 
@@ -214,6 +217,7 @@ const DesktopConfig &desktop_config( void )
 	s_cfg.vsync = 1;
 	s_cfg.refresh_rate = -1;
 	s_cfg.max_fps = 60;
+	snprintf( s_cfg.ps1_bios, sizeof( s_cfg.ps1_bios ), "%s", "F:\\Games\\Emulation\\.Emulators\\DuckStation\\bios" );
 	s_cfg.ssao = 1;
 	s_cfg.ssao_strength = 0.8f;
 	s_cfg.ssao_radius = 18.0f;

@@ -67,6 +67,7 @@ set(DESKTOP_SOURCES
   src/desktop_pad.cpp
   src/desktop_extras.cpp
   src/movie_player.cpp
+  src/retro_frontend.cpp
   "${THUG_SRC_ROOT}/vita/src/vita_log.c"
 )
 
