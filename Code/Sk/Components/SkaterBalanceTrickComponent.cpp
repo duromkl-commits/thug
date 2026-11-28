@@ -179,7 +179,7 @@ CBaseComponent::EMemberFunctionResult CSkaterBalanceTrickComponent::CallMemberFu
 #ifdef __PLAT_VITA__
 			// #6 : Manual = 0xef24413b, NoseManual = 0x0ac90769 (trk 1).
 			if( g_vita_trace_trk )
-				VLOG( "TRK", "equilibre DEBUT type 0x%08x t=%u", (unsigned)NewBalanceTrickType,
+				VLOG( "TRK", "balance START type 0x%08x t=%u", (unsigned)NewBalanceTrickType,
 				      (unsigned)Tmr::GetTime());
 #endif
 			
@@ -517,7 +517,7 @@ void CSkaterBalanceTrickComponent::stop_balance_trick (   )
 {
 #ifdef __PLAT_VITA__
 	if( g_vita_trace_trk && mBalanceTrickType )
-		VLOG( "TRK", "equilibre FIN type 0x%08x t=%u", (unsigned)mBalanceTrickType,
+		VLOG( "TRK", "balance END type 0x%08x t=%u", (unsigned)mBalanceTrickType,
 		      (unsigned)Tmr::GetTime());
 #endif
 	// Stops doing any balance trick.

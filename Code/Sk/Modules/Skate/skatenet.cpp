@@ -1117,7 +1117,7 @@ int	Skate::handle_change_level( Net::MsgHandlerContext* context )
 	GameNet::MsgChangeLevel* pMsg;
 	pMsg = (GameNet::MsgChangeLevel*) context->m_Msg;
 #ifdef __PLAT_VITA__
-	VLOG( "LVL", "handle_change_level : %s recu", Script::FindChecksumName( pMsg->m_Level ));
+	VLOG( "LVL", "handle_change_level: %s received", Script::FindChecksumName( pMsg->m_Level ));
 #endif
 	
 	skate->ChangeLevel( pMsg->m_Level );

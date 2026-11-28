@@ -239,7 +239,7 @@ void CWalkComponent::Update()
 			if( s_in_frame < 6 && mp_input_component )
 			{
 				CControlPad &cp = mp_input_component->GetControlPad();
-				VLOG( "WALK", "  objet 0x%08x : stick (%.2f %.2f)",
+				VLOG( "WALK", "  object 0x%08x: stick (%.2f %.2f)",
 				      (unsigned)( GetObject() ? GetObject()->GetID() : 0 ),
 				      cp.m_leftX, cp.m_leftY );
 			}

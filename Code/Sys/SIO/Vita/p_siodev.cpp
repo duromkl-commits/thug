@@ -215,7 +215,7 @@ static unsigned int pave_arriere( void )
 		SceTouchPanelInfo info;
 		if( sceTouchGetPanelInfo( SCE_TOUCH_PORT_BACK, &info ) >= 0 )
 			s_milieu = ( info.minAaX + info.maxAaX ) / 2;
-		VLOG( "PAD", "pave arriere : L2 a gauche, R2 a droite (x < %d)", s_milieu );
+		VLOG( "PAD", "rear touchpad: L2 on the left, R2 on the right (x < %d)", s_milieu );
 	}
 	SceTouchData td;
 	if( sceTouchPeek( SCE_TOUCH_PORT_BACK, &td, 1 ) < 1 )
@@ -252,7 +252,7 @@ static int ecran_coins( void )
 	{
 		s_init = true;
 		sceTouchSetSamplingState( SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START );
-		VLOG( "PAD", "ecran avant : coin bas gauche L1, bas droit R1, les deux = descente (#76)" );
+		VLOG( "PAD", "front screen: bottom left corner L1, bottom right R1, both = drop in (#76)" );
 	}
 	SceTouchData td;
 	bool g = false, d = false;
@@ -317,14 +317,14 @@ static void ecran_raccourcis( void )
 	s_fait = true;
 	if( t - g_vita_cine_vue < 500000 )
 	{
-		VLOG( "DBG", "RACCOURCI tactile refuse : cinematique en cours" );
+		VLOG( "DBG", "touch SHORTCUT refused: cutscene playing" );
 		return;
 	}
 	const char *p_scr = ( zone == 1 ) ? "cheats_menu_beat_current_goal" : "cheats_menu_advance_stage";
 	Script::CStruct *p_params = new Script::CStruct;
 	Script::SpawnScript( Script::GenerateCRC( p_scr ), p_params, NO_NAME, NULL, -1, 0, false, true, true );
 	delete p_params;
-	VLOG( "DBG", "RACCOURCI tactile : %s", p_scr );
+	VLOG( "DBG", "touch SHORTCUT: %s", p_scr );
 }
 
 int g_vita_inv_gachettes = 1;	// #59/#60 : L/R = L2/R2, pave arriere = L1/R1
@@ -477,7 +477,7 @@ static void injection_analyser( char *buf )
 				Script::SpawnScript( Script::GenerateCRC( mots[0] ), p_params,
 				                     NO_NAME, NULL, -1, 0, false, true, true );
 				delete p_params;
-				VLOG( "DBG", "qb : %s lance (%d parametres)", mots[0], nm - 1 );
+				VLOG( "DBG", "qb: %s started (%d parameters)", mots[0], nm - 1 );
 			}
 			continue;
 		}
@@ -510,11 +510,11 @@ static void injection_analyser( char *buf )
 			{
 				p_sym->mType         = ESYMBOLTYPE_INTEGER;
 				p_sym->mIntegerValue = 1;
-				VLOG( "DBG", "all_levels_unlocked = 1 : niveaux deverrouilles" );
+				VLOG( "DBG", "all_levels_unlocked = 1: levels unlocked" );
 			}
 			else
 			{
-				VLOG( "DBG", "unlock : symbole introuvable" );
+				VLOG( "DBG", "unlock: symbol not found" );
 			}
 		}
 		// « sky 0 » cesse de dessiner le ciel.
@@ -525,7 +525,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_sky = ( *q != '0' );
-			VLOG( "SCN", "ciel : %s", NxVita::g_vita_sky ? "dessine" : "COUPE" );
+			VLOG( "SCN", "sky: %s", NxVita::g_vita_sky ? "drawn" : "CUT" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -539,8 +539,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_cull = ( *q != '0' );
-			VLOG( "SCN", "culling du decor : %s",
-			      NxVita::g_vita_cull ? "actif" : "COUPE" );
+			VLOG( "SCN", "scenery culling: %s",
+			      NxVita::g_vita_cull ? "active" : "CUT" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -554,8 +554,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_hud = ( *q != '0' );
-			VLOG( "SYS", "affichage de debogage : %s",
-			      NxVita::g_vita_hud ? "actif" : "cache" );
+			VLOG( "SYS", "debug display: %s",
+			      NxVita::g_vita_hud ? "active" : "hidden" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -567,7 +567,7 @@ static void injection_analyser( char *buf )
 		        && ( p[2] == 't' || p[2] == 'T' ))
 		{
 			Nx::g_vita_pdt = 1;
-			VLOG( "PDT", "sonde armee : prochaine image" );
+			VLOG( "PDT", "probe armed: next frame" );
 			while( *p && *p != ' ' && *p != '\n' && *p != '\r' && *p != '\t' )
 				++p;
 			continue;
@@ -577,7 +577,7 @@ static void injection_analyser( char *buf )
 		        && ( p[2] == 'd' || p[2] == 'D' ))
 		{
 			VitaForceEndRun();
-			VLOG( "SYS", "fin de partie forcee" );
+			VLOG( "SYS", "game end forced" );
 			while( *p && *p != ' ' && *p != '\n' && *p != '\r' && *p != '\t' )
 				++p;
 			continue;
@@ -605,8 +605,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_occlusion = ( *q != '0' );
-			VLOG( "SCN", "occlusion : %s",
-			      NxVita::g_vita_occlusion ? "OUI" : "non" );
+			VLOG( "SCN", "occlusion: %s",
+			      NxVita::g_vita_occlusion ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -633,7 +633,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_shader_decor = ( *q >= '0' && *q <= '9' ) ? ( *q - '0' ) : 0;
-			VLOG( "SHD", "decor par shader : mode %d", NxVita::g_vita_shader_decor );
+			VLOG( "SHD", "shader scenery: mode %d", NxVita::g_vita_shader_decor );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -647,8 +647,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_dxt_align = ( *q != '0' );
-			VLOG( "TEX", "realignement DXT : %s",
-			      NxVita::g_vita_dxt_align ? "OUI" : "non" );
+			VLOG( "TEX", "DXT realignment: %s",
+			      NxVita::g_vita_dxt_align ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -662,7 +662,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Nx::g_vita_skin_gpu = ( *q != '0' );
-			VLOG( "SHD", "skinning GPU : %s", Nx::g_vita_skin_gpu ? "OUI" : "non" );
+			VLOG( "SHD", "GPU skinning: %s", Nx::g_vita_skin_gpu ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -676,7 +676,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_tri_lots = ( *q != '0' );
-			VLOG( "SCN", "lots tries : %s", NxVita::g_vita_tri_lots ? "OUI" : "non" );
+			VLOG( "SCN", "sorted batches: %s", NxVita::g_vita_tri_lots ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -690,7 +690,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_lots_transp = ( *q != '0' );
-			VLOG( "SCN", "lots translucides : %s", NxVita::g_vita_lots_transp ? "OUI" : "non" );
+			VLOG( "SCN", "translucent batches: %s", NxVita::g_vita_lots_transp ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -704,7 +704,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_lots_multi = ( *q != '0' );
-			VLOG( "SCN", "lots multi-passes : %s", NxVita::g_vita_lots_multi ? "OUI" : "non" );
+			VLOG( "SCN", "multi-pass batches: %s", NxVita::g_vita_lots_multi ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -718,8 +718,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_lots = ( *q != '0' );
-			VLOG( "SCN", "lots fusionnes : %s",
-			      NxVita::g_vita_lots ? "OUI" : "non" );
+			VLOG( "SCN", "merged batches: %s",
+			      NxVita::g_vita_lots ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -733,8 +733,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_prepasse = ( *q != '0' );
-			VLOG( "SCN", "parcours unique du monde par image : %s",
-			      NxVita::g_vita_prepasse ? "OUI" : "non (un par passe)" );
+			VLOG( "SCN", "single world walk per frame: %s",
+			      NxVita::g_vita_prepasse ? "YES" : "no (one per pass)" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -748,8 +748,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_tri_profondeur = ( *q != '0' );
-			VLOG( "SCN", "tri par profondeur des translucides marques : %s",
-			      NxVita::g_vita_tri_profondeur ? "OUI" : "non" );
+			VLOG( "SCN", "depth sort of flagged translucents: %s",
+			      NxVita::g_vita_tri_profondeur ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -761,8 +761,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_ignore_vertex_alpha = ( *q != '0' );
-			VLOG( "SCN", "alpha des sommets ignore si demande : %s",
-			      NxVita::g_vita_ignore_vertex_alpha ? "OUI" : "non" );
+			VLOG( "SCN", "vertex alpha ignored on request: %s",
+			      NxVita::g_vita_ignore_vertex_alpha ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -774,8 +774,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_sky_last = ( *q != '0' );
-			VLOG( "SCN", "ciel dessine en dernier : %s",
-			      NxVita::g_vita_sky_last ? "OUI" : "non" );
+			VLOG( "SCN", "sky drawn last: %s",
+			      NxVita::g_vita_sky_last ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -811,8 +811,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_id_debug = ( *q != '0' );
-			VLOG( "SCN", "rendu par identifiant : %s",
-			      NxVita::g_vita_id_debug ? "OUI" : "non" );
+			VLOG( "SCN", "render by id: %s",
+			      NxVita::g_vita_id_debug ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -827,8 +827,8 @@ static void injection_analyser( char *buf )
 			Nx::g_vita_trace_modeles = ( *q != '0' );
 			Nx::g_vita_trace_reset   = Nx::g_vita_trace_modeles;
 			Nx::g_vita_trace_reset_inactifs = Nx::g_vita_trace_modeles;
-			VLOG( "DRAW", "trace des modeles : %s",
-			      Nx::g_vita_trace_modeles ? "OUI" : "non" );
+			VLOG( "DRAW", "model trace: %s",
+			      Nx::g_vita_trace_modeles ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -840,8 +840,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_multitex = ( *q != '0' );
-			VLOG( "SCN", "deuxieme couche de texture : %s",
-			      NxVita::g_vita_multitex ? "OUI" : "non" );
+			VLOG( "SCN", "second texture layer: %s",
+			      NxVita::g_vita_multitex ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -855,7 +855,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_transp_flag = ( *q != '0' );
-			VLOG( "SCN", "classement par MATFLAG_TRANSPARENT : %s", NxVita::g_vita_transp_flag ? "OUI" : "non" );
+			VLOG( "SCN", "sorting by MATFLAG_TRANSPARENT: %s", NxVita::g_vita_transp_flag ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -870,7 +870,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_zwrite_transp = ( *q != '0' );
-			VLOG( "SCN", "profondeur ecrite par les translucides : %s", NxVita::g_vita_zwrite_transp ? "OUI" : "non" );
+			VLOG( "SCN", "depth written by translucents: %s", NxVita::g_vita_zwrite_transp ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -885,7 +885,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_alpha_test = ( *q != '0' );
-			VLOG( "SCN", "test alpha du materiau : %s", NxVita::g_vita_alpha_test ? "OUI" : "non" );
+			VLOG( "SCN", "material alpha test: %s", NxVita::g_vita_alpha_test ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -897,8 +897,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_force_opaque = ( *q != '0' );
-			VLOG( "SCN", "decor force en opaque : %s",
-			      NxVita::g_vita_force_opaque ? "OUI" : "non" );
+			VLOG( "SCN", "scenery forced opaque: %s",
+			      NxVita::g_vita_force_opaque ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -910,8 +910,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_mat_debug = ( *q != '0' );
-			VLOG( "SCN", "marquage multi-passes : %s",
-			      NxVita::g_vita_mat_debug ? "MAGENTA" : "coupe" );
+			VLOG( "SCN", "multi-pass marking: %s",
+			      NxVita::g_vita_mat_debug ? "MAGENTA" : "cut" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -930,23 +930,23 @@ static void injection_analyser( char *buf )
 				static unsigned long long tot[512];
 				static unsigned int       calls[512];
 				int n = vita_prof_dump( addr, tot, calls, 512 );
-				VLOG( "PROF", "=== profil : %d fonctions ===", n );
+				VLOG( "PROF", "=== profile: %d functions ===", n );
 				// Repere pour prof.py : adresse d'execution d'un symbole connu,
 				// d'ou le decalage entre l'ELF et le module charge.
-				VLOG( "PROF", "repere vita_prof_enable = 0x%08x",
+				VLOG( "PROF", "marker vita_prof_enable = 0x%08x",
 				      (unsigned int)(uintptr_t)&vita_prof_enable );
 				for( int k = 0; k < n; ++k )
 				{
 					if( tot[k] < 1000 )
 						continue;
-					VLOG( "PROF", "  0x%08x  %6llu us  %5u appels",
+					VLOG( "PROF", "  0x%08x  %6llu us  %5u calls",
 					      addr[k], tot[k], calls[k] );
 				}
 			}
 			else
 			{
 				vita_prof_enable( 1 );
-				VLOG( "PROF", "profileur ARME" );
+				VLOG( "PROF", "profiler ARMED" );
 			}
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
@@ -963,8 +963,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Nx::g_vita_lighting = ( *q != '0' );
-			VLOG( "SCN", "eclairage par sommet : %s",
-			      Nx::g_vita_lighting ? "actif" : "coupe" );
+			VLOG( "SCN", "per-vertex lighting: %s",
+			      Nx::g_vita_lighting ? "active" : "cut" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -981,11 +981,11 @@ static void injection_analyser( char *buf )
 			if(( v >= 0.2f ) && ( v <= 5.0f ))
 			{
 				NxVita::g_vita_world_zoom = v;
-				VLOG( "SCN", "zoom du rendu 3D : %.3f", v );
+				VLOG( "SCN", "3D render zoom: %.3f", v );
 			}
 			else
 			{
-				VLOG( "SCN", "zoom refuse (%.3f) -- garde %.3f",
+				VLOG( "SCN", "zoom refused (%.3f) -- keeping %.3f",
 				      v, NxVita::g_vita_world_zoom );
 			}
 			// Sauter la valeur numerique pour ne pas la relire comme touches.
@@ -1015,7 +1015,7 @@ static void injection_analyser( char *buf )
 			if( p_sk )
 			{
 				p_sk->SetVel( Mth::Vector( 0.0f, 0.0f, 0.0f ));
-				VLOG( "DBG", "skater arrete" );
+				VLOG( "DBG", "skater stopped" );
 			}
 		}
 		// " pos " : position et cap du skater ; " tp X Y Z CAP " : l'y poser.
@@ -1029,11 +1029,11 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			Obj::CSkater *p_sk = Mdl::Skate::Instance()->GetLocalSkater();
 			if( !p_sk )
-				VLOG( "DBG", "pos/tp : pas de skater" );
+				VLOG( "DBG", "pos/tp: no skater" );
 			else if( !tp )
 			{
 				const Mth::Vector &v = p_sk->GetPos();
-				VLOG( "DBG", "skater en %.1f %.1f %.1f cap %.1f", v[X], v[Y], v[Z], p_sk->VitaCap());
+				VLOG( "DBG", "skater at %.1f %.1f %.1f heading %.1f", v[X], v[Y], v[Z], p_sk->VitaCap());
 			}
 			else
 			{
@@ -1045,7 +1045,7 @@ static void injection_analyser( char *buf )
 					while( *q && *q != ' ' ) ++q;
 				}
 				p_sk->VitaTeleport( Mth::Vector( c[0], c[1], c[2], 1.0f ), c[3] );
-				VLOG( "DBG", "skater pose en %.1f %.1f %.1f cap %.1f", c[0], c[1], c[2], c[3] );
+				VLOG( "DBG", "skater placed at %.1f %.1f %.1f heading %.1f", c[0], c[1], c[2], c[3] );
 			}
 			while( *q && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
@@ -1072,7 +1072,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Nx::g_vita_sonde_memoire = ( *q != '0' );
-			VLOG( "PROF", "sonde memoire : %s", Nx::g_vita_sonde_memoire ? "OUI" : "non" );
+			VLOG( "PROF", "memory probe: %s", Nx::g_vita_sonde_memoire ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1086,7 +1086,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_cull_plages = ( *q != '0' );
-			VLOG( "PROF", "culling par plage des lots multi : %s", NxVita::g_vita_cull_plages ? "OUI" : "non" );
+			VLOG( "PROF", "range culling of multi batches: %s", NxVita::g_vita_cull_plages ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1100,7 +1100,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_lots_mt = ( *q != '0' );
-			VLOG( "PROF", "lots opaques sur l'autre coeur : %s", NxVita::g_vita_lots_mt ? "OUI" : "non" );
+			VLOG( "PROF", "opaque batches on the other core: %s", NxVita::g_vita_lots_mt ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1114,7 +1114,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_listes_gxm = ( *q != '0' );
-			VLOG( "PROF", "listes de commandes GXM : %s", NxVita::g_vita_listes_gxm ? "OUI" : "non" );
+			VLOG( "PROF", "GXM command lists: %s", NxVita::g_vita_listes_gxm ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1158,8 +1158,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' ) ++q;
 			if( *q >= '0' && *q <= '9' )
 				NxVita::g_vita_ombre_region = ( *q++ != '0' ) ? 1 : 0;
-			VLOG( "OMB", "region de tuiles de la reception : %s",
-			      NxVita::g_vita_ombre_region ? "MARCHE" : "ARRET" );
+			VLOG( "OMB", "receiver tile region: %s",
+			      NxVita::g_vita_ombre_region ? "ON" : "OFF" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1170,8 +1170,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' ) ++q;
 			if( *q >= '0' && *q <= '9' )
 				NxVita::g_vita_ombre_decoupe = ( *q++ != '0' ) ? 1 : 0;
-			VLOG( "OMB", "decoupe de la reception (CLP) : %s",
-			      NxVita::g_vita_ombre_decoupe ? "MARCHE" : "ARRET" );
+			VLOG( "OMB", "receiver clip (CLP): %s",
+			      NxVita::g_vita_ombre_decoupe ? "ON" : "OFF" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1182,7 +1182,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			NxVita::g_vita_plan_loin = (float)atof( q );
-			VLOG( "SCN", "plan lointain : %.0f", NxVita::g_vita_plan_loin );
+			VLOG( "SCN", "far plane: %.0f", NxVita::g_vita_plan_loin );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1193,7 +1193,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			NxVita::g_vita_ombre_douce = (float)atof( q );
-			VLOG( "OMB", "ombre douce : %.2f texel", NxVita::g_vita_ombre_douce );
+			VLOG( "OMB", "soft shadow: %.2f texel", NxVita::g_vita_ombre_douce );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1204,7 +1204,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			NxVita::g_vita_cam_modeles = atoi( q );
-			VLOG( "CAM", "vue du decor = vue des modeles : %d", NxVita::g_vita_cam_modeles );
+			VLOG( "CAM", "scenery view = model view: %d", NxVita::g_vita_cam_modeles );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1222,7 +1222,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			g_vita_tactile = atoi( q );
-			VLOG( "PAD", "coins tactiles avant (#76) : %d", g_vita_tactile );
+			VLOG( "PAD", "front touch corners (#76): %d", g_vita_tactile );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1234,7 +1234,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			g_vita_trace_trk = atoi( q );
-			VLOG( "TRK", "trace des manuals (#6) : %d", g_vita_trace_trk );
+			VLOG( "TRK", "manual trace (#6): %d", g_vita_trace_trk );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1245,7 +1245,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			g_vita_inv_gachettes = atoi( q );
-			VLOG( "PAD", "gachettes inversees : %d", g_vita_inv_gachettes );
+			VLOG( "PAD", "triggers swapped: %d", g_vita_inv_gachettes );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1256,7 +1256,7 @@ static void injection_analyser( char *buf )
 			const bool tous = ( strncmp( p, "goals all", 9 ) == 0 );	// liste complete
 			Game::CGoalManager *gm = Game::GetGoalManager();
 			if( !gm )
-				VLOG( "GOAL", "pas de GoalManager" );
+				VLOG( "GOAL", "no GoalManager" );
 			else
 			{
 				const int n = gm->GetNumGoals();
@@ -1268,14 +1268,14 @@ static void injection_analyser( char *buf )
 					const bool a = g->IsActive(), w = g->HasWonGoal(), l = g->IsLocked();
 					na += a; nw += w; nl_ += l;
 					if( tous )
-						VLOG( "GOAL", "  objectif %08x %s : %s%s%s", (unsigned)g->GetGoalId(),
-						      Script::FindChecksumName( g->GetGoalId()), l ? "verrouille" : "libre",
-						      w ? " gagne" : "", a ? " ACTIF" : "" );
+						VLOG( "GOAL", "  goal %08x %s: %s%s%s", (unsigned)g->GetGoalId(),
+						      Script::FindChecksumName( g->GetGoalId()), l ? "locked" : "free",
+						      w ? " won" : "", a ? " ACTIVE" : "" );
 					if( a )
-						VLOG( "GOAL", "  actif %08x %s%s", (unsigned)g->GetGoalId(),
-						      Script::FindChecksumName( g->GetGoalId()), w ? " (gagne)" : "" );
+						VLOG( "GOAL", "  active %08x %s%s", (unsigned)g->GetGoalId(),
+						      Script::FindChecksumName( g->GetGoalId()), w ? " (won)" : "" );
 				}
-				VLOG( "GOAL", "chapitre %d etape %d : %d objectifs, %d actifs, %d gagnes, %d verrouilles",
+				VLOG( "GOAL", "chapter %d stage %d: %d goals, %d active, %d won, %d locked",
 				      gm->GetCurrentChapter(), gm->GetCurrentStage(), n, na, nw, nl_ );
 			}
 			p += tous ? 9 : 5;
@@ -1287,7 +1287,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			Nx::g_vita_os_persist = atoi( q );
-			VLOG( "PROF", "pose d'os persistante : %d", Nx::g_vita_os_persist );
+			VLOG( "PROF", "persistent bone pose: %d", Nx::g_vita_os_persist );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1299,7 +1299,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			Obj::g_vita_veh_sous_pas = atoi( q );
-			VLOG( "VEH", "sous-pas au-dela de 1/60 s : %d", Obj::g_vita_veh_sous_pas );
+			VLOG( "VEH", "sub-steps past 1/60 s: %d", Obj::g_vita_veh_sous_pas );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1310,7 +1310,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			Obj::g_vita_veh_log = atoi( q );
-			VLOG( "VEH", "journal vehicule : %d", Obj::g_vita_veh_log );
+			VLOG( "VEH", "vehicle log: %d", Obj::g_vita_veh_log );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1321,7 +1321,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			Nx::g_vita_differer_lib = atoi( q );
-			VLOG( "PROF", "destructions differees : %d", Nx::g_vita_differer_lib );
+			VLOG( "PROF", "deferred destructions: %d", Nx::g_vita_differer_lib );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1332,7 +1332,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' ) ++q;
 			Nx::g_vita_zw_modeles = atoi( q );
-			VLOG( "PROF", "profondeur imposee aux modeles : %d", Nx::g_vita_zw_modeles );
+			VLOG( "PROF", "depth forced on models: %d", Nx::g_vita_zw_modeles );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1343,7 +1343,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' || *q == '=' ) ++q;
 			Nx::g_vita_rigide_lum = ( atoi( q ) != 0 );
-			VLOG( "PROF", "eclairage des modeles rigides : %d", (int)Nx::g_vita_rigide_lum );
+			VLOG( "PROF", "rigid model lighting: %d", (int)Nx::g_vita_rigide_lum );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1356,7 +1356,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' || *q == '=' ) ++q;
 			Nx::g_vita_lum_instance = ( atoi( q ) != 0 );
-			VLOG( "PROF", "eclairage des rigides par instance (lpi) : %d", (int)Nx::g_vita_lum_instance );
+			VLOG( "PROF", "per-instance rigid lighting (lpi): %d", (int)Nx::g_vita_lum_instance );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1367,7 +1367,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' || *q == '=' ) ++q;
 			Nx::g_vita_lum_atomique = ( atoi( q ) != 0 );
-			VLOG( "PROF", "reeclairage par vehicule entier (lpa) : %d", (int)Nx::g_vita_lum_atomique );
+			VLOG( "PROF", "whole-vehicle relighting (lpa): %d", (int)Nx::g_vita_lum_atomique );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1378,7 +1378,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' || *q == '=' ) ++q;
 			Nx::g_vita_rigide_gpu = ( atoi( q ) != 0 );
-			VLOG( "PROF", "eclairage des modeles rigides par le GPU (rgp) : %d", (int)Nx::g_vita_rigide_gpu );
+			VLOG( "PROF", "rigid model lighting on the GPU (rgp): %d", (int)Nx::g_vita_rigide_gpu );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1389,7 +1389,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' || *q == '=' ) ++q;
 			Nx::g_vita_rejeu = atoi( q );
-			VLOG( "PROF", "rejeu des poses : %d", Nx::g_vita_rejeu );
+			VLOG( "PROF", "pose replay: %d", Nx::g_vita_rejeu );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1411,7 +1411,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' || *q == '=' ) ++q;
 			NxVita::g_vita_sprites_sans_tex = atoi( q );
-			VLOG( "PROF", "sprites sans texture : %d", NxVita::g_vita_sprites_sans_tex );
+			VLOG( "PROF", "sprites without texture: %d", NxVita::g_vita_sprites_sans_tex );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1422,7 +1422,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' || *q == '=' ) ++q;
 			Nx::g_vita_zw_peau = atoi( q );
-			VLOG( "PROF", "profondeur des translucides des personnages : %d", Nx::g_vita_zw_peau );
+			VLOG( "PROF", "character translucent depth: %d", Nx::g_vita_zw_peau );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1433,7 +1433,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' || *q == '=' ) ++q;
 			NxVita::g_vita_alpha_x2 = atoi( q );
-			VLOG( "PROF", "alpha des personnages x2 : %d", NxVita::g_vita_alpha_x2 );
+			VLOG( "PROF", "character alpha x2: %d", NxVita::g_vita_alpha_x2 );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1444,7 +1444,7 @@ static void injection_analyser( char *buf )
 			const char *q = p + 3;
 			while( *q == ' ' || *q == '=' ) ++q;
 			NxVita::g_vita_lum_k = (float)atof( q );
-			VLOG( "PROF", "lumiere des personnages x%.2f", NxVita::g_vita_lum_k );
+			VLOG( "PROF", "character light x%.2f", NxVita::g_vita_lum_k );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' ) ++q;
 			p = (char *)q;
 			continue;
@@ -1457,7 +1457,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Nx::g_vita_mbf = atoi( q );
-			VLOG( "PROF", "culling des personnages : %d", Nx::g_vita_mbf );
+			VLOG( "PROF", "character culling: %d", Nx::g_vita_mbf );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1473,8 +1473,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_melange_opaques = ( *q != '0' );
-			VLOG( "SCN", "opaques a melange (passe 0 BLEND sans drapeau transparent) : %s",
-			      NxVita::g_vita_melange_opaques ? "melanges, passe translucide (XBox)" : "opaques, sans melange" );
+			VLOG( "SCN", "blended opaques (pass 0 BLEND without transparent flag): %s",
+			      NxVita::g_vita_melange_opaques ? "blended, translucent pass (Xbox)" : "opaque, no blending" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1488,7 +1488,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_bfc = atoi( q );
-			VLOG( "PROF", "culling du decor : %d (0 aucun, 1 GL_BACK, 2 GL_FRONT)", NxVita::g_vita_bfc );
+			VLOG( "PROF", "scenery culling: %d (0 none, 1 GL_BACK, 2 GL_FRONT)", NxVita::g_vita_bfc );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1504,7 +1504,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Mdl::Skate::Instance()->SetAutoKick( 0, *q != '0' );
-			VLOG( "DBG", "autokick : %s", ( *q != '0' ) ? "OUI" : "non" );
+			VLOG( "DBG", "autokick: %s", ( *q != '0' ) ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1518,8 +1518,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_fog = ( *q != '0' ) ? 1 : 0;
-			VLOG( "FOG", "brouillard : %s (etat du niveau : %s)", NxVita::g_vita_fog ? "OUI" : "non",
-			      NxVita::BrouillardActif() ? "actif" : "inactif" );
+			VLOG( "FOG", "fog: %s (level state: %s)", NxVita::g_vita_fog ? "YES" : "no",
+			      NxVita::BrouillardActif() ? "active" : "inactive" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1559,11 +1559,11 @@ static void injection_analyser( char *buf )
 			}
 			if( n >= 3 )
 				NxVita::g_vita_aom_k = v[2];
-			VLOG( "OMB", "auto-ombrage du skater : %d (%s), biais %.2f %.2f, part %.2f%s",
+			VLOG( "OMB", "skater self-shadow: %d (%s), bias %.2f %.2f, share %.2f%s",
 			      NxVita::g_vita_auto_ombre,
-			      NxVita::g_vita_auto_ombre == 0 ? "ARRET" : ( NxVita::g_vita_auto_ombre == 2 ? "DIAGNOSTIC" : "MARCHE" ),
+			      NxVita::g_vita_auto_ombre == 0 ? "OFF" : ( NxVita::g_vita_auto_ombre == 2 ? "DIAGNOSTIC" : "ON" ),
 			      NxVita::g_vita_aom_b0, NxVita::g_vita_aom_b1, NxVita::g_vita_aom_k,
-			      NxVita::g_vita_ombre ? "" : " -- omb 0 : sans effet" );
+			      NxVita::g_vita_ombre ? "" : " -- omb 0: no effect" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1583,8 +1583,8 @@ static void injection_analyser( char *buf )
 				++q;
 			if( *q >= '0' && *q <= '9' )
 				NxVita::g_vita_ombre_transp = ( *q++ != '0' ) ? 1 : 0;
-			VLOG( "OMB", "ombre portee sur les translucides : %s",
-			      NxVita::g_vita_ombre_transp ? "MARCHE" : "ARRET" );
+			VLOG( "OMB", "cast shadow on translucents: %s",
+			      NxVita::g_vita_ombre_transp ? "ON" : "OFF" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1616,10 +1616,10 @@ static void injection_analyser( char *buf )
 				NxVita::g_vita_ombre_pf = v[0];
 				NxVita::g_vita_ombre_pu = v[1];
 			}
-			VLOG( "OMB", "ombre portee : %d (%s), decalage reception %.1f %.1f",
+			VLOG( "OMB", "cast shadow: %d (%s), receiver offset %.1f %.1f",
 			      NxVita::g_vita_ombre,
-			      NxVita::g_vita_ombre == 0 ? "ARRET" : ( NxVita::g_vita_ombre == 1 ? "MARCHE"
-			      : ( NxVita::g_vita_ombre == 2 ? "MARCHE + carte" : "MARCHE + carte, V inverse" )),
+			      NxVita::g_vita_ombre == 0 ? "OFF" : ( NxVita::g_vita_ombre == 1 ? "ON"
+			      : ( NxVita::g_vita_ombre == 2 ? "ON + map" : "ON + map, V flipped" )),
 			      NxVita::g_vita_ombre_pf, NxVita::g_vita_ombre_pu );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
@@ -1634,7 +1634,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_zbias = ( *q != '0' );
-			VLOG( "PROF", "z-bias des decalques : %s", NxVita::g_vita_zbias ? "OUI" : "non" );
+			VLOG( "PROF", "decal z-bias: %s", NxVita::g_vita_zbias ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1669,8 +1669,8 @@ static void injection_analyser( char *buf )
 				NxVita::SetGammaNormalized( v[0], v[1], v[2] );
 			float r, g, b;
 			NxVita::GetGammaNormalized( &r, &g, &b );
-			VLOG( "GAM", "rampe gamma : %s, normalisee %.2f %.2f %.2f",
-			      NxVita::g_vita_gamma == 0 ? "ARRET" : ( NxVita::g_vita_gamma == 2 ? "MARCHE (V inverse)" : "MARCHE" ),
+			VLOG( "GAM", "gamma ramp: %s, normalised %.2f %.2f %.2f",
+			      NxVita::g_vita_gamma == 0 ? "OFF" : ( NxVita::g_vita_gamma == 2 ? "ON (V flipped)" : "ON" ),
 			      r, g, b );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
@@ -1691,11 +1691,11 @@ static void injection_analyser( char *buf )
 				++q;
 			if( *q >= '0' && *q <= '4' )
 				NxVita::g_vita_particules = *q - '0';
-			static const char *s_noms_prt[5] = { "ARRET", "MARCHE, comme XBox",
-			                                     "MARCHE, quads sans borne (CPU)",
-			                                     "calcul CPU seul, sans dessin",
-			                                     "MARCHE, quads par vertex shader" };
-			VLOG( "PRT", "particules : %d (%s)", NxVita::g_vita_particules,
+			static const char *s_noms_prt[5] = { "OFF", "ON, like Xbox",
+			                                     "ON, unbounded quads (CPU)",
+			                                     "CPU compute only, no drawing",
+			                                     "ON, vertex shader quads" };
+			VLOG( "PRT", "particles: %d (%s)", NxVita::g_vita_particules,
 			      (unsigned)NxVita::g_vita_particules <= 4u
 			      ? s_noms_prt[NxVita::g_vita_particules] : "?" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
@@ -1715,7 +1715,7 @@ static void injection_analyser( char *buf )
 				++q;
 			if( *q == '0' || *q == '1' )
 				NxVita::g_vita_prs = *q - '0';
-			VLOG( "PRS", "anciennes particules : %s", NxVita::g_vita_prs ? "DESSINEES" : "simulees, NON dessinees" );
+			VLOG( "PRS", "old particles: %s", NxVita::g_vita_prs ? "DRAWN" : "simulated, NOT drawn" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1729,7 +1729,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_uvw = ( *q != '0' );
-			VLOG( "PROF", "UV wibble des materiaux : %s", NxVita::g_vita_uvw ? "OUI" : "non" );
+			VLOG( "PROF", "material UV wibble: %s", NxVita::g_vita_uvw ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1744,7 +1744,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_billboards = ( *q != '0' );
-			VLOG( "SCN", "billboards : %s", NxVita::g_vita_billboards ? "OUI" : "non" );
+			VLOG( "SCN", "billboards : %s", NxVita::g_vita_billboards ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1759,7 +1759,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_vcw = ( *q != '0' );
-			VLOG( "VCW", "vertex color wibble : %s", NxVita::g_vita_vcw ? "OUI" : "non" );
+			VLOG( "VCW", "vertex color wibble : %s", NxVita::g_vita_vcw ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1791,7 +1791,7 @@ static void injection_analyser( char *buf )
 				++q;
 			const int v = ( *q >= '0' && *q <= '3' ) ? ( *q - '0' ) : 2;
 			NxVita::g_vita_teinte_index = v;
-			VLOG( "SCN", "teinte de scene (tix) : mode %d", v );
+			VLOG( "SCN", "scene tint (tix): mode %d", v );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1807,7 +1807,7 @@ static void injection_analyser( char *buf )
 			int ms = atoi( q );
 			if( ms < 1 ) ms = 1;
 			NxVita::g_vita_teinte_budget_us = ms * 1000;
-			VLOG( "SCN", "teinte de scene : budget %d ms par image", ms );
+			VLOG( "SCN", "scene tint: budget %d ms per frame", ms );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1821,7 +1821,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_teinte_neon = ( *q != '0' );
-			VLOG( "SCN", "teinte de scene : NEON %s", NxVita::g_vita_teinte_neon ? "OUI" : "non" );
+			VLOG( "SCN", "scene tint: NEON %s", NxVita::g_vita_teinte_neon ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1836,7 +1836,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_lots_glyphes = ( *q != '0' );
-			VLOG( "2D", "lots de glyphes (xgl) : %s", NxVita::g_vita_lots_glyphes ? "OUI" : "non" );
+			VLOG( "2D", "glyph batches (xgl): %s", NxVita::g_vita_lots_glyphes ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1850,7 +1850,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_env = ( *q != '0' );
-			VLOG( "PROF", "reflets (envmap) : %s", NxVita::g_vita_env ? "OUI" : "non" );
+			VLOG( "PROF", "reflections (envmap): %s", NxVita::g_vita_env ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1866,8 +1866,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_env_x = ( *q != '0' );
-			VLOG( "SHD", "passes 2-3 en reflet (epx, #72) : %s",
-			      NxVita::g_vita_env_x ? "OUI (XBox)" : "non (ancien)" );
+			VLOG( "SHD", "passes 2-3 as reflection (epx, #72): %s",
+			      NxVita::g_vita_env_x ? "YES (Xbox)" : "no (old)" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1884,8 +1884,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_zeq = ( *q != '0' );
-			VLOG( "SHD", "profondeur du decor (zeq) : %s",
-			      NxVita::g_vita_zeq ? "LEQUAL (XBox)" : "LESS (ancien)" );
+			VLOG( "SHD", "scenery depth (zeq): %s",
+			      NxVita::g_vita_zeq ? "LEQUAL (XBox)" : "LESS (old)" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1900,7 +1900,7 @@ static void injection_analyser( char *buf )
 				++q;
 			NxVita::g_vita_seuil_malin = ( *q != '0' );
 			++NxVita::g_vita_gen_pre;
-			VLOG( "PROF", "test alpha utile seulement : %s", NxVita::g_vita_seuil_malin ? "OUI" : "non" );
+			VLOG( "PROF", "alpha test only where useful: %s", NxVita::g_vita_seuil_malin ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1914,7 +1914,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_listes_mt = ( *q != '0' );
-			VLOG( "PROF", "listes sur un autre coeur : %s", NxVita::g_vita_listes_mt ? "OUI" : "non" );
+			VLOG( "PROF", "lists on another core: %s", NxVita::g_vita_listes_mt ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1928,7 +1928,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_cand_listes = ( *q != '0' );
-			VLOG( "PROF", "listes par candidats : %s", NxVita::g_vita_cand_listes ? "OUI" : "non" );
+			VLOG( "PROF", "lists by candidates: %s", NxVita::g_vita_cand_listes ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1942,7 +1942,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_gxm_seuls = ( *q != '0' );
-			VLOG( "PROF", "translucides seuls en GXM : %s", NxVita::g_vita_gxm_seuls ? "OUI" : "non" );
+			VLOG( "PROF", "translucents alone on GXM: %s", NxVita::g_vita_gxm_seuls ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1957,7 +1957,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_gxm_transp = ( *q != '0' );
-			VLOG( "PROF", "translucides restants en GXM (gxt) : %s", NxVita::g_vita_gxm_transp ? "OUI" : "non" );
+			VLOG( "PROF", "remaining translucents on GXM (gxt): %s", NxVita::g_vita_gxm_transp ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1972,8 +1972,8 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_alpha_fixe_une = ( *q != '0' );
-			VLOG( "SHD", "alpha fixe des *_FIXED a une couche (afu, #72) : %s",
-			      NxVita::g_vita_alpha_fixe_une ? "OUI (XBox)" : "non (ancien)" );
+			VLOG( "SHD", "fixed alpha of single-layer *_FIXED (afu, #72): %s",
+			      NxVita::g_vita_alpha_fixe_une ? "YES (Xbox)" : "no (old)" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -1987,7 +1987,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_cache_plages = ( *q != '0' );
-			VLOG( "PROF", "cache des plages : %s", NxVita::g_vita_cache_plages ? "OUI" : "non" );
+			VLOG( "PROF", "range cache: %s", NxVita::g_vita_cache_plages ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2001,7 +2001,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_gxm_peau = ( *q != '0' );
-			VLOG( "PROF", "peau en GXM direct : %s", NxVita::g_vita_gxm_peau ? "OUI" : "non" );
+			VLOG( "PROF", "skin on direct GXM: %s", NxVita::g_vita_gxm_peau ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2016,7 +2016,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_peau_uc = ( *q != '0' );
-			VLOG( "PROF", "uniformes de peau en cache (puc) : %s", NxVita::g_vita_peau_uc ? "OUI" : "non" );
+			VLOG( "PROF", "cached skin uniforms (puc): %s", NxVita::g_vita_peau_uc ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2031,7 +2031,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_var_hash = ( *q != '0' );
-			VLOG( "PROF", "variantes par hachage (vhs) : %s", NxVita::g_vita_var_hash ? "OUI" : "non" );
+			VLOG( "PROF", "variants by hash (vhs): %s", NxVita::g_vita_var_hash ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2046,7 +2046,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_prof_monde = ( *q != '0' );
-			VLOG( "PROF", "decoupe du poste monde (pmd) : %s", NxVita::g_vita_prof_monde ? "OUI" : "non" );
+			VLOG( "PROF", "world station split (pmd): %s", NxVita::g_vita_prof_monde ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2062,7 +2062,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_zbl = ( *q != '0' );
-			VLOG( "PROF", "lots a z-bias (zbl) : %s", NxVita::g_vita_zbl ? "OUI" : "non" );
+			VLOG( "PROF", "z-bias batches (zbl): %s", NxVita::g_vita_zbl ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2078,7 +2078,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_bbl = ( *q != '0' );
-			VLOG( "PROF", "lots de billboards (bbl) : %s", NxVita::g_vita_bbl ? "OUI" : "non" );
+			VLOG( "PROF", "billboard batches (bbl): %s", NxVita::g_vita_bbl ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2093,7 +2093,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Nx::g_vita_gyr = ( *q != '0' );
-			VLOG( "PROF", "UV wibble des modeles (gyr) : %s", Nx::g_vita_gyr ? "OUI" : "non" );
+			VLOG( "PROF", "model UV wibble (gyr): %s", Nx::g_vita_gyr ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2108,7 +2108,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Nx::g_vita_pad = ( *q != '0' );
-			VLOG( "PROF", "passe 1 additive des modeles rigides (pad) : %s", Nx::g_vita_pad ? "OUI" : "non" );
+			VLOG( "PROF", "additive pass 1 of rigid models (pad): %s", Nx::g_vita_pad ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2124,7 +2124,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Nx::g_vita_mro = ( *q != '0' );
-			VLOG( "PROF", "translucides rigides sans etats redondants (mro) : %s", Nx::g_vita_mro ? "OUI" : "non" );
+			VLOG( "PROF", "rigid translucents without redundant states (mro): %s", Nx::g_vita_mro ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2139,7 +2139,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_vpr = ( *q != '0' );
-			VLOG( "PROF", "reposes du programme de sommets sautees (vpr) : %s", NxVita::g_vita_vpr ? "OUI" : "non" );
+			VLOG( "PROF", "vertex program resets skipped (vpr): %s", NxVita::g_vita_vpr ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2154,7 +2154,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Nx::g_vita_vis = ( *q != '0' );
-			VLOG( "PROF", "visibilite moteur (vis) : %s", Nx::g_vita_vis ? "OUI" : "non" );
+			VLOG( "PROF", "engine visibility (vis): %s", Nx::g_vita_vis ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2168,7 +2168,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Nx::g_vita_dessin_modeles = ( *q != '0' );
-			VLOG( "PROF", "dessin des modeles : %s", Nx::g_vita_dessin_modeles ? "OUI" : "non" );
+			VLOG( "PROF", "model drawing: %s", Nx::g_vita_dessin_modeles ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2182,7 +2182,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			Obj::g_vita_prof_composants = ( *q != '0' );
-			VLOG( "PROF", "classement des composants : %s", Obj::g_vita_prof_composants ? "OUI" : "non" );
+			VLOG( "PROF", "component sorting: %s", Obj::g_vita_prof_composants ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2196,7 +2196,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_gxm_pre = ( *q != '0' );
-			VLOG( "GXD", "dessins precalcules : %s", NxVita::g_vita_gxm_pre ? "OUI" : "non" );
+			VLOG( "GXD", "precomputed draws: %s", NxVita::g_vita_gxm_pre ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2210,7 +2210,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_gxm_direct = ( *q != '0' );
-			VLOG( "GXD", "chemin GXM direct : %s", NxVita::g_vita_gxm_direct ? "OUI" : "non" );
+			VLOG( "GXD", "direct GXM path: %s", NxVita::g_vita_gxm_direct ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2235,7 +2235,7 @@ static void injection_analyser( char *buf )
 				scePowerSetGpuClockFrequency( gpu );
 				scePowerSetGpuXbarClockFrequency( gpu >= 222 ? 166 : 111 );
 			}
-			VLOG( "SYS", "horloges : ARM=%d GPU=%d XBAR=%d",
+			VLOG( "SYS", "clocks: ARM=%d GPU=%d XBAR=%d",
 			      scePowerGetArmClockFrequency(), scePowerGetGpuClockFrequency(),
 			      scePowerGetGpuXbarClockFrequency());
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
@@ -2251,7 +2251,7 @@ static void injection_analyser( char *buf )
 			while( *q == ' ' || *q == '=' )
 				++q;
 			NxVita::g_vita_cull_compact = ( *q != '0' );
-			VLOG( "SCN", "culling compact : %s", NxVita::g_vita_cull_compact ? "OUI" : "non" );
+			VLOG( "SCN", "culling compact : %s", NxVita::g_vita_cull_compact ? "YES" : "no" );
 			while( *q && *q != ' ' && *q != '\n' && *q != '\r' && *q != '\t' )
 				++q;
 			p = (char *)q;
@@ -2262,7 +2262,7 @@ static void injection_analyser( char *buf )
 		        && ( p[2] == 'r' || p[2] == 'R' ))
 		{
 			NxVita::g_vita_sprite_dump = true;
-			VLOG( "SPR", "liste des sprites demandee" );
+			VLOG( "SPR", "sprite list requested" );
 		}
 		else
 		{
@@ -2275,7 +2275,7 @@ static void injection_analyser( char *buf )
 	}
 
 	if( s_inject_count )
-		VLOG( "PAD", "injection : %d touches a rejouer", s_inject_count );
+		VLOG( "PAD", "injection: %d keys to replay", s_inject_count );
 	else
 	{
 		s_inject_count  = old_count;
@@ -2344,7 +2344,7 @@ static unsigned int injection_bits( void )
 								++q;
 							strncpy( s_auto_seq, q, sizeof( s_auto_seq ) - 1 );
 							s_auto_seq[sizeof( s_auto_seq ) - 1] = 0;
-							VLOG( "PAD", "demarrage auto dans %.1f s :%s",
+							VLOG( "PAD", "auto start in %.1f s:%s",
 							      s_auto_delai, s_auto_seq );
 						}
 					}
@@ -2363,7 +2363,7 @@ static unsigned int injection_bits( void )
 					{
 						sceIoWrite( fd, s_auto_seq, strlen( s_auto_seq ));
 						sceIoClose( fd );
-						VLOG( "PAD", "demarrage auto : sequence lancee" );
+						VLOG( "PAD", "auto start: sequence started" );
 					}
 				}
 			}
@@ -2568,20 +2568,20 @@ void Device::read_data( void )
 			if( appui & SCE_CTRL_SQUARE )
 			{
 				Nx::g_vita_lighting = !Nx::g_vita_lighting;
-				VLOG( "DBG", "eclairage : %s",
-				      Nx::g_vita_lighting ? "actif" : "coupe" );
+				VLOG( "DBG", "lighting: %s",
+				      Nx::g_vita_lighting ? "active" : "cut" );
 			}
 			if( appui & SCE_CTRL_TRIANGLE )
 			{
 				NxVita::g_vita_sky = !NxVita::g_vita_sky;
-				VLOG( "DBG", "ciel : %s",
-				      NxVita::g_vita_sky ? "dessine" : "coupe" );
+				VLOG( "DBG", "sky: %s",
+				      NxVita::g_vita_sky ? "drawn" : "cut" );
 			}
 			if( appui & SCE_CTRL_CIRCLE )
 			{
 				NxVita::g_vita_cull = !NxVita::g_vita_cull;
 				VLOG( "DBG", "culling : %s",
-				      NxVita::g_vita_cull ? "actif" : "coupe" );
+				      NxVita::g_vita_cull ? "active" : "cut" );
 			}
 			// PAS DE RACCOURCI SUR L1 / R1.
 			//
@@ -2594,13 +2594,13 @@ void Device::read_data( void )
 			{
 				VitaForceEndRun();			/* pour les modes qui l'ecoutent */
 				VitaRequestFrontend();		/* consomme par la boucle principale */
-				VLOG( "DBG", "retour au menu demande" );
+				VLOG( "DBG", "back to menu requested" );
 			}
 			if( appui & SCE_CTRL_CROSS )
 			{
 				NxVita::g_vita_hud = !NxVita::g_vita_hud;
-				VLOG( "DBG", "compteurs : %s",
-				      NxVita::g_vita_hud ? "affiches" : "caches" );
+				VLOG( "DBG", "counters: %s",
+				      NxVita::g_vita_hud ? "shown" : "hidden" );
 			}
 		}
 
@@ -2626,12 +2626,12 @@ void Device::read_data( void )
 			Script::CStruct *p_params = new Script::CStruct;
 			Script::SpawnScript( Script::GenerateCRC( p_scr ), p_params, NO_NAME, NULL, -1, 0, false, true, true );
 			delete p_params;
-			VLOG( "DBG", "RACCOURCI manette : %s", p_scr );
+			VLOG( "DBG", "controller SHORTCUT: %s", p_scr );
 		}
 		else if( appui & SCE_CTRL_SELECT )
 		{
 			NxVita::RequestScreenshot();
-			VLOG( "DBG", "capture demandee (SELECT)" );
+			VLOG( "DBG", "capture requested (SELECT)" );
 		}
 		s_avant = hw;
 	}
@@ -2672,7 +2672,7 @@ void Device::read_data( void )
 		{
 			s_prev_hw  = hw;
 			s_prev_inj = inj;
-			VLOG( "PAD", "changement : materiel=0x%08x injection=0x%08x lx=%d ly=%d",
+			VLOG( "PAD", "change: hardware=0x%08x injection=0x%08x lx=%d ly=%d",
 			      hw, inj, (int)pad.lx, (int)pad.ly );
 		}
 	}
@@ -2771,7 +2771,7 @@ void Device::read_data( void )
 	{
 		static int s_polls = 0;
 		if(( ++s_polls % 300 ) == 1 )
-			VLOG( "PAD", "sondage %d : boutons=0x%08x lx=%d ly=%d rx=%d ry=%d",
+			VLOG( "PAD", "poll %d: buttons=0x%08x lx=%d ly=%d rx=%d ry=%d",
 			      s_polls, (unsigned)pad.buttons,
 			      (int)pad.lx, (int)pad.ly, (int)pad.rx, (int)pad.ry );
 	}
@@ -2780,7 +2780,7 @@ void Device::read_data( void )
 	if( m_pressed && s_first )
 	{
 		s_first = false;
-		VLOG( "PAD", "*** PREMIERE PRESSION *** boutons=0x%08x", (unsigned)pad.buttons );
+		VLOG( "PAD", "*** FIRST PRESS *** buttons=0x%08x", (unsigned)pad.buttons );
 	}
 }
 

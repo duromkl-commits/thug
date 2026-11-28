@@ -573,8 +573,8 @@ bool SetActiveCamera(uint32 id, int viewport, bool move_to_current)
 	// alors qu'il lui faut la sienne, fixe. Cette fonction est le seul endroit
 	// qui installe une camera dans un viewport, et elle abandonne en silence
 	// dans deux cas : objet introuvable, ou objet sans composant camera.
-	VLOG( "CAM", "SetActiveCamera(id 0x%08x, viewport %d) : composant %s",
-	      (unsigned)id, viewport, p_cam_comp ? "TROUVE" : "ABSENT" );
+	VLOG( "CAM", "SetActiveCamera(id 0x%08x, viewport %d): component %s",
+	      (unsigned)id, viewport, p_cam_comp ? "FOUND" : "MISSING" );
 #endif
 
 	if (p_cam_comp)
@@ -5434,7 +5434,7 @@ bool ScriptLoadCollision(Script::CStruct *pParams, Script::CScript *pScript)
 		      p_scene_name ? p_scene_name : "?", (void *)p_scene );
 		if( !p_scene )
 		{
-			VLOG( "COL", "  scene INTROUVABLE -- collision ignoree" );
+			VLOG( "COL", "  scene NOT FOUND -- collision ignored" );
 			return true;
 		}
 #endif
@@ -8088,7 +8088,7 @@ bool ScriptCleanup(Script::CStruct *pParams, Script::CScript *pScript)
 	// decompression. Sur Xbox ce va-et-vient etait indolore, ici c'est un gel
 	// visible. On mesure d'abord A QUELLE FREQUENCE ce chemin est emprunte
 	// avant de decider s'il faut garder le fichier en memoire.
-	VLOG( "PRE", "dechargement de skaterparts.pre (10,3 Mo)" );
+	VLOG( "PRE", "unloading skaterparts.pre (10.3 MB)" );
 #endif
 
 	pre_mgr->UnloadPre( "skaterparts.pre", true );
@@ -9277,7 +9277,7 @@ bool ScriptSpawnScript(Script::CStruct *pParams, Script::CScript *pScript)
 		if( !s_dit )
 		{
 			s_dit = true;
-			VLOG( "FMV", "attract_mode_timer ignore : pas de video de demo (#74)" );
+			VLOG( "FMV", "attract_mode_timer ignored: no demo video (#74)" );
 		}
 		return true;
 	}
@@ -10377,7 +10377,7 @@ bool ScriptSkatersAreReady(Script::CStruct *pParams, Script::CScript *pScript)
 	{
 		static int s_n = 0;
 		if(( ++s_n % 120 ) == 1 )
-			VLOG( "RDY", "SkatersAreReady : pret=%d skaters=%d observe=%d netgame=%d",
+			VLOG( "RDY", "SkatersAreReady: ready=%d skaters=%d observer=%d netgame=%d",
 			      (int)gamenet_man->ReadyToPlay(),
 			      (int)skate_mod->GetNumSkaters(),
 			      (int)ScriptIsObserving( NULL, NULL ),

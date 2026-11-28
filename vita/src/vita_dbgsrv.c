@@ -468,7 +468,7 @@ static int server_thread(SceSize args, void *argp)
     p.flags  = 0;
     int r = sceNetInit(&p);
     if (r < 0 && r != (int)SCE_NET_ERROR_EBUSY) {
-        VLOG("DBG", "!! sceNetInit 0x%08X : serveur de debug inactif", (unsigned)r);
+        VLOG("DBG", "!! sceNetInit 0x%08X: debug server off", (unsigned)r);
         return 0;
     }
     sceNetCtlInit();
@@ -493,7 +493,7 @@ static int server_thread(SceSize args, void *argp)
         sceNetSocketClose(ls);
         return 0;
     }
-    VLOG("DBG", "serveur de debug a l'ecoute, port %d", VITA_DBGSRV_PORT);
+    VLOG("DBG", "debug server listening, port %d", VITA_DBGSRV_PORT);
 
     for (;;) {
         SceNetSockaddrIn from;
@@ -505,10 +505,10 @@ static int server_thread(SceSize args, void *argp)
         }
         int nd = 1;
         sceNetSetsockopt(c, SCE_NET_IPPROTO_TCP, SCE_NET_TCP_NODELAY, &nd, sizeof(nd));
-        VLOG("DBG", "client de debug connecte");
+        VLOG("DBG", "debug client connected");
         serve_client(c);
         sceNetSocketClose(c);
-        VLOG("DBG", "client de debug parti");
+        VLOG("DBG", "debug client left");
     }
     return 0;
 }
@@ -521,5 +521,5 @@ void vita_dbgsrv_start(void)
     if (th >= 0)
         sceKernelStartThread(th, 0, NULL);
     else
-        VLOG("DBG", "!! thread serveur 0x%08X", (unsigned)th);
+        VLOG("DBG", "!! server thread 0x%08X", (unsigned)th);
 }

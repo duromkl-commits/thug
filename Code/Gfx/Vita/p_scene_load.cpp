@@ -100,7 +100,7 @@ static void rd( void *p_dst, int size, int count, void *p_file )
 		// maillages [LECTURE INTERROMPUE] ») sans qu'une seule ligne du log
 		// dise pourquoi -- alors que les deux autres causes d'arret, elles,
 		// s'annoncent. On perd moins de temps a le dire qu'a le deviner.
-		VLOG( "SCN", "!! lecture courte : %u octets demandes, %u obtenus",
+		VLOG( "SCN", "!! short read: %u bytes asked, %u read",
 		      (unsigned)want, (unsigned)got );
 		s_read_error = true;
 	}
@@ -140,7 +140,7 @@ static bool check_count( const char *what, int n, int max )
 {
 	if(( n < 0 ) || ( n > max ))
 	{
-		VLOG( "SCN", "!! %s = %d : hors bornes (max %d), lecture desynchronisee",
+		VLOG( "SCN", "!! %s = %d: out of range (max %d), read out of sync",
 		      what, n, max );
 		s_read_error = true;
 		return false;
@@ -549,7 +549,7 @@ static void skip_materials( void *p_file )
 	s_vcw_len = 0;
 
 	uint32 num_materials = rd_u32( p_file );
-	VLOG( "SCN", "  materiaux : %u (offset %d)", (unsigned)num_materials,
+	VLOG( "SCN", "  materials: %u (offset %d)", (unsigned)num_materials,
 	      File::Tell( p_file ));
 	if( !check_count( "num_materials", (int)num_materials, 65536 ))
 		return;
@@ -817,7 +817,7 @@ static void mesh_list_push( SVitaSceneGeom *p_geom, const SVitaMesh *p_mesh )
 		                                         new_cap * sizeof( SVitaMesh ));
 		if( !p_new )
 		{
-			VLOG( "SCN", "!! plus de memoire pour la liste de maillages (%d)",
+			VLOG( "SCN", "!! out of memory for the mesh list (%d)",
 			      new_cap );
 			s_read_error = true;
 			return;
@@ -860,7 +860,7 @@ static SVitaBillboard *bb_construire( uint32 type_fichier, const float *pivot,
 	// XBox l'impose par assertion (mesh.cpp:925) : 4 sommets, 4 indices.
 	if(( num_vertices != 4 ) || ( num_indices < 3 ) || !p_idx )
 	{
-		VLOG( "SCN", "billboard ignore : %d sommets, %d indices", num_vertices, num_indices );
+		VLOG( "SCN", "billboard ignored: %d vertices, %d indices", num_vertices, num_indices );
 		return NULL;
 	}
 	for( int k = 0; k < 3; ++k )
@@ -874,7 +874,7 @@ static SVitaBillboard *bb_construire( uint32 type_fichier, const float *pivot,
 		type = ( fabsf( axe[1] ) > 0.99f ) ? 1 : 2;	// axe Y, ou axe quelconque
 	else
 	{
-		VLOG( "SCN", "billboard de type %u inconnu, laisse fige", (unsigned)type_fichier );
+		VLOG( "SCN", "billboard of unknown type %u, left frozen", (unsigned)type_fichier );
 		return NULL;
 	}
 
@@ -962,7 +962,7 @@ static void load_sector( void *p_file, SVitaSceneGeom *p_geom )
 	float *p_positions = (float *)malloc( sizeof( float ) * 3 * num_vertices );
 	if( !p_positions )
 	{
-		VLOG( "SCN", "!! plus de memoire pour %d sommets", num_vertices );
+		VLOG( "SCN", "!! out of memory for %d vertices", num_vertices );
 		s_read_error = true;
 		return;
 	}
@@ -1053,7 +1053,7 @@ static void load_sector( void *p_file, SVitaSceneGeom *p_geom )
 				if( s_n < 40 )
 				{
 					++s_n;
-					VLOG( "UV", "'%s' : %d jeux, %d sommets",
+					VLOG( "UV", "'%s': %d sets, %d vertices",
 					      sp_current_file, num_tc_sets, num_vertices );
 				}
 			}
@@ -1216,7 +1216,7 @@ static void load_sector( void *p_file, SVitaSceneGeom *p_geom )
 				p_indices = (unsigned short *)malloc( sizeof( unsigned short ) * n );
 				if( !p_indices )
 				{
-					VLOG( "SCN", "!! plus de memoire pour %d indices", n );
+					VLOG( "SCN", "!! out of memory for %d indices", n );
 					s_read_error = true;
 					break;
 				}
@@ -1450,7 +1450,7 @@ static bool load_scene_body( void *p_file, SVitaSceneGeom *p_geom )
 				else
 				{
 					p_geom->num_hierarchy = n;
-					VLOG( "SCN", "hierarchie : %d objets", n );
+					VLOG( "SCN", "hierarchy: %d objects", n );
 				}
 			}
 		}
@@ -1476,7 +1476,7 @@ bool LoadSceneGeometry( const char *p_name, SVitaSceneGeom *p_geom )
 	void *p_file = File::Open( p_name, "rb" );
 	if( !p_file )
 	{
-		VLOG( "SCN", "ouverture impossible : '%s'", p_name );
+		VLOG( "SCN", "cannot open: '%s'", p_name );
 		return false;
 	}
 
@@ -1506,18 +1506,16 @@ bool LoadSceneGeometry( const char *p_name, SVitaSceneGeom *p_geom )
 			++envmap;
 	}
 
-	VLOG( "SCN", "'%s' : %d maillages (%d textures), %d indices, "
-	             "%d materiaux%s",
+	VLOG( "SCN", "'%s': %d meshes (%d textures), %d indices, %d materials%s",
 	      p_name, p_geom->num_meshes, textured, total_indices,
-	      s_num_materials, s_read_error ? "  [LECTURE INTERROMPUE]" : "" );
+	      s_num_materials, s_read_error ? "  [READ INTERRUPTED]" : "" );
 
 	// Ce qui n'est PAS rendu doit se voir dans le journal. Une troncature
 	// silencieuse se lit, quelques semaines plus tard, comme une couverture
 	// complete -- et on cherche alors le defaut partout ailleurs.
 	if( couche2 || tronques || envmap )
 	{
-		VLOG( "SCN", "  couches de texture : %d maillages a 2 couches ou plus, "
-		             "dont %d a 3-4 couches (shader materiau), %d envmap non geres (#5)",
+		VLOG( "SCN", "  texture layers: %d meshes with 2 or more layers, of which %d with 3-4 layers (material shader), %d envmaps not handled (#5)",
 		      couche2, tronques, envmap );
 	}
 
@@ -1528,7 +1526,7 @@ bool LoadSceneGeometry( const char *p_name, SVitaSceneGeom *p_geom )
 bool LoadSceneGeometryFromMemory( const void *p_data, int size,
                                   const char *p_label, SVitaSceneGeom *p_geom )
 {
-	sp_current_file = p_label ? p_label : "<memoire>";
+	sp_current_file = p_label ? p_label : "<memory>";
 	memset( p_geom, 0, sizeof( SVitaSceneGeom ));
 	s_read_error = false;
 
@@ -1540,9 +1538,9 @@ bool LoadSceneGeometryFromMemory( const void *p_data, int size,
 
 	s_mem = NULL;
 
-	VLOG( "SCN", "'%s' (memoire, %d octets) : %d maillages%s",
+	VLOG( "SCN", "'%s' (memory, %d bytes): %d meshes%s",
 	      sp_current_file, size, p_geom->num_meshes,
-	      s_read_error ? "  [LECTURE INTERROMPUE]" : "" );
+	      s_read_error ? "  [READ INTERRUPTED]" : "" );
 
 	return ( !s_read_error ) && ( p_geom->num_meshes > 0 );
 }

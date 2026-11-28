@@ -231,7 +231,7 @@ bool CVitaFont::plat_load( const char *filename )
 	void *p_file = File::Open( path, "rb" );
 	if( !p_file )
 	{
-		VLOG( "FNT", "introuvable : '%s'", path );
+		VLOG( "FNT", "not found: '%s'", path );
 		return false;
 	}
 
@@ -248,7 +248,7 @@ bool CVitaFont::plat_load( const char *filename )
 
 	if(( num_chars <= 0 ) || ( num_chars > 4096 ))
 	{
-		VLOG( "FNT", "!! '%s' : %d caracteres, hors bornes", path, num_chars );
+		VLOG( "FNT", "!! '%s': %d characters, out of range", path, num_chars );
 		File::Close( p_file );
 		return false;
 	}
@@ -291,7 +291,7 @@ bool CVitaFont::plat_load( const char *filename )
 
 	if(( tw <= 0 ) || ( th <= 0 ) || ( tw > 2048 ) || ( th > 2048 ) || ( depth != 8 ))
 	{
-		VLOG( "FNT", "!! '%s' : planche %dx%d profondeur %d inattendue",
+		VLOG( "FNT", "!! '%s': sheet %dx%d unexpected depth %d",
 		      path, tw, th, depth );
 		File::Close( p_file );
 		return false;
@@ -382,7 +382,7 @@ bool CVitaFont::plat_load( const char *filename )
 	if( s_traced < 20 )
 	{
 		++s_traced;
-		VLOG( "FNT", "'%s' : %d glyphes, planche %dx%d, hauteur %d",
+		VLOG( "FNT", "'%s': %d glyphs, sheet %dx%d, height %d",
 		      filename, num_chars, tw, th, m_default_height );
 	}
 	return true;
@@ -461,7 +461,7 @@ void JournaliserTextes( void )
 		      (int)p->Color().r, (int)p->Color().g, (int)p->Color().b );
 		++n;
 	}
-	VLOG( "TXT", "fin des textes visibles : %d", n );
+	VLOG( "TXT", "end of visible texts: %d", n );
 }
 
 int TextePriorites( float *p_out, int max )
@@ -795,8 +795,7 @@ void RenderText2D( float pri )
 				else if( !sp_texts[i]->Str()
 				         || !*sp_texts[i]->Str())		++empty;
 			}
-			VLOG( "TXT", "textes : %d inscrits, %d caches, %d sans police, "
-			             "%d vides, %d glyphes dessines",
+			VLOG( "TXT", "texts: %d registered, %d hidden, %d without font, %d empty, %d glyphs drawn",
 			      s_num, hidden, no_font, empty, drawn );
 		}
 	}

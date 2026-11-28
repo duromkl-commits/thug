@@ -1478,14 +1478,14 @@ void CParkManager::AccessDisk(bool save, int fileSlot)
 		#ifdef __PLAT_VITA__
 		if (!fp)
 		{
-			VLOG("PARK", "chargement '%s' : ECHEC d'ouverture", fullname);
+			VLOG("PARK", "loading '%s': FAILED to open", fullname);
 			return;
 		}
 		#endif
 		
 		int size=File::GetFileSize(fp);
 		#ifdef __PLAT_VITA__
-		VLOG("PARK", "chargement '%s' : %d octets", fullname, size);
+		VLOG("PARK", "loading '%s': %d bytes", fullname, size);
 		#endif
 
 		uint8 *p_buffer=(uint8*)Mem::Malloc(size);
@@ -1511,7 +1511,7 @@ void CParkManager::AccessDisk(bool save, int fileSlot)
 		#ifdef __PLAT_VITA__
 		{
 			CompressedMapHeader *p_header = (CompressedMapHeader *) mp_compressed_map_buffer;
-			VLOG("PARK", "charge : version %d (attendu %d), theme %d, x %d z %d w %d l %d, %d metas, %d gaps, joueurs max %d, nom '%.32s'",
+			VLOG("PARK", "loaded: version %d (expected %d), theme %d, x %d z %d w %d l %d, %d metas, %d gaps, max players %d, name '%.32s'",
 			     p_header->mVersion, (int) VERSION, p_header->mTheme, p_header->mX, p_header->mZ,
 			     p_header->mW, p_header->mL, p_header->mNumMetas, p_header->mNumGaps,
 			     GetGenerator()->GetMaxPlayers(), p_header->mParkName);
@@ -2729,7 +2729,7 @@ bool CParkManager::EnoughMemoryToResize(GridDims new_dims)
 	if (new_num_tiles - current_num_tiles > GetGenerator()->GetResourceSize("max_dma_pieces") - GetDMAPieceCount())
 	{
 		#ifdef __PLAT_VITA__
-		VLOG("PARK", "resize %dx%d -> %dx%d REFUSE : pieces DMA %d + %d tuiles > max_dma_pieces %d",
+		VLOG("PARK", "resize %dx%d -> %dx%d REFUSED: DMA pieces %d + %d tiles > max_dma_pieces %d",
 		     m_park_near_bounds.GetW(), m_park_near_bounds.GetL(), new_dims.GetW(), new_dims.GetL(),
 		     GetDMAPieceCount(), new_num_tiles - current_num_tiles, GetGenerator()->GetResourceSize("max_dma_pieces"));
 		#endif
@@ -2741,11 +2741,11 @@ bool CParkManager::EnoughMemoryToResize(GridDims new_dims)
 
 	CParkGenerator::MemUsageInfo usage_info = mp_generator->GetResourceUsageInfo();
 	#ifdef __PLAT_VITA__
-	VLOG("PARK", "resize %dx%d -> %dx%d : pieces DMA %d/%d, park besoin %d libre %d, main besoin %d libre %d -> %s",
+	VLOG("PARK", "resize %dx%d -> %dx%d: DMA pieces %d/%d, park needs %d free %d, main needs %d free %d -> %s",
 	     m_park_near_bounds.GetW(), m_park_near_bounds.GetL(), new_dims.GetW(), new_dims.GetL(),
 	     GetDMAPieceCount(), GetGenerator()->GetResourceSize("max_dma_pieces"),
 	     park_add_amount, usage_info.mParkHeapFree, main_add_amount, usage_info.mMainHeapFree,
-	     (usage_info.mParkHeapFree < park_add_amount || usage_info.mMainHeapFree < main_add_amount) ? "REFUSE" : "ok");
+	     (usage_info.mParkHeapFree < park_add_amount || usage_info.mMainHeapFree < main_add_amount) ? "REFUSED" : "ok");
 	#endif
 	if (usage_info.mParkHeapFree < park_add_amount) 
 	{

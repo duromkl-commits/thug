@@ -1042,7 +1042,7 @@ uint32 CSfxManager::PlaySound( uint32 checksum, sVolume *p_vol, float pitch, uin
 		}
 		++e->count;
 		if(( e->count == 3 ) || (( e->count % 10 ) == 0 ))
-			VLOG( "SND", "REPETE %s (0x%08x) : %d fois depuis %.1f s",
+			VLOG( "SND", "REPEATED %s (0x%08x): %d times in %.1f s",
 				  pSoundName ? pSoundName : Script::FindChecksumName( checksum ),
 				  (unsigned)checksum, e->count, (float)( t - e->debut ) / 1000.0f );
 	}

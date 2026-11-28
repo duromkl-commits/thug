@@ -385,10 +385,10 @@ CScene	*		CEngine::sLoadScene(const char *p_name, CTexDict *p_tex_dict,
 	// l'assert qui devait le signaler est compile a vide chez nous : sGetScene
 	// rend alors NULL en silence, et le niveau se charge sans sa collision.
 	if( i >= MAX_LOADED_SCENES )
-		VLOG( "SCN", "!! '%s' NON ENREGISTREE : les %d places sont prises",
+		VLOG( "SCN", "!! '%s' NOT REGISTERED: all %d slots are taken",
 		      p_name, (int)MAX_LOADED_SCENES );
 	else
-		VLOG( "SCN", "scene '%s' enregistree en place %d/%d",
+		VLOG( "SCN", "scene '%s' registered in slot %d/%d",
 		      p_name, i, (int)MAX_LOADED_SCENES );
 #endif
 	

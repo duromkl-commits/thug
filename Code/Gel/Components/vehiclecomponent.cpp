@@ -847,7 +847,7 @@ void CVehicleComponent::Update()
 				y_off += mp_wheels[n].y_offset - mp_wheels[n].y_offset_hang;
 			}
 			y_off /= m_num_wheels;
-			VLOG("VEH", "image %.1f ms, %d pas de %.1f ms (min %.1f max %.1f) | roues au sol %d, bascules %d/30 | enfoncement %.2f in | pos y %.1f | vitesse %.0f in/s | rotvel %.3f",
+			VLOG("VEH", "frame %.1f ms, %d steps of %.1f ms (min %.1f max %.1f) | wheels on ground %d, flips %d/30 | sink %.2f in | pos y %.1f | speed %.0f in/s | rotvel %.3f",
 				frame_length * 1000.0f, num_time_steps, m_time_step * 1000.0f, s_dt_min * 1000.0f, s_dt_max * 1000.0f,
 				m_num_wheels_in_contact, s_bascules, y_off, m_pos[Y], m_vel.Length(), m_rotvel.Length());
 			s_n = 0;

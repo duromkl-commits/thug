@@ -233,7 +233,7 @@ static void s_calculate_rail_sector_vertex_coords(Mth::Vector &lastPos, Mth::Vec
 			if (s_traces < 4)
 			{
 				++s_traces;
-				VLOG("PARK", "rail %08x : %d sommets de rendu exposes, %d requis -- secteur cache, sans collision",
+				VLOG("PARK", "rail %08x: %d render vertices exposed, %d needed -- sector hidden, no collision",
 				     sourceSectorChecksum, num_render_verts, needed);
 			}
 			if (p_clonedSector)
@@ -384,7 +384,7 @@ static void s_calculate_rail_sector_vertex_coords(Mth::Vector &lastPos, Mth::Vec
 						if (s_traces < 4)
 						{
 							++s_traces;
-							VLOG("PARK", "!! rail %08x : sommet de collision %d (%.3f %.3f %.3f) sans sommet de rendu correspondant",
+							VLOG("PARK", "!! rail %08x: collision vertex %d (%.3f %.3f %.3f) with no matching render vertex",
 							     sourceSectorChecksum, i, pos[X], pos[Y], pos[Z]);
 						}
 					}
@@ -594,7 +594,7 @@ void CEditedRailPoint::UpdatePostGeometry(Mth::Vector& rotateCentre, Mth::Vector
 		if (s_traces < 2)
 		{
 			++s_traces;
-			VLOG("PARK", "poteau de rail : %d sommets de rendu exposes, 12 requis -- pas de poteau", num_verts);
+			VLOG("PARK", "rail post: %d render vertices exposed, 12 needed -- no post", num_verts);
 		}
 		DestroyPostGeometry();
 		return;

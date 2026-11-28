@@ -155,7 +155,7 @@ bool g_vita_sprite_dump = false;
 
 static void dump_sprite( int i, Nx::CVitaSprite *p, const char *p_sort, unsigned gl_tex )
 {
-	VLOG( "SPR", "#%d pri=%d tex=%u pos=(%.0f,%.0f) taille=%dx%d x(%.2f,%.2f) rgb=%d,%d,%d a=%d : %s",
+	VLOG( "SPR", "#%d pri=%d tex=%u pos=(%.0f,%.0f) size=%dx%d x(%.2f,%.2f) rgb=%d,%d,%d a=%d: %s",
 	      i, (int)p->GetPri(), gl_tex, p->PosX(), p->PosY(), (int)p->W(), (int)p->H(),
 	      p->ScaleX(), p->ScaleY(), (int)p->Color().r, (int)p->Color().g, (int)p->Color().b, (int)p->Color().a, p_sort );
 }
@@ -243,7 +243,7 @@ void RenderSprites2D( float bas, float haut )
 	if( haut >= FLT_MAX )
 		g_vita_sprite_dump = false;	// derniere tranche de l'image
 	if( dump && ( bas <= -FLT_MAX ))
-		VLOG( "SPR", "=== %d sprites enregistres ===", s_num );
+		VLOG( "SPR", "=== %d sprites registered ===", s_num );
 
 	for( int i = 0; i < s_num; ++i )
 	{
@@ -260,7 +260,7 @@ void RenderSprites2D( float bas, float haut )
 		Nx::CTexture *p_tex = p->GetTex();
 		if( !p_tex && !g_vita_sprites_sans_tex )
 		{
-			if( dump ) dump_sprite( i, p, "SANS TEXTURE", 0 );
+			if( dump ) dump_sprite( i, p, "NO TEXTURE", 0 );
 			continue;
 		}
 
@@ -271,7 +271,7 @@ void RenderSprites2D( float bas, float haut )
 			continue;
 		}
 		if( dump )
-			dump_sprite( i, p, p_tex ? "dessine" : "dessine SANS TEXTURE (#65)", gl_tex );
+			dump_sprite( i, p, p_tex ? "drawn" : "drawn WITHOUT TEXTURE (#65)", gl_tex );
 
 		float w = (float)p->W() * p->ScaleX();
 		float h = (float)p->H() * p->ScaleY();
@@ -407,8 +407,7 @@ void RenderSprites2D( float bas, float haut )
 		{
 			static int s_big = 0;
 			if(( ++s_big % 120 ) == 1 )
-				VLOG( "2D", "PLEIN ECRAN : (%.0f %.0f)-(%.0f %.0f) "
-				            "couleur rgba %.2f %.2f %.2f %.2f tex=%u",
+				VLOG( "2D", "FULL SCREEN: (%.0f %.0f)-(%.0f %.0f) colour rgba %.2f %.2f %.2f %.2f tex=%u",
 				      x0, y0, x1, y1, cr, cg, cb, ca, (unsigned)gl_tex );
 
 			// OUTIL DE DIAGNOSTIC, PAS UN CORRECTIF.
@@ -449,8 +448,7 @@ void RenderSprites2D( float bas, float haut )
 			{
 				static int s_big = 0;
 				if(( s_big++ % 1200 ) < 6 )
-					VLOG( "2D", "FOND tex=%u dims %dx%d scale (%.4f %.4f) "
-					            "pos (%.1f %.1f) ancre (%.1f %.1f)",
+					VLOG( "2D", "BACKGROUND tex=%u dims %dx%d scale (%.4f %.4f) pos (%.1f %.1f) anchor (%.1f %.1f)",
 					      (unsigned)gl_tex, (int)p->W(), (int)p->H(),
 					      p->ScaleX(), p->ScaleY(), p->PosX(), p->PosY(),
 					      p->AnchorX(), p->AnchorY() );
@@ -489,8 +487,7 @@ void RenderSprites2D( float bas, float haut )
 				if( sp_sprites[i]->IsHiddenNow())	++hidden;
 				else if( !sp_sprites[i]->GetTex())	++no_tex;
 			}
-			VLOG( "2D", "sprites : %d inscrits, %d caches, %d sans texture, "
-			            "%d dessines", s_num, hidden, no_tex, drawn );
+			VLOG( "2D", "sprites: %d registered, %d hidden, %d without texture, %d drawn", s_num, hidden, no_tex, drawn );
 		}
 	}
 }

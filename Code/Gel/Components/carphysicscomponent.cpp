@@ -173,8 +173,7 @@ void CCarPhysicsComponent::init_car_skeleton()
 	{
 		static int s_warned = 0;
 		if( s_warned++ < 5 )
-			VLOG( "VEH", "voiture sans hierarchie (squelette=%p modele=%p "
-			             "hierarchie=%p) -- physique ignoree",
+			VLOG( "VEH", "car without hierarchy (skeleton=%p model=%p hierarchy=%p) -- physics ignored",
 			      (void *)pSkeleton, (void *)pModel, (void *)pHierarchyObjects );
 		m_distanceBetweenTires = 100.0f;
 		return;

@@ -208,7 +208,7 @@ void InitSoundFX( CSfxManager * )
 	s_melange = (short *)memalign( 64, GRAIN * SORTIE_CANAUX * sizeof( short ));
 	if( !s_melange )
 	{
-		VLOG( "SFX", "pas d'effets : allocation du tampon impossible" );
+		VLOG( "SFX", "no sound effects: buffer allocation failed" );
 		return;
 	}
 
@@ -218,7 +218,7 @@ void InitSoundFX( CSfxManager * )
 	                              SORTIE_HZ, SCE_AUDIO_OUT_MODE_STEREO );
 	if( s_port < 0 )
 	{
-		VLOG( "SFX", "pas d'effets : port audio refuse (0x%08x)", s_port );
+		VLOG( "SFX", "no sound effects: audio port refused (0x%08x)", s_port );
 		return;
 	}
 
@@ -239,14 +239,14 @@ void InitSoundFX( CSfxManager * )
 		// succes, avec pour seul symptome un silence total.
 		const int r = sceKernelStartThread( s_thread, 0, NULL );
 		if( r < 0 )
-			VLOG( "SFX", "pas d'effets : demarrage refuse (0x%08x)", r );
+			VLOG( "SFX", "no sound effects: start refused (0x%08x)", r );
 	}
 	else
 	{
-		VLOG( "SFX", "pas d'effets : thread refuse (0x%08x)", s_thread );
+		VLOG( "SFX", "no sound effects: thread refused (0x%08x)", s_thread );
 	}
 
-	VLOG( "SFX", "effets prets : %d voix, melange logiciel a %d Hz",
+	VLOG( "SFX", "sound effects ready: %d voices, software mixing at %d Hz",
 	      (int)NUM_VOICES, (int)SORTIE_HZ );
 }
 
@@ -359,7 +359,7 @@ bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
 	if(( memcmp( p_brut, "RIFF", 4 ) != 0 ) ||
 	   ( memcmp( p_brut + 8, "WAVE", 4 ) != 0 ))
 	{
-		VLOG( "SFX", "%s : ce n'est pas un RIFF/WAVE", sfxName );
+		VLOG( "SFX", "%s: not a RIFF/WAVE file", sfxName );
 		free( p_brut );
 		return false;
 	}
@@ -435,7 +435,7 @@ bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
 
 	if(( off_fmt < 0 ) || ( off_data < 0 ))
 	{
-		VLOG( "SFX", "%s : bloc fmt ou data introuvable", sfxName );
+		VLOG( "SFX", "%s: fmt or data block not found", sfxName );
 		free( p_brut );
 		return false;
 	}
@@ -483,7 +483,7 @@ bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
 
 	if(( tag != 0x0069 ) || ( canaux < 1 ) || ( block < 8 ))
 	{
-		VLOG( "SFX", "%s : format 0x%04x non gere", sfxName, tag );
+		VLOG( "SFX", "%s: format 0x%04x not supported", sfxName, tag );
 		free( p_brut );
 		return false;
 	}
@@ -513,7 +513,7 @@ bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
 	// inattendu deborderait ce tampon et corromprait la pile.
 	if(( epb * canaux ) > 256 )
 	{
-		VLOG( "SFX", "%s : bloc de %d echantillons, trop grand", sfxName,
+		VLOG( "SFX", "%s: block of %d samples, too big", sfxName,
 		      epb * canaux );
 		free( p_brut );
 		return false;
@@ -589,8 +589,8 @@ int PlaySoundPlease( PlatformWaveInfo *pInfo, sVolume *p_vol, float pitch )
 	{
 		static int s_n = 0;
 		if( s_n++ < 3000 )
-			VLOG( "SND", "voix %d : '%s'%s, %d echantillons a %d Hz", v, p_v->p_son->nom,
-			      p_v->boucle ? " EN BOUCLE" : "", p_v->p_son->nb_echantillons, p_v->p_son->hz );
+			VLOG( "SND", "voice %d: '%s'%s, %d samples at %d Hz", v, p_v->p_son->nom,
+			      p_v->boucle ? " LOOPING" : "", p_v->p_son->nb_echantillons, p_v->p_son->hz );
 	}
 #endif
 
@@ -687,7 +687,7 @@ void SetVolumePlease( float volumeLevel )
 	if( v < 0 )		v = 0;
 	if( v > 256 )	v = 256;
 	if(( v == 0 ) && ( s_volume_global != 0 ))
-		VLOG( "SFX", "volume global mis a ZERO par le moteur" );
+		VLOG( "SFX", "master volume set to ZERO by the engine" );
 	s_volume_global = v;
 }
 
@@ -718,7 +718,7 @@ void PerFrameUpdate( void )
 				if( !s_voix[i].signalee && ( t - s_voix[i].t_debut > 20000000ULL ))
 				{
 					s_voix[i].signalee = true;
-					VLOG( "SND", "voix %d en boucle depuis %d s : '%s' (volumes %d/%d)",
+					VLOG( "SND", "voice %d looping for %d s: '%s' (volumes %d/%d)",
 					      i, (int)(( t - s_voix[i].t_debut ) / 1000000ULL ),
 					      s_voix[i].p_son ? s_voix[i].p_son->nom : "?",
 					      s_voix[i].vol_g, s_voix[i].vol_d );
@@ -728,7 +728,7 @@ void PerFrameUpdate( void )
 	if(( actives * 1000 + boucles ) != s_dernier )
 	{
 		s_dernier = actives * 1000 + boucles;
-		VLOG( "SND", "voix actives %d dont %d en boucle", actives, boucles );
+		VLOG( "SND", "active voices %d, of which %d looping", actives, boucles );
 	}
 }
 
@@ -740,13 +740,13 @@ void VitaListeVoix( void )
 		if( s_voix[i].active )
 		{
 			++n;
-			VLOG( "SND", "  voix %d : '%s'%s, volumes %d/%d, depuis %.1f s", i,
+			VLOG( "SND", "  voice %d: '%s'%s, volumes %d/%d, for %.1f s", i,
 			      s_voix[i].p_son ? s_voix[i].p_son->nom : "?",
-			      s_voix[i].boucle ? " EN BOUCLE" : "",
+			      s_voix[i].boucle ? " LOOPING" : "",
 			      s_voix[i].vol_g, s_voix[i].vol_d,
 			      (float)( t - s_voix[i].t_debut ) / 1000000.0f );
 		}
-	VLOG( "SND", "voix actives : %d", n );
+	VLOG( "SND", "active voices: %d", n );
 }
 
 // Le moteur s'en sert pour decider s'il peut charger d'autres sons. La Vita

@@ -60,7 +60,7 @@ bool	CLightManager::s_plat_set_light_ambient_color()
 	// Le skater du menu doit etre une silhouette NOIRE. Si l'eclairage demande
 	// est sombre, c'est bien de la que vient le noir -- et le rendre a pleine
 	// couleur, comme on le fait, est le defaut.
-	VLOG( "LUM", "ambiante (%d %d %d) | diffuse0 (%d %d %d) dir0 (%.2f %.2f %.2f)",
+	VLOG( "LUM", "ambient (%d %d %d) | diffuse0 (%d %d %d) dir0 (%.2f %.2f %.2f)",
 	      s_world_lights.m_light_ambient_rgba.r,
 	      s_world_lights.m_light_ambient_rgba.g,
 	      s_world_lights.m_light_ambient_rgba.b,
@@ -315,13 +315,13 @@ void	CLoadScreen::s_plat_display(const char *filename, bool just_freeze, bool bl
 	Nx::CVitaTexture *p_tex = new Nx::CVitaTexture;
 	if( !p_tex->LoadTexture( filename, true, false ))
 	{
-		VLOG( "LOAD", "ecran de chargement '%s' introuvable", filename );
+		VLOG( "LOAD", "loading screen '%s' not found", filename );
 		delete p_tex;
 		return;
 	}
 
 	sp_load_screen = p_tex;
-	VLOG( "LOAD", "ecran de chargement '%s' (%dx%d)", filename,
+	VLOG( "LOAD", "loading screen '%s' (%dx%d)", filename,
 	      (int)p_tex->GetWidth(), (int)p_tex->GetHeight() );
 
 	// Rampe gamma (#45) : cette presentation-ci ne passe pas par
@@ -542,7 +542,7 @@ void VitaLibererDifferes( void )
 void NxVita::LibererDictsEnAttente( void )
 {
 	if( Nx::s_nb_dicts_attente )
-		VLOG( "TEX", "%d dictionnaires de niveau detruits", Nx::s_nb_dicts_attente );
+		VLOG( "TEX", "%d level dictionaries destroyed", Nx::s_nb_dicts_attente );
 	for( int i = 0; i < Nx::s_nb_dicts_attente; ++i )
 		delete Nx::sp_dicts_attente[i];
 	Nx::s_nb_dicts_attente = 0;
@@ -590,7 +590,7 @@ bool	CTexDictManager::s_plat_unload_texture_dictionary(CTexDict *p_tex_dict)
 	if( s_nb_dicts_attente < MAX_DICTS_ATTENTE )
 		sp_dicts_attente[s_nb_dicts_attente++] = p_vita;
 	else
-		VLOG( "TEX", "!! file des dictionnaires a liberer pleine : %08x perdu",
+		VLOG( "TEX", "!! queue of dictionaries to free is full: %08x lost",
 		      (unsigned)p_vita->GetChecksum());
 	return true;
 }

@@ -28,6 +28,7 @@
 #endif
 
 #include "desktop_config.h"
+#include "vita_log.h"
 
 // Host file info, read before the st_*time macros are removed below.
 struct HostStat { bool dir; int64_t size; time_t c, a, m; };
@@ -188,8 +189,23 @@ static int fseek64( FILE *f, int64_t o, int w )
 #endif
 }
 
+// Vita device paths outside the game folder (libshacccg probes and the
+// like) map to <root>/vita/...; nothing on desktop needs that folder, so
+// it is never created (Marcus 2026-11-28: a stray vita folder kept
+// appearing). The first caller is logged so the source shows up.
+static bool hors_jeu( const std::string &file )
+{
+	std::string v = std::string( desktop_data_root()) + "vita/";
+	for( size_t i = 0; i < v.size(); ++i ) if( v[i] == '\\' ) v[i] = '/';
+	if( strncasecmp( file.c_str(), v.c_str(), v.size()) != 0 ) return false;
+	static bool dit = false;
+	if( !dit ) { dit = true; VLOG( "DSK", "not creating folders for %s", file.c_str()); }
+	return true;
+}
+
 static void make_dirs_for( const std::string &file )
 {
+	if( hors_jeu( file )) return;
 	for( size_t i = 1; i < file.size(); ++i )
 		if( file[i] == '/' )
 		{

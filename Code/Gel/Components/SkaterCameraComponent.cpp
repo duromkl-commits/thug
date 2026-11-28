@@ -300,8 +300,7 @@ void CSkaterCameraComponent::Update( void )
 	{
 		static int s_c = 0;
 		if(( s_c++ % 240 ) < 2 )
-			VLOG( "CAM", "skatercam : mode %d  derriere %.0f  au-dessus %.0f  "
-			             "zoom %.2f",
+			VLOG( "CAM", "skatercam: mode %d  behind %.0f  above %.0f  zoom %.2f",
 			      (int)mMode, mBehind, mAbove, mCurrentZoom );
 	}
 #endif

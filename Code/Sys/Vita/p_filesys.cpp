@@ -107,8 +107,8 @@ void InstallFileSystem( void )
 	SceIoStat st;
 	if( sceIoGetstat( VITA_DATA_PROBE, &st ) < 0 )
 	{
-		VLOG( "SYS", "ATTENTION: temoin %s introuvable", VITA_DATA_PROBE );
-		VLOG( "SYS", "  -> la racine '%s' est probablement fausse", VITA_DATA_ROOT );
+		VLOG( "SYS", "WARNING: marker file %s not found", VITA_DATA_PROBE );
+		VLOG( "SYS", "  -> the root '%s' is probably wrong", VITA_DATA_ROOT );
 #ifdef THUG_DESKTOP
 		// Without its data the game crashes on the first archive: say why instead.
 		char host[1024], msg[1400];
@@ -122,7 +122,7 @@ void InstallFileSystem( void )
 	}
 	else
 	{
-		VLOG( "SYS", "racine des assets OK: %s (temoin qdir.txt trouve)",
+		VLOG( "SYS", "asset root OK: %s (marker qdir.txt found)",
 			  VITA_DATA_ROOT );
 	}
 }
@@ -230,7 +230,7 @@ void *Open( const char *filename, const char *access )
 			if( s_pre_traced < 12 )
 			{
 				++s_pre_traced;
-				VLOG( "FILE", "PRE '%s' -> %s", filename, pre ? "ok" : "absent" );
+				VLOG( "FILE", "PRE '%s' -> %s", filename, pre ? "ok" : "missing" );
 			}
 			return pre;
 		}
@@ -246,7 +246,7 @@ void *Open( const char *filename, const char *access )
 	if( s_traced < 24 )
 	{
 		++s_traced;
-		VLOG( "FILE", "%s '%s' -> %s", access, p, ( fd >= 0 ) ? "ok" : "ECHEC" );
+		VLOG( "FILE", "%s '%s' -> %s", access, p, ( fd >= 0 ) ? "ok" : "FAILED" );
 	}
 
 	if( fd < 0 )
@@ -327,7 +327,7 @@ int Close( void *pFP )
 		r = sceIoClose( h->fd );
 	const SceUInt64 us_close = sceKernelGetProcessTimeWide() - t0;
 	if( h->us_open + h->us_read + us_close > 5000 )
-		VLOG( "LENT", "fichier '%s' (%ld o) : ouverture %.1f ms, %u lectures %.1f ms, fermeture %.1f ms",
+		VLOG( "LENT", "file '%s' (%ld bytes): open %.1f ms, %u reads %.1f ms, close %.1f ms",
 		      h->nom, h->size, (float)h->us_open / 1000.0f, h->n_read,
 		      (float)h->us_read / 1000.0f, (float)us_close / 1000.0f );
 	h->magic = 0;

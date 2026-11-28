@@ -312,7 +312,7 @@ void CInputComponent::BindToController ( int controller )
 	// les pietons, lit mp_input_component->GetControlPad(). Si plusieurs objets
 	// se lient au controleur 0, ils lisent tous la meme manette : celle du
 	// joueur. Cette trace le dit sans ambiguite.
-	VLOG( "INP", "objet 0x%08x lie au controleur %d",
+	VLOG( "INP", "object 0x%08x bound to controller %d",
 	      (unsigned)( GetObject() ? GetObject()->GetID() : 0 ), controller );
 #endif
 	Inp::Manager::Instance()->ReassignHandler(*m_input_handler, controller);

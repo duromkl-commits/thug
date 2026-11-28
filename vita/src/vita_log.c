@@ -114,7 +114,7 @@ static int vita_watchdog_thread(SceSize args, void *argp)
 
     // Controle positif : sans cette ligne, l'absence de reaction du chien de
     // garde serait ambigue (thread mort ? ou rien a signaler ?).
-    vita_log_printf("WDOG", "chien de garde demarre (seuil %d s)",
+    vita_log_printf("WDOG", "watchdog started (threshold %d s)",
                     WATCHDOG_TIMEOUT_S);
 
     for (;;) {
@@ -140,7 +140,7 @@ static int vita_watchdog_thread(SceSize args, void *argp)
         if (still < WATCHDOG_TIMEOUT_S)
             continue;
 
-        vita_log_printf("WDOG", "aucune ligne depuis %d s -- dump provoque",
+        vita_log_printf("WDOG", "no log line for %d s -- dump triggered",
                         still);
         // Le dump qui suit contiendra le PC du thread principal : c'est tout
         // l'interet de la manoeuvre.

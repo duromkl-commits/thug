@@ -169,7 +169,7 @@ static void sGetWorldMatrixFromScreenPosition(int camera_num, Mth::Matrix *p_wor
 			cam_pos = vita_cam_pos;
 			static int s_e = 0;
 			if(( vita_ecart > 0.5f ) && (( s_e++ % 60 ) == 0 ))
-				VLOG( "E3D", "fleche : camera dessinee a %.1f unites de la camera active -- repere aligne (#12)",
+				VLOG( "E3D", "arrow: camera drawn %.1f units from the active camera -- frame aligned (#12)",
 				      vita_ecart );
 		}
 #endif
@@ -192,9 +192,7 @@ static void sGetWorldMatrixFromScreenPosition(int camera_num, Mth::Matrix *p_wor
 		{
 			static int s_n = 0;
 			if(( s_n++ % 1200 ) < 4 )
-				VLOG( "E3D", "demande ecran (%.0f %.0f) z=%.0f -> camera "
-				             "(%.0f %.0f %.0f) monde (%.0f %.0f %.0f) "
-				             "| cam (%.0f %.0f %.0f) aspect %.3f | vue figee %d ecart %.1f",
+				VLOG( "E3D", "screen request (%.0f %.0f) z=%.0f -> camera (%.0f %.0f %.0f) world (%.0f %.0f %.0f) | cam (%.0f %.0f %.0f) aspect %.3f | frozen view %d offset %.1f",
 				      screenX, screenY, zOffset,
 				      camera_space_pos[X], camera_space_pos[Y], camera_space_pos[Z],
 				      world_pos[X], world_pos[Y], world_pos[Z],
@@ -912,8 +910,7 @@ void CElement3d::update()
 			{
 				static int s_n = 0;
 				if(( s_n++ % 1200 ) < 4 )
-					VLOG( "E3D", "element : coin (%.0f %.0f) taille (%.0f %.0f) "
-					             "scale3d=%.3f scale(%.2f %.2f) camera_z=%.0f",
+					VLOG( "E3D", "element: corner (%.0f %.0f) size (%.0f %.0f) scale3d=%.3f scale(%.2f %.2f) camera_z=%.0f",
 					      m_summed_props.GetScreenUpperLeftX(),
 					      m_summed_props.GetScreenUpperLeftY(),
 					      GetAbsW(), GetAbsH(), m_scale3d,

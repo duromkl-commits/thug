@@ -441,7 +441,7 @@ bool			CScene::read_collision(const char *p_name, char *p_pip_name, int &num_col
 
 	uint8 *p_base_addr = (uint8 *) Pip::Load(p_pip_name);
 #ifdef __PLAT_VITA__
-	VLOG( "COL", "'%s' -> %s", p_pip_name, p_base_addr ? "charge" : "ABSENT" );
+	VLOG( "COL", "'%s' -> %s", p_pip_name, p_base_addr ? "loaded" : "MISSING" );
 #endif
 	if (p_base_addr)
 	{
@@ -456,7 +456,7 @@ bool			CScene::read_collision(const char *p_name, char *p_pip_name, int &num_col
 		Dbg_MsgAssert(p_header->m_version >= 9, ("Collision version must be at least 9."));
 
 #ifdef __PLAT_VITA__
-		VLOG( "COL", "  version=%d objets=%d sommets=%d",
+		VLOG( "COL", "  version=%d objects=%d vertices=%d",
 		      (int)p_header->m_version, (int)p_header->m_num_objects,
 		      (int)p_header->m_total_num_verts );
 #endif
@@ -521,7 +521,7 @@ bool			CScene::read_collision(const char *p_name, char *p_pip_name, int &num_col
 		// une seconde fois.
 		const bool deja_reloge = ( p_header->m_pad3 == (int)p_header );
 		if( deja_reloge )
-			VLOG( "COL", "  deja relocalise en %p : relocalisation sautee", (void *)p_header );
+			VLOG( "COL", "  already relocated at %p: relocation skipped", (void *)p_header );
 #endif
 		// Read objects
 		for (int oidx = 0; oidx < p_header->m_num_objects; oidx++)

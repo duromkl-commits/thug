@@ -509,7 +509,7 @@ void FrontEnd::AddEntriesToEventButtonMap(Script::CStruct *pParams)
 					{
 						m_digital_button_event_map[x].mDigitalButtonIndex = j_vita;
 						m_digital_button_event_map[x].mEventType = event_crc;
-						VLOG( "FE", "bouton %s -> aussi sur %s (Vita, comme PS2)", j_vita ? "pad_alt" : "pad_alt2", j_vita ? "R2" : "L2" );
+						VLOG( "FE", "button %s -> also on %s (Vita, like PS2)", j_vita ? "pad_alt" : "pad_alt2", j_vita ? "R2" : "L2" );
 						break;
 					}
 				}
@@ -818,7 +818,7 @@ uint32 FrontEnd::grab_timed_event_type(uint mask, int index)
 	// Le front-end voit-il la direction ? C'est le dernier maillon avant
 	// l'evenement de menu.
 	if( event_type )	// masque seul (0x1) a chaque image : bruit
-		VLOG( "FE", "grab_timed_event : masque=0x%08x -> type=0x%08x (index %d)",
+		VLOG( "FE", "grab_timed_event: mask=0x%08x -> type=0x%08x (index %d)",
 		      (unsigned)mask, (unsigned)event_type, index );
 #endif
 	

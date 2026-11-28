@@ -148,7 +148,7 @@ static bool charge_index( void )
 	SceUID f = sceIoOpen( CHEMIN_MUSIC_DAT, SCE_O_RDONLY, 0 );
 	if( f < 0 )
 	{
-		VLOG( "PCM", "index musique introuvable : %s", CHEMIN_MUSIC_DAT );
+		VLOG( "PCM", "music index not found: %s", CHEMIN_MUSIC_DAT );
 		return false;
 	}
 
@@ -163,7 +163,7 @@ static bool charge_index( void )
 	// format. Mieux vaut ne pas jouer de musique que d'allouer 4 Go.
 	if(( nb == 0 ) || ( nb > 100000 ))
 	{
-		VLOG( "PCM", "index musique : nombre d'entrees invraisemblable (%u)", nb );
+		VLOG( "PCM", "music index: implausible entry count (%u)", nb );
 		sceIoClose( f );
 		return false;
 	}
@@ -181,7 +181,7 @@ static bool charge_index( void )
 
 	if( lu != voulu )
 	{
-		VLOG( "PCM", "index musique tronque : %d octets sur %d", lu, voulu );
+		VLOG( "PCM", "music index truncated: %d bytes of %d", lu, voulu );
 		free( s_index );
 		s_index = NULL;
 		return false;
@@ -194,7 +194,7 @@ static bool charge_index( void )
 	// recherche binaire sur des données non triées échouerait silencieusement.
 	qsort( s_index, s_index_nb, sizeof( SEntree ), cmp_entree );
 
-	VLOG( "PCM", "index musique : %d pistes", s_index_nb );
+	VLOG( "PCM", "music index: %d tracks", s_index_nb );
 	return true;
 }
 
@@ -235,19 +235,19 @@ static bool prepare_morceau( const SEntree *p_e )
 	// fichiers, vérifiée sur l'ISO.
 	if( memcmp( entete + 12, "fmt ", 4 ) != 0 )
 	{
-		VLOG( "PCM", "morceau %08x : pas de bloc fmt", p_e->checksum );
+		VLOG( "PCM", "track %08x: no fmt block", p_e->checksum );
 		return false;
 	}
 	if( memcmp( entete + 40, "data", 4 ) != 0 )
 	{
-		VLOG( "PCM", "morceau %08x : pas de bloc data", p_e->checksum );
+		VLOG( "PCM", "track %08x: no data block", p_e->checksum );
 		return false;
 	}
 
 	const uint16 tag = (uint16)( entete[20] | ( entete[21] << 8 ));
 	if( tag != 0x0069 )
 	{
-		VLOG( "PCM", "morceau %08x : format 0x%04x non gere", p_e->checksum, tag );
+		VLOG( "PCM", "track %08x: format 0x%04x not supported", p_e->checksum, tag );
 		return false;
 	}
 
@@ -455,7 +455,7 @@ static bool demarre( uint32 checksum )
 	const SEntree *p_e = trouve( checksum );
 	if( !p_e )
 	{
-		VLOG( "PCM", "morceau %08x absent de l'index", checksum );
+		VLOG( "PCM", "track %08x missing from the index", checksum );
 		return false;
 	}
 
@@ -470,7 +470,7 @@ static bool demarre( uint32 checksum )
 		s_joue  = true;
 		s_pause = false;
 		s_fini  = false;
-		VLOG( "PCM", "lecture %08x : %u octets", checksum, s_pos_taille );
+		VLOG( "PCM", "read %08x: %u bytes", checksum, s_pos_taille );
 	}
 	deverrouille();
 	return ok;
@@ -1194,14 +1194,14 @@ void	PCMAudio_Init( void )
 	voix_init();
 	if( !charge_index() )
 	{
-		VLOG( "PCM", "pas de musique : index indisponible" );
+		VLOG( "PCM", "no music: index unavailable" );
 		return;
 	}
 
 	s_wad = sceIoOpen( CHEMIN_MUSIC_WAD, SCE_O_RDONLY, 0 );
 	if( s_wad < 0 )
 	{
-		VLOG( "PCM", "pas de musique : %s introuvable", CHEMIN_MUSIC_WAD );
+		VLOG( "PCM", "no music: %s not found", CHEMIN_MUSIC_WAD );
 		free( s_index );
 		s_index = NULL;
 		s_index_nb = 0;
@@ -1212,7 +1212,7 @@ void	PCMAudio_Init( void )
 	s_sortie  = (short *)malloc( GRAIN * AUDIO_CANAUX * sizeof( short ));
 	if( !s_lecture || !s_sortie )
 	{
-		VLOG( "PCM", "pas de musique : allocation des tampons impossible" );
+		VLOG( "PCM", "no music: buffer allocation failed" );
 		return;
 	}
 
@@ -1220,7 +1220,7 @@ void	PCMAudio_Init( void )
 	                              AUDIO_HZ, SCE_AUDIO_OUT_MODE_STEREO );
 	if( s_port < 0 )
 	{
-		VLOG( "PCM", "pas de musique : port audio refuse (0x%08x)", s_port );
+		VLOG( "PCM", "no music: audio port refused (0x%08x)", s_port );
 		return;
 	}
 	applique_volume();
@@ -1233,9 +1233,9 @@ void	PCMAudio_Init( void )
 	if( s_thread >= 0 )
 		sceKernelStartThread( s_thread, 0, NULL );
 	else
-		VLOG( "PCM", "pas de musique : thread refuse" );
+		VLOG( "PCM", "no music: thread refused" );
 
-	VLOG( "PCM", "audio pret : %d Hz stereo, %d pistes", AUDIO_HZ, s_index_nb );
+	VLOG( "PCM", "audio ready: %d Hz stereo, %d tracks", AUDIO_HZ, s_index_nb );
 }
 
 int		PCMAudio_Update( void )

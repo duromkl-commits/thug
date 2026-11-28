@@ -154,7 +154,7 @@ void	OncePerRender()
 #else
 	if(( dt > 50000 ) && ( dt < 1000000 ))
 #endif
-		VLOG( "PERF", "image longue : %.1f ms", (float)dt / 1000.0f );
+		VLOG( "PERF", "long frame: %.1f ms", (float)dt / 1000.0f );
 	s_render_buffer[s_render_index] = diff;
 	if( ++s_render_index == vSMOOTH_N )
 		s_render_index = 0;

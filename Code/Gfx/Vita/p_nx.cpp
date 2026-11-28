@@ -265,17 +265,16 @@ static void probe_dxt1_alpha( void )
 	glReadPixels( 480, 410, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, haut );
 	glReadPixels( 480, 130, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, bas );
 
-	VLOG( "GFX", "sonde DXT1 : upload err=0x%x  quart haut=(%d,%d,%d)  "
-	             "quart bas=(%d,%d,%d)",
+	VLOG( "GFX", "DXT1 probe: upload err=0x%x  top quarter=(%d,%d,%d)  bottom quarter=(%d,%d,%d)",
 	      (unsigned)err_up, haut[0], haut[1], haut[2], bas[0], bas[1], bas[2] );
 
 	// Un des deux quarts doit etre VERT si l'alpha est restitue.
 	const bool vert_haut = ( haut[1] > 150 ) && ( haut[0] < 100 );
 	const bool vert_bas  = ( bas[1]  > 150 ) && ( bas[0]  < 100 );
-	VLOG( "GFX", "sonde DXT1 : verdict %s",
+	VLOG( "GFX", "DXT1 probe: verdict %s",
 	      ( vert_haut != vert_bas )
-	        ? "ALPHA RESTITUE -- rien a corriger"
-	        : "ALPHA PERDU -- decodage logiciel necessaire" );
+	        ? "ALPHA KEPT -- nothing to fix"
+	        : "ALPHA LOST -- software decode needed" );
 
 	glDisable( GL_BLEND );
 	glDeleteTextures( 1, &tex );
@@ -362,16 +361,15 @@ static void probe_alpha_test( void )
 	glReadPixels( 480, 410, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, haut );
 	glReadPixels( 480, 130, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, bas );
 
-	VLOG( "GFX", "sonde test alpha : err=0x%x  quart haut=(%d,%d,%d)  "
-	             "quart bas=(%d,%d,%d)",
+	VLOG( "GFX", "alpha test probe: err=0x%x  top quarter=(%d,%d,%d)  bottom quarter=(%d,%d,%d)",
 	      (unsigned)err_at, haut[0], haut[1], haut[2], bas[0], bas[1], bas[2] );
 
 	const bool vert_haut = ( haut[1] > 150 ) && ( haut[0] < 100 );
 	const bool vert_bas  = ( bas[1]  > 150 ) && ( bas[0]  < 100 );
-	VLOG( "GFX", "sonde test alpha : verdict %s",
+	VLOG( "GFX", "alpha test probe: verdict %s",
 	      ( vert_haut != vert_bas )
-	        ? "TEST ALPHA HONORE -- les decoupes sont possibles"
-	        : "TEST ALPHA IGNORE -- il faudra une autre voie" );
+	        ? "ALPHA TEST HONOURED -- cutouts work"
+	        : "ALPHA TEST IGNORED -- another way is needed" );
 
 	glDisable( GL_ALPHA_TEST );
 	glDeleteTextures( 1, &tex );
@@ -481,7 +479,7 @@ static void probe_combineur( void )
 
 	unsigned char px[4] = { 0, 0, 0, 0 };
 	glReadPixels( 480, 272, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px );
-	VLOG( "GFX", "sonde combineur : err=0x%x  pixel=(%d,%d,%d)  attendu (128,128,0)",
+	VLOG( "GFX", "combiner probe: err=0x%x  pixel=(%d,%d,%d)  expected (128,128,0)",
 	      (unsigned)err, px[0], px[1], px[2] );
 
 	const char *verdict;
@@ -493,7 +491,7 @@ static void probe_combineur( void )
 		verdict = "la couche 1 est IGNOREE";
 	else
 		verdict = "resultat inattendu -- lire les valeurs";
-	VLOG( "GFX", "sonde combineur : verdict %s", verdict );
+	VLOG( "GFX", "combiner probe: verdict %s", verdict );
 
 	// Remise en etat : sans quoi le combineur teinte tout le jeu.
 	glActiveTexture( GL_TEXTURE1 );
@@ -527,8 +525,7 @@ static void probe_multitexture( void )
 	GLenum e1 = glGetError();
 	glGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS, &img_units );
 	GLenum e2 = glGetError();
-	VLOG( "GFX", "sonde multitexture : MAX_TEXTURE_UNITS=%d (err 0x%x)  "
-	             "MAX_TEXTURE_IMAGE_UNITS=%d (err 0x%x)",
+	VLOG( "GFX", "multitexture probe: MAX_TEXTURE_UNITS=%d (err 0x%x)  MAX_TEXTURE_IMAGE_UNITS=%d (err 0x%x)",
 	      (int)units, (unsigned)e1, (int)img_units, (unsigned)e2 );
 
 	GLuint tex_a = probe_make_1x1( 128 );
@@ -537,12 +534,12 @@ static void probe_multitexture( void )
 	const int mod = probe_draw( tex_a, tex_b, GL_MODULATE );
 	const int add = probe_draw( tex_a, tex_b, GL_ADD );
 
-	VLOG( "GFX", "sonde : MODULATE -> %d (attendu 32)   ADD -> %d (attendu 192)",
+	VLOG( "GFX", "probe: MODULATE -> %d (expected 32)   ADD -> %d (expected 192)",
 	      mod, add );
-	VLOG( "GFX", "sonde : verdict %s",
-	      ( mod == 128 && add == 128 ) ? "COUCHE 1 IGNOREE -- chemin ferme"
-	      : (( mod < 64 ) ? "COMPOSITION REELLE -- chemin ouvert"
-	                      : "resultat inattendu, voir les valeurs" ));
+	VLOG( "GFX", "probe: verdict %s",
+	      ( mod == 128 && add == 128 ) ? "LAYER 1 IGNORED -- path closed"
+	      : (( mod < 64 ) ? "REAL COMPOSITING -- path open"
+	                      : "unexpected result, see the values" ));
 
 	glDeleteTextures( 1, &tex_a );
 	glDeleteTextures( 1, &tex_b );
@@ -574,7 +571,7 @@ extern "C" void vita_vgl_init_tot( void )
 	GLboolean res_fallback = vglInitExtended( 0, 960, 544, 6 * 1024 * 1024,
 											  SCE_GXM_MULTISAMPLE_NONE );
 	VLOG( "GFX", "vglInit -> %d (%s)", (int)res_fallback,
-		  res_fallback ? "resolution rabaissee" : "resolution accordee" );
+		  res_fallback ? "resolution lowered" : "resolution granted" );
 	VLOG( "GFX", "GL_VERSION=%s", (const char *)glGetString( GL_VERSION ));
 
 #ifdef THUG_DESKTOP
@@ -677,7 +674,7 @@ static void acc_bilan()
 	if( s_acc_fin_prec && ( tot > 50000 ) && ( tot < 2000000 ))
 	{
 		#define D( a, b )	(int)(( s_acc[ b ] - s_acc[ a ] ) / 1000 )
-		VLOG( "ACC", "image %d ms : logique %d | ombre %d | pre %d | ->monde %d | monde %d | ->post %d | 2d %d | gamma %d | dbg %d | swap %d",
+		VLOG( "ACC", "frame %d ms: logic %d | shadow %d | pre %d | ->world %d | world %d | ->post %d | 2d %d | gamma %d | dbg %d | swap %d",
 		      (int)( tot / 1000 ), (int)(( s_acc[ ACC_DEBUT ] - s_acc_fin_prec ) / 1000 ),
 		      D( ACC_DEBUT, ACC_OMBRE ), D( ACC_OMBRE, ACC_PRE ), D( ACC_PRE, ACC_MONDE0 ),
 		      D( ACC_MONDE0, ACC_MONDE ), D( ACC_MONDE, ACC_POST0 ), D( ACC_POST0, ACC_2D ),
@@ -720,8 +717,7 @@ void	CEngine::s_plat_pre_render()
 				void *p = malloc( t );
 				if( p ) { free( p ); plus_gros = t; break; }
 			}
-			VLOG( "GFX", "frame %d | tas systeme : plus gros bloc %u Ko | "
-			             "vitaGL RAM libre %u Ko | VRAM libre %u Ko | phycont libre %u Ko",
+			VLOG( "GFX", "frame %d | system heap: largest block %u KB | vitaGL free RAM %u KB | free VRAM %u KB | free phycont %u KB",
 			      s_f, (unsigned)( plus_gros >> 10 ),
 			      (unsigned)( vglMemFree( VGL_MEM_RAM ) >> 10 ),
 			      (unsigned)( vglMemFree( VGL_MEM_VRAM ) >> 10 ),
@@ -754,7 +750,7 @@ void	CEngine::s_plat_pre_render()
 		if( n && ( s_dit < 300 ))
 		{
 			++s_dit;
-			VLOG( "CHUTE", "%d modeles dessines AVANT l'effacement de l'image : perdus", n );
+			VLOG( "CHUTE", "%d models drawn BEFORE the frame was cleared: lost", n );
 		}
 	}
 	NxVita::OmbreCarteRendu();
@@ -813,7 +809,7 @@ void	CEngine::s_plat_post_render()
 		NxVita::g_vita_2d_glyphes = NxVita::g_vita_2d_appels_txt = 0;
 		if( ++s_2d_img == 120 )
 		{
-			VLOG( "2D", "bilan 120 images : 2d %d.%d ms/image (max %d.%d), %d priorites, %d glyphes, %d appels texte (xgl %d)",
+			VLOG( "2D", "120-frame summary: 2d %d.%d ms/frame (max %d.%d), %d priorities, %d glyphs, %d text calls (xgl %d)",
 			      (int)( s_2d_us / 120000 ), (int)(( s_2d_us / 12000 ) % 10 ),
 			      (int)( s_2d_max / 1000 ), (int)(( s_2d_max / 100 ) % 10 ),
 			      s_2d_pri / 120, s_2d_gly / 120, s_2d_app / 120, NxVita::g_vita_lots_glyphes );
@@ -865,7 +861,7 @@ void	CEngine::s_plat_post_render()
 		if(( maintenant - s_dernier_dit ) > 5000000ULL )
 		{
 			s_dernier_dit = maintenant;
-			VLOG( "PERF", "image : %d.%d ms (%d fps)",
+			VLOG( "PERF", "frame: %d.%d ms (%d fps)",
 			      (int)s_moy, (int)(( s_moy - (int)s_moy ) * 10.0f ),
 			      ( s_moy > 0.01f ) ? (int)( 1000.0f / s_moy + 0.5f ) : 0 );
 		}
@@ -1052,8 +1048,8 @@ CScene*	CEngine::s_plat_load_scene(const char* p_name, CTexDict* p_tex_dict, boo
 			                             is_dictionary ? &s_dico_eteint : p_geom->VitaActivePtr(),
 			                             scene_no );
 		}
-		VLOG( "SCN", "secteurs : %d enregistres, %d maillages relies%s", n, lies,
-		      is_dictionary ? " (DICTIONNAIRE : jamais dessine a sa place, #65)" : "" );
+		VLOG( "SCN", "sectors: %d registered, %d meshes linked%s", n, lies,
+		      is_dictionary ? " (DICTIONARY: never drawn in its place, #65)" : "" );
 	}
 
 	return p_scene;
@@ -1090,9 +1086,9 @@ bool	CEngine::s_plat_add_scene(CScene *p_scene, const char *p_filename)
 		p_tex_dict = CTexDictManager::sGetTextureDictionary(
 			Script::GenerateCRC( tex_name ));
 
-	VLOG( "SCN", "ajout a la scene : '%s' (textures '%s' %s)",
+	VLOG( "SCN", "added to scene: '%s' (textures '%s' %s)",
 	      p_filename ? p_filename : "?", tex_name,
-	      p_tex_dict ? "trouvees" : "ABSENTES" );
+	      p_tex_dict ? "found" : "MISSING" );
 
 	NxVita::SVitaSceneGeom geom;
 	if( NxVita::LoadSceneGeometry( p_filename, &geom ))
@@ -1426,6 +1422,6 @@ namespace NxVita
 void FixerCadence( int images_par_seconde )
 {
 	eglSwapInterval( 0, ( images_par_seconde == 30 ) ? 2 : 1 );
-	VLOG( "GFX", "cadence : %d images/s", ( images_par_seconde == 30 ) ? 30 : 60 );
+	VLOG( "GFX", "rate: %d frames/s", ( images_par_seconde == 30 ) ? 30 : 60 );
 }
 }

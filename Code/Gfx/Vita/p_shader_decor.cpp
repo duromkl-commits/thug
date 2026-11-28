@@ -164,7 +164,7 @@ static GLuint compiler( GLenum type, const char *p_source, const char *p_nom )
 		log[0] = 0;
 		glGetShaderInfoLog( sh, sizeof( log ) - 1, &n, log );
 		log[( n > 0 && n < (GLsizei)sizeof( log )) ? n : 0] = 0;
-		VLOG( "SHD", "!! compilation '%s' refusee : %s", p_nom, log );
+		VLOG( "SHD", "!! compile of '%s' rejected: %s", p_nom, log );
 		glDeleteShader( sh );
 		return 0;
 	}
@@ -185,7 +185,7 @@ bool ShaderDecorPret()
 		return ( s_etat > 0 );
 
 	s_etat = -1;
-	GLuint vs = compiler( GL_CG_VERTEX_SHADER_EXT, s_source_sommets, "sommets" );
+	GLuint vs = compiler( GL_CG_VERTEX_SHADER_EXT, s_source_sommets, "vertices" );
 	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, s_source_pixels, "pixels" );
 	if( !vs || !fs )
 		return false;
@@ -202,7 +202,7 @@ bool ShaderDecorPret()
 	glGetProgramiv( s_prog, GL_LINK_STATUS, &ok );
 	if( !ok )
 	{
-		VLOG( "SHD", "!! edition de liens refusee" );
+		VLOG( "SHD", "!! link rejected" );
 		return false;
 	}
 
@@ -212,7 +212,7 @@ bool ShaderDecorPret()
 	s_loc_l[3]  = glGetUniformLocation( s_prog, "uL3" );
 	s_loc_seuil = glGetUniformLocation( s_prog, "uSeuil" );
 	s_loc_magenta = glGetUniformLocation( s_prog, "uMagenta" );
-	VLOG( "SHD", "programme decor pret" );
+	VLOG( "SHD", "scenery program ready" );
 	s_etat = 1;
 	return true;
 }
@@ -436,7 +436,7 @@ static GLuint vertex_shader_m( int passes, unsigned int env, unsigned int wib )
 					"	vT%d = float2(0.5f * uE%d.x * r.x + 0.5f, 0.5f * uE%d.y * r.y + 0.5f);\n", k, k, k );
 	}
 	snprintf( src + n, sizeof( src ) - n, "}\n" );
-	s_vs_m[passes][env][wib] = compiler( GL_CG_VERTEX_SHADER_EXT, src, "materiau sommets" );
+	s_vs_m[passes][env][wib] = compiler( GL_CG_VERTEX_SHADER_EXT, src, "material vertices" );
 	return s_vs_m[passes][env][wib];
 }
 
@@ -517,7 +517,7 @@ static const SVarianteMateriau *variante( const SShaderMateriau *p )
 	{
 		static int s_dit = 0;
 		if( s_dit++ < 5 )
-			VLOG( "SHD", "!! table des variantes pleine (%d) : cle %08x non dessinee", MAX_VARIANTES, (unsigned)k );
+			VLOG( "SHD", "!! variant table full (%d): key %08x not drawn", MAX_VARIANTES, (unsigned)k );
 		return NULL;
 	}
 	const SceUInt64 t_debut = sceKernelGetProcessTimeWide();
@@ -565,10 +565,10 @@ static const SVarianteMateriau *variante( const SShaderMateriau *p )
 	const unsigned int masque_passes = ( 1u << p->passes ) - 1;
 	GLuint vs = vertex_shader_m( p->passes, p->env & masque_passes,
 	                             p->wib & ~p->env & masque_passes );
-	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, src, "materiau pixels" );
+	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, src, "material pixels" );
 	if( !vs || !fs )
 	{
-		VLOG( "SHD", "!! variante %08x refusee", (unsigned)k );
+		VLOG( "SHD", "!! variant %08x rejected", (unsigned)k );
 		s_echec_m = true;
 		return NULL;
 	}
@@ -596,7 +596,7 @@ static const SVarianteMateriau *variante( const SShaderMateriau *p )
 	glGetProgramiv( v->prog, GL_LINK_STATUS, &ok );
 	if( !ok )
 	{
-		VLOG( "SHD", "!! variante %08x : edition de liens refusee", (unsigned)k );
+		VLOG( "SHD", "!! variant %08x: link rejected", (unsigned)k );
 		s_echec_m = true;
 		return NULL;
 	}
@@ -626,10 +626,10 @@ static const SVarianteMateriau *variante( const SShaderMateriau *p )
 		glUniform1i( glGetUniformLocation( v->prog, noms_t[q] ), q );
 	var_hash_inserer( k, s_num_var );		// issue #69, avant de la rendre visible
 	++s_num_var;
-	VLOG( "SHD", "variante materiau %d : cle %08x (%d passes), compilee en %.1f ms%s",
+	VLOG( "SHD", "material variant %d: key %08x (%d passes), compiled in %.1f ms%s",
 	      s_num_var, (unsigned)k, p->passes,
 	      (float)( sceKernelGetProcessTimeWide() - t_debut ) / 1000.0f,
-	      s_en_prechargement ? "" : " -- PENDANT LE JEU" );
+	      s_en_prechargement ? "" : " -- DURING GAMEPLAY" );
 	return v;
 }
 
@@ -807,8 +807,8 @@ bool ShaderPeauPret()
 	if( s_etat_peau != 0 )
 		return ( s_etat_peau > 0 );
 	s_etat_peau = -1;
-	GLuint vs = compiler( GL_CG_VERTEX_SHADER_EXT, s_src_peau_v, "peau sommets" );
-	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, s_src_peau_f, "peau pixels" );
+	GLuint vs = compiler( GL_CG_VERTEX_SHADER_EXT, s_src_peau_v, "skin vertices" );
+	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, s_src_peau_f, "skin pixels" );
 	if( !vs || !fs )
 		return false;
 	s_prog_peau = glCreateProgram();
@@ -823,7 +823,7 @@ bool ShaderPeauPret()
 	glGetProgramiv( s_prog_peau, GL_LINK_STATUS, &ok );
 	if( !ok )
 	{
-		VLOG( "SHD", "!! peau : edition de liens refusee" );
+		VLOG( "SHD", "!! skin: link rejected" );
 		return false;
 	}
 	static const char *noms_l[4] = { "uL0", "uL1", "uL2", "uL3" };
@@ -837,7 +837,7 @@ bool ShaderPeauPret()
 	glUseProgram( s_prog_peau );
 	glUniform1i( glGetUniformLocation( s_prog_peau, "uTex" ), 0 );
 	glUseProgram( 0 );
-	VLOG( "SHD", "programme peau pret" );
+	VLOG( "SHD", "skin program ready" );
 	s_etat_peau = 1;
 	return true;
 }
@@ -1133,8 +1133,8 @@ bool ShaderPeauEclaireePret()
 	if( s_etat_peau_lum != 0 )
 		return ( s_etat_peau_lum > 0 );
 	s_etat_peau_lum = -1;
-	GLuint vs = compiler( GL_CG_VERTEX_SHADER_EXT, s_src_peau_vgl_lum_v, "peau eclairee sommets" );
-	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, s_src_peau_vgl_lum_f, "peau eclairee pixels" );
+	GLuint vs = compiler( GL_CG_VERTEX_SHADER_EXT, s_src_peau_vgl_lum_v, "lit skin vertices" );
+	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, s_src_peau_vgl_lum_f, "lit skin pixels" );
 	if( !vs || !fs )
 		return false;
 	s_prog_peau_lum = glCreateProgram();
@@ -1152,7 +1152,7 @@ bool ShaderPeauEclaireePret()
 	glGetProgramiv( s_prog_peau_lum, GL_LINK_STATUS, &ok );
 	if( !ok )
 	{
-		VLOG( "SHD", "!! peau eclairee : edition de liens refusee" );
+		VLOG( "SHD", "!! lit skin: link rejected" );
 		return false;
 	}
 	static const char *noms_l[4] = { "uL0", "uL1", "uL2", "uL3" };
@@ -1184,7 +1184,7 @@ bool ShaderPeauEclaireePret()
 	if(( s_pl_b < 0 ) || ( s_pl_amb < 0 ) || ( s_pl_ld[0] < 0 ) || ( s_pl_lc[0] < 0 )
 	   || ( s_pl_ld[1] < 0 ) || ( s_pl_lc[1] < 0 ))
 	{
-		VLOG( "SHD", "!! peau eclairee : uniforme absent" );
+		VLOG( "SHD", "!! lit skin: uniform missing" );
 		return false;
 	}
 	glUseProgram( s_prog_peau_lum );
@@ -1218,7 +1218,7 @@ bool ShaderPeauEclaireePret()
 		glActiveTexture( act_avant );
 	}
 	s_pl_der_aomk = -1.0f;
-	VLOG( "SHD", "programme peau eclairee pret" );
+	VLOG( "SHD", "lit skin program ready" );
 	s_pl_der_avec_coul = -1.0f;
 	s_pl_der_sans_n    = -1.0f;
 	for( int k = 0; k < 4; ++k )
@@ -1499,8 +1499,8 @@ bool ShaderRigideEclairePret()
 	if( s_etat_rig != 0 )
 		return ( s_etat_rig > 0 );
 	s_etat_rig = -1;
-	GLuint vs = compiler( GL_CG_VERTEX_SHADER_EXT, s_src_rig_lum_v, "rigide eclaire sommets" );
-	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, s_src_rig_lum_f, "rigide eclaire pixels" );
+	GLuint vs = compiler( GL_CG_VERTEX_SHADER_EXT, s_src_rig_lum_v, "lit rigid vertices" );
+	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, s_src_rig_lum_f, "lit rigid pixels" );
 	if( !vs || !fs )
 		return false;
 	s_prog_rig = glCreateProgram();
@@ -1515,7 +1515,7 @@ bool ShaderRigideEclairePret()
 	glGetProgramiv( s_prog_rig, GL_LINK_STATUS, &ok );
 	if( !ok )
 	{
-		VLOG( "SHD", "!! rigide eclaire : edition de liens refusee" );
+		VLOG( "SHD", "!! lit rigid: link rejected" );
 		return false;
 	}
 	static const char *noms_l[4] = { "uL0", "uL1", "uL2", "uL3" };
@@ -1541,7 +1541,7 @@ bool ShaderRigideEclairePret()
 		manque = manque || ( s_rg_ld[k] < 0 ) || ( s_rg_lc[k] < 0 );
 	if( manque )
 	{
-		VLOG( "SHD", "!! rigide eclaire : uniforme absent" );
+		VLOG( "SHD", "!! lit rigid: uniform missing" );
 		return false;
 	}
 	glUseProgram( s_prog_rig );
@@ -1566,7 +1566,7 @@ bool ShaderRigideEclairePret()
 	}
 	s_rg_der_x2    = -1.0f;
 	s_rg_der_seuil = -2.0f;
-	VLOG( "SHD", "programme rigide eclaire pret" );
+	VLOG( "SHD", "lit rigid program ready" );
 	s_etat_rig = 1;
 	return true;
 }
@@ -1783,7 +1783,7 @@ static SGxmVariante *gxm_variante( SVarianteMateriau *v )
 	g->p_fs = programme_gxm( v->fs_gl, &g->fs_id );
 	if( !g->p_vs || !g->p_fs )
 	{
-		VLOG( "GXD", "!! variante %08x : binaire GXM introuvable", (unsigned)v->cle );
+		VLOG( "GXD", "!! variant %08x: GXM binary not found", (unsigned)v->cle );
 		return NULL;
 	}
 
@@ -1820,7 +1820,7 @@ static SGxmVariante *gxm_variante( SVarianteMateriau *v )
 		const SceGxmProgramParameter *pp = sceGxmProgramFindParameterByName( g->p_vs, d[i].nom );
 		if( !pp )
 		{
-			VLOG( "GXD", "!! variante %08x : attribut %s absent", (unsigned)v->cle, d[i].nom );
+			VLOG( "GXD", "!! variant %08x: attribute %s missing", (unsigned)v->cle, d[i].nom );
 			return NULL;
 		}
 		att[na].streamIndex    = (unsigned short)i;
@@ -1837,7 +1837,7 @@ static SGxmVariante *gxm_variante( SVarianteMateriau *v )
 	else if( sceGxmShaderPatcherCreateVertexProgram( gxm_shader_patcher, g->vs_id, att, na,
 	                                                 flux, na, &g->vp ) != 0 )
 	{
-		VLOG( "GXD", "!! variante %08x : programme de sommets refuse", (unsigned)v->cle );
+		VLOG( "GXD", "!! variant %08x: vertex program rejected", (unsigned)v->cle );
 		return NULL;
 	}
 	else if( g_vita_vpr && ( s_nb_vs_partage < MAX_VS_PARTAGES ))
@@ -1852,7 +1852,7 @@ static SGxmVariante *gxm_variante( SVarianteMateriau *v )
 	if( sceGxmShaderPatcherCreateFragmentProgram( gxm_shader_patcher, g->fs_id,
 	        SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4, msaa_mode, NULL, g->p_vs, &g->fp ) != 0 )
 	{
-		VLOG( "GXD", "!! variante %08x : programme de pixels refuse", (unsigned)v->cle );
+		VLOG( "GXD", "!! variant %08x: fragment program rejected", (unsigned)v->cle );
 		return NULL;
 	}
 
@@ -1877,7 +1877,7 @@ static SGxmVariante *gxm_variante( SVarianteMateriau *v )
 			g->pE[q] = ( g->env & ( 1u << q )) ? sceGxmProgramFindParameterByName( g->p_vs, noms_e[q] ) : NULL;
 		if( g->env && ( !g->pV[0] || !g->pV[1] || !g->pV[2] ))
 		{
-			VLOG( "GXD", "!! variante %08x : uniformes de reflet absents", (unsigned)v->cle );
+			VLOG( "GXD", "!! variant %08x: reflection uniforms missing", (unsigned)v->cle );
 			return NULL;
 		}
 		static const char *noms_w[4] = { "uW0", "uW1", "uW2", "uW3" };
@@ -1886,7 +1886,7 @@ static SGxmVariante *gxm_variante( SVarianteMateriau *v )
 			g->pW[q] = ( g->wib & ( 1u << q )) ? sceGxmProgramFindParameterByName( g->p_vs, noms_w[q] ) : NULL;
 			if(( g->wib & ( 1u << q )) && !g->pW[q] )
 			{
-				VLOG( "GXD", "!! variante %08x : uniforme %s absent", (unsigned)v->cle, noms_w[q] );
+				VLOG( "GXD", "!! variant %08x: uniform %s missing", (unsigned)v->cle, noms_w[q] );
 				return NULL;
 			}
 		}
@@ -1894,19 +1894,19 @@ static SGxmVariante *gxm_variante( SVarianteMateriau *v )
 	for( int q = 0; q < 4; ++q )
 		if( !g->pL[q] )
 		{
-			VLOG( "GXD", "!! variante %08x : uniforme %s absent", (unsigned)v->cle, noms_l[q] );
+			VLOG( "GXD", "!! variant %08x: uniform %s missing", (unsigned)v->cle, noms_l[q] );
 			return NULL;
 		}
 	g->pFogP = sceGxmProgramFindParameterByName( g->p_vs, "uFogP" );
 	g->pFogC = sceGxmProgramFindParameterByName( g->p_vs, "uFogC" );
 	if( !g->pFogP || !g->pFogC )
 	{
-		VLOG( "GXD", "!! variante %08x : uniformes de brouillard absents", (unsigned)v->cle );
+		VLOG( "GXD", "!! variant %08x: fog uniforms missing", (unsigned)v->cle );
 		return NULL;
 	}
 	g->ok = true;
-	VLOG( "GXD", "variante %08x prete (%d passes, %d attributs%s)", (unsigned)v->cle, g->passes, na,
-	      ps ? ", programme de sommets partage" : "" );
+	VLOG( "GXD", "variant %08x ready (%d passes, %d attributes%s)", (unsigned)v->cle, g->passes, na,
+	      ps ? ", shared vertex program" : "" );
 	return g;
 }
 
@@ -2505,16 +2505,16 @@ static bool construire_peau( SPeauProg *g, bool eclaire )
 		return ( g->etat > 0 );
 	g->etat = -1;
 	GLuint vs = compiler( GL_CG_VERTEX_SHADER_EXT, eclaire ? s_src_peau_lum_v : s_src_peau_v,
-	                      eclaire ? "peau eclairee sommets (gxm)" : "peau sommets (gxm)" );
+	                      eclaire ? "lit skin vertices (gxm)" : "skin vertices (gxm)" );
 	GLuint fs = compiler( GL_CG_FRAGMENT_SHADER_EXT, eclaire ? s_src_peau_lum_f : s_src_peau_f,
-	                      eclaire ? "peau eclairee pixels (gxm)" : "peau pixels (gxm)" );
+	                      eclaire ? "lit skin pixels (gxm)" : "skin pixels (gxm)" );
 	if( !vs || !fs )
 		return false;
 	g->vs = programme_gxm( vs, &g->vs_id );
 	g->fs = programme_gxm( fs, &g->fs_id );
 	if( !g->vs || !g->fs )
 	{
-		VLOG( "GXD", "!! peau : binaire GXM introuvable" );
+		VLOG( "GXD", "!! skin: GXM binary not found" );
 		return false;
 	}
 	struct { const char *nom; int comp; int pas; } d[5] = {
@@ -2528,7 +2528,7 @@ static bool construire_peau( SPeauProg *g, bool eclaire )
 		const SceGxmProgramParameter *pp = sceGxmProgramFindParameterByName( g->vs, d[i].nom );
 		if( !pp )
 		{
-			VLOG( "GXD", "!! peau : attribut %s absent", d[i].nom );
+			VLOG( "GXD", "!! skin: attribute %s missing", d[i].nom );
 			return false;
 		}
 		att[i].streamIndex    = (unsigned short)i;
@@ -2542,14 +2542,14 @@ static bool construire_peau( SPeauProg *g, bool eclaire )
 	if( sceGxmShaderPatcherCreateVertexProgram( gxm_shader_patcher, g->vs_id, att, na,
 	                                            flux, na, &g->vp ) != 0 )
 	{
-		VLOG( "GXD", "!! peau : programme de sommets refuse" );
+		VLOG( "GXD", "!! skin: vertex program rejected" );
 		return false;
 	}
 	// Opaque, comme le chemin vitaGL (plat_render coupe le melange).
 	if( sceGxmShaderPatcherCreateFragmentProgram( gxm_shader_patcher, g->fs_id,
 	        SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4, msaa_mode, NULL, g->vs, &g->fp ) != 0 )
 	{
-		VLOG( "GXD", "!! peau : programme de pixels refuse" );
+		VLOG( "GXD", "!! skin: fragment program rejected" );
 		return false;
 	}
 	static const char *noms_l[4] = { "uL0", "uL1", "uL2", "uL3" };
@@ -2570,10 +2570,10 @@ static bool construire_peau( SPeauProg *g, bool eclaire )
 	if( !g->l[0] || !g->l[1] || !g->l[2] || !g->l[3] || !g->b || !g->teinte || !g->fogp || !g->fogc
 	    || ( eclaire && ( !g->amb || !g->ld[0] || !g->ld[1] || !g->lc[0] || !g->lc[1] )))
 	{
-		VLOG( "GXD", "!! peau : uniforme absent" );
+		VLOG( "GXD", "!! skin: uniform missing" );
 		return false;
 	}
-	VLOG( "GXD", "peau GXM%s prete (unite de texture %d)", eclaire ? " eclairee" : "", g->unite );
+	VLOG( "GXD", "GXM%s skin ready (texture unit %d)", eclaire ? " lit" : "", g->unite );
 	g->etat = 1;
 	return true;
 }
@@ -2787,7 +2787,7 @@ static bool diff_creer( SDiff *d )
 			d->ann[f][k].pos = 0;
 			if( !d->ann[f][k].base )
 			{
-				VLOG( "GXD", "!! listes : pas de memoire GPU pour les anneaux" );
+				VLOG( "GXD", "!! lists: no GPU memory for the rings" );
 				return false;
 			}
 		}
@@ -2802,10 +2802,10 @@ static bool diff_creer( SDiff *d )
 	const int r = sceGxmCreateDeferredContext( &prm, &d->ctx );
 	if( r < 0 )
 	{
-		VLOG( "GXD", "!! listes : sceGxmCreateDeferredContext -> 0x%08x", (unsigned)r );
+		VLOG( "GXD", "!! lists: sceGxmCreateDeferredContext -> 0x%08x", (unsigned)r );
 		return false;
 	}
-	VLOG( "GXD", "contexte GXM differe pret" );
+	VLOG( "GXD", "deferred GXM context ready" );
 	d->etat = 1;
 	return true;
 }
@@ -2846,7 +2846,7 @@ static void diff_fin_executer( SDiff *d )
 	if( r >= 0 )
 		sceGxmExecuteCommandList( gxm_context, &d->liste );
 	else
-		VLOG( "GXD", "!! listes : sceGxmEndCommandList -> 0x%08x", (unsigned)r );
+		VLOG( "GXD", "!! lists: sceGxmEndCommandList -> 0x%08x", (unsigned)r );
 	change_depth_func();
 	validate_viewport();
 	change_cull_mode();
@@ -2923,7 +2923,7 @@ static bool trav_pret( void )
 	                                   0, SCE_KERNEL_CPU_MASK_USER_1 | SCE_KERNEL_CPU_MASK_USER_2, NULL );
 	if(( th < 0 ) || ( sceKernelStartThread( th, 0, NULL ) < 0 ))
 		return false;
-	VLOG( "GXD", "lots opaques : travailleur sur les coeurs 1-2" );
+	VLOG( "GXD", "opaque batches: worker on cores 1-2" );
 	s_trav_th = 1;
 	return true;
 }
@@ -2978,7 +2978,7 @@ void GxmTravFin( void )
 	static int s_img = 0;
 	if(( ++s_img % 120 ) == 0 )
 	{
-		VLOG( "GXD", "lots sur l'autre coeur : %d/image, attente %.2f ms, execution %.2f ms, file pleine %d",
+		VLOG( "GXD", "batches on the other core: %d/frame, wait %.2f ms, run %.2f ms, queue full %d",
 		      s_trav_n / 120, (float)s_trav_us_att / 120000.0f,
 		      (float)s_trav_us_exe / 120000.0f, s_trav_direct );
 		s_trav_n = 0; s_trav_direct = 0; s_trav_us_att = 0; s_trav_us_exe = 0;
@@ -3049,10 +3049,10 @@ static const float FOG_PLAGE = 600.0f * 12.0f;	// FEET_TO_INCHES( 600 )
 
 static void fog_journal( const char *p_quoi )
 {
-	VLOG( "FOG", "%s : %s, couleur (%d %d %d) a=%d -> densite %.3f, debut %.0f, fin %.0f%s",
-	      p_quoi, s_fog_actif ? "ACTIF" : "coupe",
+	VLOG( "FOG", "%s: %s, colour (%d %d %d) a=%d -> density %.3f, start %.0f, end %.0f%s",
+	      p_quoi, s_fog_actif ? "ACTIVE" : "cut",
 	      s_fog_rgba[0], s_fog_rgba[1], s_fog_rgba[2], s_fog_rgba[3], s_fog_densite,
-	      s_fog_proche, s_fog_proche + FOG_PLAGE, g_vita_fog ? "" : " (fog 0 : force a l'arret)" );
+	      s_fog_proche, s_fog_proche + FOG_PLAGE, g_vita_fog ? "" : " (fog 0: forced off)" );
 }
 
 void BrouillardActiver( bool actif )

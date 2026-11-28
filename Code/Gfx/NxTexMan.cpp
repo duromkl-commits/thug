@@ -92,7 +92,7 @@ CTexDict *			CTexDictManager::sLoadTextureDictionary(uint32 fileNameChecksum, ui
 		// If already loaded, then just link up with it
 		p_dict->IncRefCount();
 #ifdef __PLAT_VITA__
-		VLOG( "TEX", "dict %08x (memoire)+%u : partage", (unsigned)checksum,
+		VLOG( "TEX", "dict %08x (memory)+%u: shared", (unsigned)checksum,
 		      (unsigned)texDictOffset );
 #endif
 	}
@@ -102,7 +102,7 @@ CTexDict *			CTexDictManager::sLoadTextureDictionary(uint32 fileNameChecksum, ui
 		p_dict->set_checksum(checksum);			// Since it just uses the base name
 		s_tex_dict_lookup.PutItem(checksum, p_dict);
 #ifdef __PLAT_VITA__
-		VLOG( "TEX", "dict %08x (memoire)+%u : cree", (unsigned)checksum,
+		VLOG( "TEX", "dict %08x (memory)+%u: created", (unsigned)checksum,
 		      (unsigned)texDictOffset );
 #endif
 	}
@@ -144,7 +144,7 @@ CTexDict *			CTexDictManager::sLoadTextureDictionary(const char *p_tex_dict_name
 		// If already loaded, then just link up with it
 		p_dict->IncRefCount();
 #ifdef __PLAT_VITA__
-		VLOG( "TEX", "dict %08x '%s'+%u : partage", (unsigned)checksum,
+		VLOG( "TEX", "dict %08x '%s'+%u: shared", (unsigned)checksum,
 		      p_tex_dict_name, (unsigned)texDictOffset );
 #endif
 	}
@@ -154,7 +154,7 @@ CTexDict *			CTexDictManager::sLoadTextureDictionary(const char *p_tex_dict_name
 		p_dict->set_checksum(checksum);			// Since it just uses the base name
 		s_tex_dict_lookup.PutItem(checksum, p_dict);
 #ifdef __PLAT_VITA__
-		VLOG( "TEX", "dict %08x '%s'+%u : cree", (unsigned)checksum,
+		VLOG( "TEX", "dict %08x '%s'+%u: created", (unsigned)checksum,
 		      p_tex_dict_name, (unsigned)texDictOffset );
 #endif
 	}
@@ -184,7 +184,7 @@ bool				CTexDictManager::sUnloadTextureDictionary(CTexDict *p_tex_dict)
 	{
 		static int s_warned = 0;
 		if( s_warned++ < 10 )
-			VLOG( "TEX", "dictionnaire NULL a decharger -- ignore" );
+			VLOG( "TEX", "NULL dictionary to unload -- ignored" );
 		return FALSE;
 	}
 #endif
@@ -192,9 +192,9 @@ bool				CTexDictManager::sUnloadTextureDictionary(CTexDict *p_tex_dict)
 #ifdef __PLAT_VITA__
 	// Trace #11 : un dictionnaire detruit efface ses textures GL, que les
 	// maillages Vita ont COPIEES. Qui descend a 0, et quand.
-	VLOG( "TEX", "dict %08x : dechargement, reste %d%s",
+	VLOG( "TEX", "dict %08x: unloading, %d left%s",
 	      (unsigned)p_tex_dict->GetChecksum(), (int)ref_left,
-	      ( ref_left == 0 ) ? " -> DETRUIT" : "" );
+	      ( ref_left == 0 ) ? " -> DESTROYED" : "" );
 #endif
 	if (ref_left == 0)
 	{

@@ -498,7 +498,7 @@ int				Skate::GetNextUnusedSkaterHeapIndex( bool for_local_skater )
 Obj::CSkater*	Skate::add_skater ( Obj::CSkaterProfile* pSkaterProfile, bool local_client, int obj_id, int player_num )
 {
 #ifdef __PLAT_VITA__
-	VLOG( "SKTR", "add_skater: obj_id=%d joueur=%d local=%d profil=%p",
+	VLOG( "SKTR", "add_skater: obj_id=%d player=%d local=%d profile=%p",
 	      obj_id, player_num, (int)local_client, (void *)pSkaterProfile );
 #endif
 	Lst::Node< Obj::CSkater > *node;
@@ -647,12 +647,12 @@ Obj::CSkater*	Skate::add_skater ( Obj::CSkaterProfile* pSkaterProfile, bool loca
 	skater = new Obj::CSkater ( player_num, GetObjectManager(),
 								local_client, obj_id, heap_index, !GetGameMode()->IsFrontEnd() );
 #ifdef __PLAT_VITA__
-	VLOG( "SKTR", "  CSkater construit -> %p, Init...", (void *)skater );
+	VLOG( "SKTR", "  CSkater built -> %p, Init...", (void *)skater );
 #endif
 	//Pcm::PauseMusic(0);
 	skater->Init(pSkaterProfile);
 #ifdef __PLAT_VITA__
-	VLOG( "SKTR", "  Init termine" );
+	VLOG( "SKTR", "  Init finished" );
 #endif
 
 	// Initialize the skater's special items
@@ -2112,7 +2112,7 @@ extern "C" void VitaServiceFrontendRequest( void )
 	// dans les donnees. Le moteur tient une table checksum -> nom
 	// (Script::FindChecksumName) : de quoi la parcourir et trouver le script
 	// de sortie sans le deviner. C'est le prochain pas.
-	VLOG( "SYS", "retour au menu : desactive (voir le commentaire, skate.cpp)" );
+	VLOG( "SYS", "back to menu: disabled (see the comment, skate.cpp)" );
 	(void)s_vita_frontend_script;
 }
 #endif
@@ -2849,7 +2849,7 @@ bool ScriptChangeLevel(Script::CStruct *pParams, Script::CScript *pScript)
 #endif
 	}
 #ifdef __PLAT_VITA__
-	VLOG( "LVL", "ChangeLevel %s : message envoye a %d joueur(s)",
+	VLOG( "LVL", "ChangeLevel %s: message sent to %d player(s)",
 	      Script::FindChecksumName( level ), vita_n_dest );
 #endif
 

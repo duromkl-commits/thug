@@ -790,7 +790,7 @@ void CModelComponent::Update()
 				s_debut = t1;
 			if( t1 - s_debut > 2000000 )
 			{
-				VLOG( "PROF", "CModel::Render (logique) : %.2f ms/s, %d appels/s",
+				VLOG( "PROF", "CModel::Render (logic): %.2f ms/s, %d calls/s",
 				      (float)s_us / 2000.0f, s_n / 2 );
 				s_us = 0; s_n = 0; s_debut = t1;
 			}
@@ -1836,7 +1836,7 @@ void CModelComponent::ApplyLightingFromCollision( CFeeler& feeler )
 	{
 		static int s_a = 0;
 		if(( s_a++ % 300 ) < 2 )
-			VLOG( "LUM", "collision : dispo %d  clarte %.2f  lumieres_modele %d",
+			VLOG( "LUM", "collision: available %d  brightness %.2f  model_lights %d",
 			      (int)feeler.IsBrightnessAvailable(),
 			      feeler.IsBrightnessAvailable() ? feeler.GetBrightness() : -1.0f,
 			      GetModel() && GetModel()->GetModelLights() ? 1 : 0 );

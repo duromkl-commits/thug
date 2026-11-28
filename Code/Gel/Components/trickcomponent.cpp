@@ -617,7 +617,7 @@ void CTrickComponent::ButtonRecord(uint Button, bool Pressed)
 		{
 #ifdef __PLAT_VITA__
 			if( g_vita_trace_trk && ( Button <= PAD_DR ) && ( mButtonState[Button] != Pressed ))
-				VLOG( "TRK", "%c%s IGNORE (anti-rebond) t=%u", Pressed ? '+' : '-',
+				VLOG( "TRK", "%c%s IGNORED (debounce) t=%u", Pressed ? '+' : '-',
 				      trk_nom_direction( Button ), (unsigned)Tmr::GetTime());
 #endif
 			return;
@@ -644,7 +644,7 @@ void CTrickComponent::ButtonRecord(uint Button, bool Pressed)
 		{
 #ifdef __PLAT_VITA__
 			if( g_vita_trace_trk && ( Button <= PAD_DR ))
-				VLOG( "TRK", "%c%s IGNORE (boutons d'equilibre) t=%u", Pressed ? '+' : '-',
+				VLOG( "TRK", "%c%s IGNORED (balance buttons) t=%u", Pressed ? '+' : '-',
 				      trk_nom_direction( Button ), (unsigned)Tmr::GetTime());
 #endif
 			return;
@@ -2262,7 +2262,7 @@ void CTrickComponent::TriggerAnyManualTrick(Script::CStruct *pExtraParams)
 	{
 #ifdef __PLAT_VITA__
 		if( g_vita_trace_trk )
-			VLOG( "TRK", "manual declenche : tableau 0x%08x #%d t=%u",
+			VLOG( "TRK", "manual triggered: array 0x%08x #%d t=%u",
 			      (unsigned)mManualTrick.ArrayChecksum, mManualTrick.Index,
 			      (unsigned)Tmr::GetTime());
 #endif
@@ -2402,7 +2402,7 @@ void CTrickComponent::CheckManualTrickArray(uint32 ArrayChecksum, uint32 IgnoreM
 					mGotManualTrick=true;
 #ifdef __PLAT_VITA__
 					if( g_vita_trace_trk )
-						VLOG( "TRK", "manual en file : tableau 0x%08x #%d duree %u t=%u",
+						VLOG( "TRK", "manual queued: array 0x%08x #%d duration %u t=%u",
 						      (unsigned)ArrayChecksum, t, (unsigned)mManualTrick.Duration,
 						      (unsigned)Tmr::GetTime());
 #endif
@@ -2453,7 +2453,7 @@ void CTrickComponent::MaybeExpireManualTrick()
 		{
 #ifdef __PLAT_VITA__
 			if( g_vita_trace_trk )
-				VLOG( "TRK", "manual EXPIRE sans etre declenche (%u ms)", (unsigned)mManualTrick.Duration );
+				VLOG( "TRK", "manual EXPIRED without triggering (%u ms)", (unsigned)mManualTrick.Duration );
 #endif
 			mGotManualTrick=false;
 		}	
@@ -3531,7 +3531,7 @@ CBaseComponent::EMemberFunctionResult CTrickComponent::CallMemberFunction( uint3
 			{
 				Mdl::Skate *p_skate = Mdl::Skate::Instance();
 				Obj::CSkaterCareer *p_career = p_skate ? p_skate->GetCareer() : NULL;
-				VLOG( "TRK", "SetManualTricks : %d tableau(x) [0x%08x 0x%08x] special=0x%08x | NO_MANUALS(227)=%d",
+				VLOG( "TRK", "SetManualTricks: %d array(s) [0x%08x 0x%08x] special=0x%08x | NO_MANUALS(227)=%d",
 				      mNumManualTrickArrays,
 				      mNumManualTrickArrays > 0 ? (unsigned)mpManualTrickArrays[0] : 0u,
 				      mNumManualTrickArrays > 1 ? (unsigned)mpManualTrickArrays[1] : 0u,

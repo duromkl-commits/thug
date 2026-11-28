@@ -62,7 +62,7 @@ Manager::Manager( void )
 		p_device->Acquire();
 	}
 
-	VLOG( "PAD", "gestionnaire de manette initialise (%d ports, seul le 0 est reel)",
+	VLOG( "PAD", "controller manager initialised (%d ports, only port 0 is real)",
 	      (int)SIO::vMAX_PORT );
 
 	// L'audio s'initialise ICI, et pas ailleurs, parce que c'est ici que le

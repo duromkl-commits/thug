@@ -155,11 +155,11 @@ static bool pret( void )
 		return ( s_etat > 0 );
 	s_etat = -1;
 
-	GLuint vs = CompilerShaderCache( GL_CG_VERTEX_SHADER_EXT, s_source_sommets, "gamma sommets" );
+	GLuint vs = CompilerShaderCache( GL_CG_VERTEX_SHADER_EXT, s_source_sommets, "gamma vertices" );
 	GLuint fs = CompilerShaderCache( GL_CG_FRAGMENT_SHADER_EXT, s_source_pixels, "gamma pixels" );
 	if( !vs || !fs )
 	{
-		VLOG( "GAM", "!! shaders refuses : pas de rampe gamma" );
+		VLOG( "GAM", "!! shaders rejected: no gamma ramp" );
 		return false;
 	}
 	s_prog = glCreateProgram();
@@ -172,7 +172,7 @@ static bool pret( void )
 	glGetProgramiv( s_prog, GL_LINK_STATUS, &ok );
 	if( !ok )
 	{
-		VLOG( "GAM", "!! edition de liens refusee : pas de rampe gamma" );
+		VLOG( "GAM", "!! link rejected: no gamma ramp" );
 		return false;
 	}
 	s_loc_k = glGetUniformLocation( s_prog, "uK" );
@@ -221,10 +221,10 @@ static bool pret( void )
 	glBindFramebuffer( GL_FRAMEBUFFER, 0 );
 	if( statut != GL_FRAMEBUFFER_COMPLETE )
 	{
-		VLOG( "GAM", "!! FBO incomplet (0x%x) : pas de rampe gamma", (unsigned)statut );
+		VLOG( "GAM", "!! FBO incomplete (0x%x): no gamma ramp", (unsigned)statut );
 		return false;
 	}
-	VLOG( "GAM", "passe gamma prete : FBO %dx%d, VRAM libre %u Ko -> %u Ko",
+	VLOG( "GAM", "gamma pass ready: FBO %dx%d, free VRAM %u KB -> %u KB",
 	      GAM_L, GAM_H, vram_avant >> 10, (unsigned)( vglMemFree( VGL_MEM_VRAM ) >> 10 ));
 	s_etat = 1;
 	return true;
@@ -317,7 +317,7 @@ void GammaImageFin( void )
 	s_us += sceKernelGetProcessTimeWide() - t0;
 	if(( ++s_n % 600 ) == 0 )
 	{
-		VLOG( "GAM", "passe gamma : %.3f ms processeur par image (moyenne sur 600)",
+		VLOG( "GAM", "gamma pass: %.3f ms CPU per frame (average over 600)",
 		      (float)s_us / 600000.0f );
 		s_us = 0;
 	}

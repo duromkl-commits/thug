@@ -98,7 +98,7 @@ void VitaAppliquerMip( int mode )
 		glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, f );
 	}
 	glBindTexture( GL_TEXTURE_2D, 0 );
-	VLOG( "TEX", "mipmaps : mode %d sur %d textures", mode, s_nb_tex_mip );
+	VLOG( "TEX", "mipmaps: mode %d on %d textures", mode, s_nb_tex_mip );
 }
 }
 
@@ -207,7 +207,7 @@ void VitaTexSum( unsigned int name )
 	SceGxmTexture *p_gxm = vglGetGxmTexture( GL_TEXTURE_2D );
 	if( !p_data || !p_gxm )
 	{
-		VLOG( "TEX", "texsum %u : pas de donnees (ptr=%p gxm=%p)", name, p_data, p_gxm );
+		VLOG( "TEX", "texsum %u: no data (ptr=%p gxm=%p)", name, p_data, p_gxm );
 		glBindTexture( GL_TEXTURE_2D, 0 );
 		return;
 	}
@@ -223,7 +223,7 @@ void VitaTexSum( unsigned int name )
 		for( unsigned i = 0; i < w * h; ++i )
 			if( p_data[i * 4 + 3] == 0 )
 				++alpha0;
-	VLOG( "TEX", "texsum %u : ptr=%p %ux%u format=0x%08x crc16k=%08lx debut=%02x%02x%02x%02x alpha0=%u/%u",
+	VLOG( "TEX", "texsum %u: ptr=%p %ux%u format=0x%08x crc16k=%08lx start=%02x%02x%02x%02x alpha0=%u/%u",
 	      name, p_data, w, h, fmt, crc,
 	      p_data[0], p_data[1], p_data[2], p_data[3], alpha0, w * h );
 	glBindTexture( GL_TEXTURE_2D, 0 );
@@ -237,7 +237,7 @@ CVitaTexture::~CVitaTexture()
 	if( m_gl_texture )
 		if( m_gl_texture && ( s_detruites < 40 ))
 	{
-		VLOG( "TEX", "DESTRUCTION texture GL %u (%dx%d)",
+		VLOG( "TEX", "DESTROYING GL texture %u (%dx%d)",
 		      (unsigned)m_gl_texture, (int)m_width, (int)m_height );
 		++s_detruites;
 	}
@@ -489,7 +489,7 @@ int LoadVitaTextureFile( const char *p_filename,
 	void *p_file = File::Open( p_filename, "rb" );
 	if( !p_file )
 	{
-		VLOG( "TEX", "introuvable : '%s'", p_filename );
+		VLOG( "TEX", "not found: '%s'", p_filename );
 		return 0;
 	}
 
@@ -514,7 +514,7 @@ int LoadVitaTextureMemory( const void *p_data,
 	reader.p_file = NULL;
 	reader.p_mem  = (const unsigned char *)p_data;
 
-	return load_texture_stream( &reader, "<memoire>", p_table );
+	return load_texture_stream( &reader, "<memory>", p_table );
 }
 
 
@@ -633,7 +633,7 @@ static int load_texture_stream( SReader *p_rd, const char *p_label,
 
 	if(( num_textures < 0 ) || ( num_textures > 8192 ))
 	{
-		VLOG( "TEX", "!! '%s' : %d textures annoncees, hors bornes",
+		VLOG( "TEX", "!! '%s': %d textures declared, out of range",
 		      p_label, num_textures );
 		return 0;
 	}
@@ -658,8 +658,7 @@ static int load_texture_stream( SReader *p_rd, const char *p_label,
 		   || ( levels == 0 ) || ( levels > 16 )
 		   || ( palette_size > 4096 ))
 		{
-			VLOG( "TEX", "!! '%s' texture %d incoherente (%ux%u, %u niveaux) "
-			             "-- lecture desynchronisee", p_label, t,
+			VLOG( "TEX", "!! '%s' texture %d inconsistent (%ux%u, %u levels) -- read out of sync", p_label, t,
 			      (unsigned)base_width, (unsigned)base_height, (unsigned)levels );
 			s_error = true;
 			break;
@@ -783,8 +782,7 @@ static int load_texture_stream( SReader *p_rd, const char *p_label,
 						{
 							static int s_warn = 0;
 							if( s_warn++ < 12 )
-								VLOG( "TEX", "!! upload DXT%u %ux%u refuse "
-								             "(glGetError=0x%x)",
+								VLOG( "TEX", "!! upload DXT%u %ux%u rejected (glGetError=0x%x)",
 								      (unsigned)dxt, (unsigned)mip_w,
 								      (unsigned)mip_h, (unsigned)err );
 						}
@@ -912,10 +910,10 @@ static int load_texture_stream( SReader *p_rd, const char *p_label,
 
 	glBindTexture( GL_TEXTURE_2D, 0 );
 
-	VLOG( "TEX", "'%s' v%d : %d/%d textures%s%s", p_label, version,
+	VLOG( "TEX", "'%s' v%d: %d/%d textures%s%s", p_label, version,
 	      created, num_textures,
-	      skipped ? " (2 ecartees)" : "",
-	      s_error ? "  [LECTURE INTERROMPUE]" : "" );
+	      skipped ? " (2 skipped)" : "",
+	      s_error ? "  [READ INTERRUPTED]" : "" );
 
 	return created;
 }
@@ -979,7 +977,7 @@ bool LoadVitaImgInto( CVitaTexture *p_texture, const char *p_texture_name,
 		// Bornee : ScriptLoadTexture est appele des centaines de fois.
 		static int s_missed = 0;
 		if( s_missed++ < 20 )
-			VLOG( "TEX", "sprite ECHEC : '%s'", filename );
+			VLOG( "TEX", "sprite FAILED: '%s'", filename );
 		return false;
 	}
 
@@ -1011,7 +1009,7 @@ bool LoadVitaImgInto( CVitaTexture *p_texture, const char *p_texture_name,
 	if(( bpp == 0 ) || ( width == 0 ) || ( height == 0 )
 	   || ( width > 4096 ) || ( height > 4096 ) || ( palette_size > 4096 ))
 	{
-		VLOG( "TEX", "!! '%s' en-tete incoherent (%ux%u, profondeur 0x%x)",
+		VLOG( "TEX", "!! '%s' inconsistent header (%ux%u, depth 0x%x)",
 		      filename, (unsigned)width, (unsigned)height, (unsigned)bit_depth );
 		File::Close( p_file );
 		return false;
@@ -1112,7 +1110,7 @@ bool LoadVitaImgInto( CVitaTexture *p_texture, const char *p_texture_name,
 		++s_traced;
 		VLOG( "TEX", "sprite '%s' %ux%u %u bits%s", filename,
 		      (unsigned)width, (unsigned)height, (unsigned)bpp,
-		      arbitrary ? " (non entrelacee)" : "" );
+		      arbitrary ? " (not interleaved)" : "" );
 	}
 
 	return true;
@@ -1143,9 +1141,9 @@ bool CVitaTexture::plat_replace_texture( CTexture *p_texture )
 
 	if( !p_new || !p_new->mp_img_path || !m_gl_texture )
 	{
-		VLOG( "TEX", "!! remplacement impossible : %s",
-		      !p_new ? "pas de texture" :
-		      !p_new->mp_img_path ? "source hors .img" : "cible sans image GL" );
+		VLOG( "TEX", "!! replacement failed: %s",
+		      !p_new ? "no texture" :
+		      !p_new->mp_img_path ? "source outside .img" : "target without GL image" );
 		return false;
 	}
 
@@ -1154,7 +1152,7 @@ bool CVitaTexture::plat_replace_texture( CTexture *p_texture )
 	const bool transparent = m_transparent;
 	if( !LoadVitaImgInto( this, p_new->mp_img_path, m_gl_texture ))
 	{
-		VLOG( "TEX", "!! remplacement : relecture de '%s' echouee",
+		VLOG( "TEX", "!! replacement: rereading '%s' failed",
 		      p_new->mp_img_path );
 		return false;
 	}
@@ -1166,7 +1164,7 @@ bool CVitaTexture::plat_replace_texture( CTexture *p_texture )
 
 	static int s_traced = 0;
 	if( s_traced++ < 40 )
-		VLOG( "TEX", "remplacement %08x <- '%s' (GL %u, %ux%u)",
+		VLOG( "TEX", "replacement %08x <- '%s' (GL %u, %ux%u)",
 		      (unsigned)m_checksum, p_new->mp_img_path,
 		      (unsigned)m_gl_texture, (unsigned)m_width, (unsigned)m_height );
 	return true;
