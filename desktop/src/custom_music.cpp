@@ -3679,6 +3679,54 @@ static void patch_niveaux( const unsigned char *qb, const std::vector<Jeton> &j,
 	}
 }
 
+// Extra deck graphics (extra_decks.inc): appended to decks.qb's
+// deck_graphic list when their texture is installed. Saves keep the deck by
+// its desc_id (desktop_deck_<key>), so the list may grow without breaking them.
+struct DeckExtra { const char *cle, *nom; };
+static const DeckExtra s_decks_extra[] = {
+#include "extra_decks.inc"
+};
+
+static void patch_decks( const unsigned char *qb, const std::vector<Jeton> &j, std::vector<Modif> &m )
+{
+	const uint32_t n = crc( "deck_graphic" );
+	for( size_t k = 0; k + 2 < j.size(); ++k )
+	{
+		if( !est_nom( qb, j[k], n ) || qb[j[k + 1].pos] != T_EGAL ) continue;
+		size_t a = sans_eol( qb, j, k + 2 );
+		if( a >= j.size() || qb[j[a].pos] != T_TAB ) continue;
+		int niveau = 0;
+		for( ; a < j.size(); ++a )
+		{
+			const unsigned char c = qb[j[a].pos];
+			if( c == T_TAB || c == T_STRUCT ) ++niveau;
+			else if(( c == T_FTAB || c == T_FSTRUCT ) && --niveau == 0 ) break;
+		}
+		if( a >= j.size() || qb[j[a].pos] != T_FTAB ) return;
+		std::string t;
+		int nb = 0;
+		for( size_t i = 0; i < sizeof( s_decks_extra ) / sizeof( s_decks_extra[0] ); ++i )
+		{
+			char vita[256], chemin[1024];
+			snprintf( vita, sizeof( vita ), "ux0:data/thug/Data/textures/boards/desktop/%s.img.xbx", s_decks_extra[i].cle );
+			desktop_host_path( vita, chemin, sizeof( chemin ));
+			FILE *f = fopen( chemin, "rb" );
+			if( !f ) continue;
+			fclose( f );
+			char e[512];
+			snprintf( e, sizeof( e ), "{ desc_id = desktop_deck_%s frontend_desc = \"%s\" common_deck_graphic_params with = \"textures/boards/desktop/%s\" }\n",
+			          s_decks_extra[i].cle, s_decks_extra[i].nom, s_decks_extra[i].cle );
+			t += e;
+			++nb;
+		}
+		if( !nb ) return;
+		Ecrit w; compile_q( w, t.c_str());
+		m.push_back( Modif{ j[a].pos, 0, w.o } );
+		VLOG( "MUS", "decks: %d extra deck graphics added", nb );
+		return;
+	}
+}
+
 extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const unsigned char *qb )
 {
 	if( !qb ) return NULL;
@@ -3923,6 +3971,7 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"return\n"
 		"endif\n" );
 	patch_pietons( qb, j, m );
+	patch_decks( qb, j, m );
 	patch_gta_corps( qb, j, m );
 	patch_voix( qb, j, m );
 	patch_xbox( qb, j, m );
