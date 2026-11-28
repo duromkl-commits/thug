@@ -3492,6 +3492,22 @@ static bool niveau_installe( const char *dossier )
 	return f != NULL;
 }
 
+
+// Loading screen of each converted level (Marcus 2026-11-28): THUG ships
+// THPS4's own; the THPS1-3 ones are images/loadscrn_rt_<zone> from the
+// loading-screens zip. School and Downhill Jam have none yet.
+static const char *ecran_chargement( const char *dossier )
+{
+	static const struct { const char *dossier, *ecran; } t[] = {
+		{ "Sch", "loadscrn_col" }, { "SF2", "loadscrn_sanfran" }, { "Alc", "loadscrn_alcatraz" },
+		{ "Kon", "loadscrn_Kona" }, { "Jnk", "loadscrn_shipyard" }, { "Lon", "loadscrn_london" },
+		{ "Zoo", "loadscrn_Zoo" }, { "Cnv", "loadscrn_Carnival" }, { "Hof", "loadscrn_chicago" },
+		{ "rt_ware", "loadscrn_rt_ware" }, { "rt_burn", "loadscrn_rt_burn" }, { "rt_ros", "loadscrn_rt_ros" } };
+	for( size_t i = 0; i < sizeof( t ) / sizeof( t[0] ); ++i )
+		if( !strcmp( t[i].dossier, dossier )) return t[i].ecran;
+	return "loadscrn_generic";
+}
+
 static std::string struct_niveau( const NiveauTH4 &n )
 {
 	char t[4096], ciel[128], depart[128];
@@ -3508,7 +3524,7 @@ static std::string struct_niveau( const NiveauTH4 &n )
 		"structure_name = Level_TH4_%s\n"
 		"load_script = Load_TH4_%s\n"
 		"name = \"%s\"\n"
-		"loading_screen = \"loadscrn_generic\"\n"
+		"loading_screen = \"%s\"\n"
 		"loading_time = 9\n"
 		"pre = \"NJ.pre\"\n"
 		"level = \"%s\"\n"
@@ -3533,7 +3549,7 @@ static std::string struct_niveau( const NiveauTH4 &n )
 		"endif\n"
 		"endif\n"
 		"endscript\n",
-		n.dossier, n.dossier, n.dossier, n.nom, n.dossier, ciel, n.dossier, n.dossier, n.dossier, n.dossier,
+		n.dossier, n.dossier, n.dossier, n.nom, ecran_chargement( n.dossier ), n.dossier, ciel, n.dossier, n.dossier, n.dossier, n.dossier,
 		n.numero, depart, n.dossier, n.lumieres, n.dossier, n.dossier, n.dossier, n.dossier, n.dossier );
 	return t;
 }
