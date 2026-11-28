@@ -2055,7 +2055,7 @@ static const char *s_extra_games_scripts =
 	"DestroyScreenElement id = current_menu_anchor\n"
 	"endif\n"
 	"create_dialog_box { title = \"EXTRA GAMES\" title_font = testtitle "
-	"text = \"To come back to THUG, hold L1 + R1 + L2 + R2 + L3 + R3 for 3 seconds, or hold Esc.\" "
+	"text = \"To come back to THUG, hold L1+R1+L2+R2+L3+R3 for 3 seconds, or hold Esc.\" "
 	"pos = (320,240) just = [ center center ] text_rgba = [ 88 105 112 128 ] text_dims = (330,0) line_spacing = 0.85 "
 	"buttons = [ { font = small text = \"OK\" pad_choose_script = desktop_extra_game_run pad_choose_params = { file = <file> focus_id = <focus_id> } } ] delay_input }\n"
 	"endscript\n"
