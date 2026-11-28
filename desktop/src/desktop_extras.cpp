@@ -71,9 +71,14 @@ static void opts_lire( void )
 	free( d );
 }
 
+bool desktop_th4_active( void );	// desktop_th4_glue.cpp: the Pro Skater 4 career is on
+
 extern "C" int desktop_control_opt( int i )
 {
 	opts_lire();
+	// Pro Skater 4 career: THPS4 controls, so no THUG wallplants and no
+	// THUG2 flips/rolls (Marcus 2026-11-28)
+	if(( i == 1 || i == 2 ) && desktop_th4_active()) return 1;
 	return i >= 0 && i < DESKTOP_NB_OPTS ? s_opts[i] : 0;
 }
 
