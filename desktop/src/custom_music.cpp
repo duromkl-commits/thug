@@ -1799,20 +1799,6 @@ static const char *s_daynight_scripts =
 	"script_change_tod tod_action = desktop_tod_now\n"
 	"desktop_daynight_tick\n"
 	"endscript\n"
-	// pause menu: day and time above the song, in its style
-	"script desktop_clock_text\n"
-	"if NOT DesktopDayNightClock\n"
-	"return\n"
-	"endif\n"
-	"if NOT ObjectExists id = current_menu_anchor\n"
-	"return\n"
-	"endif\n"
-	"FormatText ChecksumName = on_rgba \"%i_HIGHLIGHTED_TEXT_COLOR\" i = ( THEME_COLOR_PREFIXES [ current_theme_prefix ] )\n"
-	"FormatText ChecksumName = off_rgba \"%i_UNHIGHLIGHTED_TEXT_COLOR\" i = ( THEME_COLOR_PREFIXES [ current_theme_prefix ] )\n"
-	"CreateScreenElement { type = containerElement parent = current_menu_anchor id = desktop_clock_anchor pos = (900,262) dims = (0,0) }\n"
-	"CreateScreenElement { type = textElement parent = desktop_clock_anchor text = <day_text> font = testtitle just = [ right top ] scale = 1 pos = (4,10) rgba = <on_rgba> alpha = 0.8 }\n"
-	"CreateScreenElement { type = textElement parent = desktop_clock_anchor text = <time_text> font = dialog just = [ right top ] scale = 0.8 pos = (4,23) rgba = <off_rgba> alpha = 0.8 }\n"
-	"endscript\n"
 	// Ped reactions (desktop_peds.cpp): stop, turn, play, walk on, the way
 	// the game's own AVOIDSTATE_STOP does it. cheer / wince / flinch face the
 	// skater; car just flinches where it stands.
@@ -3954,7 +3940,6 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 	// and coming back from Watch Cutscenes doesn't freeze the game
 	patch_debut( qb, j, m, "create_options_menu", "if DesktopDemented\nNoCustomRestarts = 1\nendif\n" );
 	patch_debut( qb, j, m, "script_change_tod", "DesktopRandoTod\nDesktopDayNightOverride\n" );	// Demented Random World; live day/night
-	patch_avant( qb, j, m, "create_pause_menu", "kill_start_key_binding", "desktop_clock_text\n" );
 	patch_debut( qb, j, m, "watch_cutscene_done", "if DesktopDemented\nDebounce X 0.5\npause_menu_gradient on\ncreate_watch_cutscenes_menu\nreturn\nendif\n" );
 	// Edit Skater BEFORE the first cutscene in every story mode (Marcus
 	// 2026-11-14; Demented created-skater runs too since 2026-11-18): the

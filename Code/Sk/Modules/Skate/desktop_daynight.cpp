@@ -158,7 +158,11 @@ void melanger( Script::CStruct &a, Script::CStruct &b, float p, Script::CStruct 
 
 // GoalManager_Params (the story's save): the clock
 double desktop_clock_get( void ) { return s_sec; }
-void desktop_clock_set( double sec ) { s_sec = sec >= 0.0 ? sec : DEBUT; s_phase = -1; s_niv = 0; }
+void desktop_clock_set( double sec )
+{
+	s_sec = sec >= 0.0 ? sec : DEBUT; s_phase = -1; s_niv = 0;
+	VLOG( "DSK", "day/night: clock set to day %d %02d:%02d%s", (int)( s_sec / JOUR ) + 1, (int)fmod( s_sec / 3600.0, 24.0 ), (int)fmod( s_sec / 60.0, 60.0 ), sec >= 0.0 ? "" : " (new story or older save)" );
+}
 void desktop_clock_reset( void ) { desktop_clock_set( DEBUT ); }
 
 namespace Mdl
@@ -171,7 +175,13 @@ void DesktopDayNightUpdate( Skate &mdl )
 	float dt = Tmr::FrameLength();
 	if( dt > 0.1f ) dt = 0.1f;	// a load or hitch
 	const bool pause = Mdl::FrontEnd::Instance()->GamePaused();
-	if( !pause ) s_sec += (double)dt * JOUR / ( (double)desktop_daynight_day_minutes() * 60.0 );
+	if( !pause )
+	{
+		const double avant = s_sec;
+		s_sec += (double)dt * JOUR / ( (double)desktop_daynight_day_minutes() * 60.0 );
+		if( (int)( avant / 3600.0 ) != (int)( s_sec / 3600.0 ))	// thug.log: one line per in-game hour
+			VLOG( "DSK", "day/night: day %d %02d:00", (int)( s_sec / JOUR ) + 1, (int)fmod( s_sec / 3600.0, 24.0 ));
+	}
 
 	const uint32 niv = mdl.m_cur_level;
 	if( famille( niv ) < 0 || !mdl.GetLocalSkater()) { s_niv = 0; s_phase = -1; s_couleur = true; return; }
