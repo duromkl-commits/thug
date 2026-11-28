@@ -186,7 +186,7 @@ const char *option( const char *k )
 		{ "swanstation_Controller1_AnalogDPadInDigitalMode", "true" },
 		{ "swanstation_Controller_EnableRumble", "true" },
 		{ "swanstation_Display_ShowOSDMessages", "false" },
-		{ "swanstation_BIOS_PatchFastBoot", "false" },
+		{ "swanstation_BIOS_PatchFastBoot", "true" },	// skip the PlayStation logo (Marcus)
 		{ "swanstation_MemoryCards_Card1Type", "PerGameTitle" },
 		{ "swanstation_MemoryCards_Card2Type", "None" },
 		{ NULL, NULL } };
