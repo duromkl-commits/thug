@@ -3638,8 +3638,10 @@ bool ScriptDesktopPlayExtraGame(Script::CStruct *pParams, Script::CScript *pScri
 	const char *f = NULL;
 	pParams->GetString( Script::GenerateCRC( "file" ), &f, Script::NO_ASSERT );
 	if ( !f ) return false;
+	int resume = 0;
+	pParams->GetInteger( Script::GenerateCRC( "resume" ), &resume, Script::NO_ASSERT );
 	Pcm::PauseMusic( 1 );
-	const int ok = desktop_retro_run( f, pParams->ContainsFlag( Script::GenerateCRC( "resume" ) ) ? 1 : 0 );
+	const int ok = desktop_retro_run( f, resume );
 	Pcm::PauseMusic( 0 );
 	return ok != 0;
 }
