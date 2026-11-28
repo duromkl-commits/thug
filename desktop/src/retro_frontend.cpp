@@ -501,7 +501,12 @@ extern "C" int desktop_retro_count( void )
 		}
 		s_jeux.push_back( tous[i] );
 	}
-	std::sort( s_jeux.begin(), s_jeux.end());
+	// By name without the extension: "Pro Skater" before "Pro Skater 2"
+	// (with it, '.' sorts after ' ').
+	std::sort( s_jeux.begin(), s_jeux.end(), []( const std::string &a, const std::string &b )
+	{
+		return strcasecmp( sans_ext( a ).c_str(), sans_ext( b ).c_str()) < 0;
+	});
 #endif
 	return (int)s_jeux.size();
 }
