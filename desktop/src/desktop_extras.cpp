@@ -82,6 +82,13 @@ extern "C" int desktop_control_opt( int i )
 	return i >= 0 && i < DESKTOP_NB_OPTS ? s_opts[i] : 0;
 }
 
+// Options a mode forces on: hidden from the Controls menu (Marcus
+// 2026-11-28). 1/2 as above, 3 = the game's own No Walking.
+extern "C" int desktop_control_opt_forced( int i )
+{
+	return ( i == 1 || i == 2 || i == 3 ) && desktop_th4_active();
+}
+
 extern "C" int desktop_control_opt_toggle( int i )
 {
 	opts_lire();

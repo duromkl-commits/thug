@@ -1914,7 +1914,8 @@ static void patch_pause_extras( const unsigned char *qb, const std::vector<Jeton
 // Controls menu (Marcus 2026-11-13): "No Air Shuffles" and "No Flips/Rolls"
 // in Common and in Player 1 in a level (the story pause menu's merged
 // page), after No Walking, laid out like the game's own on/off items.
-// DesktopControlOpt keeps them in thug_controls.txt.
+// DesktopControlOpt keeps them in thug_controls.txt. Items a mode forces
+// on (PS4 career: flips/rolls, wallplants, No Walking) are removed.
 static const char *s_controls_scripts =
 	"script desktop_controls_items\n"
 	"show = 0\n"
@@ -1940,8 +1941,17 @@ static const char *s_controls_scripts =
 	"desktop_controls_value parent = menu_desktop_noshuffle vid = menu_desktop_noshuffle_value o = 0 text_color = <text_color>\n"
 	"desktop_controls_value parent = menu_desktop_noflips vid = menu_desktop_noflips_value o = 1 text_color = <text_color>\n"
 	"desktop_controls_value parent = menu_desktop_nowallplant vid = menu_desktop_nowallplant_value o = 2 text_color = <text_color>\n"
+	"if DesktopControlOpt i = 3 forced\n"
+	"if ScreenElementExists id = menu_walking\n"
+	"DestroyScreenElement id = menu_walking\n"
+	"endif\n"
+	"endif\n"
 	"endscript\n"
 	"script desktop_controls_value\n"
+	"if DesktopControlOpt i = <o> forced\n"
+	"DestroyScreenElement id = <parent>\n"
+	"return\n"
+	"endif\n"
 	"if DesktopControlOpt i = <o>\n"
 	"v = \"on\"\n"
 	"else\n"
