@@ -39,6 +39,7 @@
 #include "vita_log.h"
 #ifdef THUG_DESKTOP
 void desktop_demented_bail( void );	// desktop_demented.cpp: Perma Bail, run stats
+void desktop_peds_bail( void );		// desktop_peds.cpp: peds wince
 extern "C" int custom_skater_voice_pitch( unsigned int name_checksum );	// custom_music.cpp
 #endif
 // ISSUE PUBLIQUE #6 « Can't manual » : trace du chemin complet d'un manual,
@@ -4033,6 +4034,7 @@ CBaseComponent::EMemberFunctionResult CTrickComponent::CallMemberFunction( uint3
 				GetScoreObject()->Bail();
 #ifdef THUG_DESKTOP
 				desktop_demented_bail();
+				desktop_peds_bail();
 				// Extra skaters' bail voices: THUG only voices the bails whose
 				// anims carry a knee/ankle/kick event, so most bails were
 				// silent (Marcus heard it once). Every bail asks for one;

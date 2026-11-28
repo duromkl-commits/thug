@@ -85,6 +85,7 @@ public:
 	// Demented Chaos Ped Rush: one step straight at cible (on the ground)
 	bool							DesktopRush( const Mth::Vector &cible, float pas );
 	bool							DesktopIsSkater( void );
+	uint32							DesktopState( void ) const { return m_state; }	// ped reactions: only idle peds react
 #endif
 
 private:

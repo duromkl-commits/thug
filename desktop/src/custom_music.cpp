@@ -1754,6 +1754,102 @@ static void patch_pause_live( const unsigned char *qb, const std::vector<Jeton> 
 		return;
 	}
 }
+// Live day/night (desktop_daynight.cpp, Marcus 2026-11-28): the clock's look,
+// put on by DesktopDayNightUpdate. desktop_tod_now is also what a mission's
+// or cutscene's script_change_tod runs instead of its own time of day.
+static const char *s_daynight_scripts =
+	"script desktop_tod_now\n"
+	"DesktopDayNightValues\n"
+	"change lev_red = <lev_red>\n"
+	"change lev_green = <lev_green>\n"
+	"change lev_blue = <lev_blue>\n"
+	"change sky_red = <sky_red>\n"
+	"change sky_green = <sky_green>\n"
+	"change sky_blue = <sky_blue>\n"
+	"change fog_red = <fog_red>\n"
+	"change fog_green = <fog_green>\n"
+	"change fog_blue = <fog_blue>\n"
+	"change fog_alpha = <fog_alpha>\n"
+	"change fog_dist = <fog_dist>\n"
+	"change Fog_on = <fog_on>\n"
+	"return desktop_l = <desktop_l> setcolorz = <setcolorz> skycolor = <skycolor> desktop_couleur = <desktop_couleur>\n"
+	"endscript\n"
+	"script desktop_daynight_tick\n"
+	"KillSpawnedScript name = dynamic_tod\n"
+	"desktop_tod_now\n"
+	"if ( <desktop_couleur> = 1 )\n"
+	"if NOT ( show_all_trick_objects )\n"
+	"SetSceneColor color = <setcolorz> sky = <skycolor> lightgroup = outdoor\n"
+	"SetSceneColor color = <setcolorz> lightgroup = nolevellights\n"
+	"SetSceneColor color = 8421505 lightgroup = indoor\n"
+	"endif\n"
+	"endif\n"
+	"if ( Fog_on )\n"
+	"EnableFog\n"
+	"SetFogColor r = fog_red b = fog_blue g = fog_green a = fog_alpha\n"
+	"SetFogDistance distance = fog_dist\n"
+	"else\n"
+	"DisableFog\n"
+	"endif\n"
+	"Get_Skaterlight_direction_levelsq\n"
+	"set_level_lights <desktop_l> heading_0 = <heading_0> heading_1 = <heading_1> pitch_0 = <pitch_0> pitch_1 = <pitch_1>\n"
+	"endscript\n"
+	// a new phase: night/evening lights, headlights, sound boxes, its objects
+	"script desktop_daynight_full\n"
+	"script_change_tod tod_action = desktop_tod_now\n"
+	"desktop_daynight_tick\n"
+	"endscript\n"
+	// pause menu: day and time above the song, in its style
+	"script desktop_clock_text\n"
+	"if NOT DesktopDayNightClock\n"
+	"return\n"
+	"endif\n"
+	"if NOT ObjectExists id = current_menu_anchor\n"
+	"return\n"
+	"endif\n"
+	"FormatText ChecksumName = on_rgba \"%i_HIGHLIGHTED_TEXT_COLOR\" i = ( THEME_COLOR_PREFIXES [ current_theme_prefix ] )\n"
+	"FormatText ChecksumName = off_rgba \"%i_UNHIGHLIGHTED_TEXT_COLOR\" i = ( THEME_COLOR_PREFIXES [ current_theme_prefix ] )\n"
+	"CreateScreenElement { type = containerElement parent = current_menu_anchor id = desktop_clock_anchor pos = (900,262) dims = (0,0) }\n"
+	"CreateScreenElement { type = textElement parent = desktop_clock_anchor text = <day_text> font = testtitle just = [ right top ] scale = 1 pos = (4,10) rgba = <on_rgba> alpha = 0.8 }\n"
+	"CreateScreenElement { type = textElement parent = desktop_clock_anchor text = <time_text> font = dialog just = [ right top ] scale = 0.8 pos = (4,23) rgba = <off_rgba> alpha = 0.8 }\n"
+	"endscript\n"
+	// Ped reactions (desktop_peds.cpp): stop, turn, play, walk on, the way
+	// the game's own AVOIDSTATE_STOP does it. cheer / wince / flinch face the
+	// skater; car just flinches where it stands.
+	"script desktop_ped_react\n"
+	"Ped_SetLogicState avoid\n"
+	"Obj_ClearException SkaterInAvoidRadius\n"
+	"Obj_ClearException SkaterOutOfAvoidRadius\n"
+	"GetTags\n"
+	"ped_stop_movement\n"
+	"if NOT GotParam car\n"
+	"ped_rotate_to_skater_from_idle\n"
+	"endif\n"
+	"if GotParam cheer\n"
+	"if GotParam clap\n"
+	"Obj_PlaySound <clap> vol = 80\n"
+	"endif\n"
+	"if GotParam impressedAnims\n"
+	"ped_play_impressed_anim\n"
+	"endif\n"
+	"else\n"
+	"if GotParam disgustAnims\n"
+	"ped_play_disgust_anim\n"
+	"endif\n"
+	"endif\n"
+	"ped_initialize_movement\n"
+	"if GotParam stand\n"
+	"Ped_SetLogicState generic_standing\n"
+	"endif\n"
+	"goto ped_return_to_precollision_state\n"
+	"endscript\n"
+	// traffic about to drive into the skater
+	"script desktop_car_honk\n"
+	"Obj_PlaySound CarHorn_11 vol = 90 pitch = 95\n"
+	"wait 0.35 seconds\n"
+	"Obj_PlaySound CarHorn_11 vol = 90 pitch = 95\n"
+	"endscript\n";
+
 
 static void patch_pause_extras( const unsigned char *qb, const std::vector<Jeton> &j, std::vector<Modif> &m )
 {
@@ -1822,7 +1918,7 @@ static void patch_pause_extras( const unsigned char *qb, const std::vector<Jeton
 			++nb;
 		}
 		VLOG( "MUS", "pause menu: %d items hidden in Demented", nb );
-		Ecrit w2; w2.eol(); compile_q( w2, s_demented_scripts );
+		Ecrit w2; w2.eol(); compile_q( w2, s_demented_scripts ); compile_q( w2, s_daynight_scripts );
 		m.push_back( Modif{ j.back().pos, 0, w2.o } );
 		VLOG( "MUS", "pause menu: Demented items added" );
 		return;
@@ -3857,7 +3953,8 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 	// Demented (Marcus): no Set Restart / Goto Cust Restart in the pause options,
 	// and coming back from Watch Cutscenes doesn't freeze the game
 	patch_debut( qb, j, m, "create_options_menu", "if DesktopDemented\nNoCustomRestarts = 1\nendif\n" );
-	patch_debut( qb, j, m, "script_change_tod", "DesktopRandoTod\n" );	// Demented Random World
+	patch_debut( qb, j, m, "script_change_tod", "DesktopRandoTod\nDesktopDayNightOverride\n" );	// Demented Random World; live day/night
+	patch_avant( qb, j, m, "create_pause_menu", "kill_start_key_binding", "desktop_clock_text\n" );
 	patch_debut( qb, j, m, "watch_cutscene_done", "if DesktopDemented\nDebounce X 0.5\npause_menu_gradient on\ncreate_watch_cutscenes_menu\nreturn\nendif\n" );
 	// Edit Skater BEFORE the first cutscene in every story mode (Marcus
 	// 2026-11-14; Demented created-skater runs too since 2026-11-18): the

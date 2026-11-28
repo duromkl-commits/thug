@@ -72,6 +72,12 @@ void desktop_th4_leave( void );
 bool DesktopThugZero( void );	// desktop_extras_glue.cpp: a THUG Zero story is running
 #endif
 
+#ifdef THUG_DESKTOP
+double desktop_clock_get( void );		// desktop_daynight.cpp
+void desktop_clock_set( double sec );
+void desktop_clock_reset( void );
+#endif
+
 namespace Game
 {
 
@@ -1723,6 +1729,9 @@ void CGoalManager::LevelUnload()
 	if ( m_isPro )
 		isPro = 1;
 	p_manager_params->AddInteger( CRCD(0x40801d41,"isPro"), isPro );
+#ifdef THUG_DESKTOP
+	p_manager_params->AddInteger( "desktop_clock", (int)desktop_clock_get() );	// live day/night (desktop_daynight.cpp)
+#endif
 
 	// p_manager_params->AddStructure( CRCD(0xf8478579,"proSpecificChallenges"), mp_proSpecificChallenges );
 
@@ -1770,6 +1779,13 @@ void CGoalManager::LevelLoad()
 			p_comp->mpStructure->GetInteger( CRCD(0x875e89bb,"total_cash"), &m_totalCash, Script::NO_ASSERT );
 			// p_comp->mpStructure->GetInteger( "numGoalsToPro", &m_numGoalsToPro, Script::NO_ASSERT );
 			p_comp->mpStructure->GetInteger( CRCD(0x46f71d38,"numGoalsBeaten"), &m_numGoalsBeaten, Script::NO_ASSERT );
+#ifdef THUG_DESKTOP
+			{
+				int horloge = -1;
+				p_comp->mpStructure->GetInteger( "desktop_clock", &horloge, Script::NO_ASSERT );
+				desktop_clock_set( (double)horloge );	// -1 (an older save): day 1, 10:00
+			}
+#endif
 
 			int auto_change_chapter_and_stage = 0;
 			auto_change_chapter_and_stage = Script::GetInteger( CRCD(0x5a1d8804,"auto_change_chapter_and_stage"), Script::NO_ASSERT );
@@ -3218,6 +3234,9 @@ void CGoalManager::ResetCareer()
 	m_currentChapter = m_currentStage = 0;
 
 	mp_difficulty_levels->Clear();
+#ifdef THUG_DESKTOP
+	desktop_clock_reset();
+#endif
 }
 
 #ifdef THUG_DESKTOP

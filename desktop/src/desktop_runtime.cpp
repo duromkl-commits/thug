@@ -93,6 +93,14 @@ static const char *s_default_ini =
 	"camera_fov_push=4.0\n"
 	"; on foot, the camera bobs a little with each step: 0 = off, 1 = default, 2 = double\n"
 	"head_bob=1.0\n"
+	"; story mode: live day/night cycle, the clock keeps running across levels and saves: 0 = off (missions\n"
+	"; and cutscenes set the time of day like the original), 1 = on\n"
+	"daynight=1\n"
+	"; real minutes for one in-game day (120 = Dead Rising: an in-game hour every 5 minutes)\n"
+	"daynight_day_minutes=120\n"
+	"; peds react to you: cheer big combos, wince at bails, flinch when you skate past fast; cars honk\n"
+	"; when they're about to hit you: 0 = off, 1 = on\n"
+	"ped_reactions=1\n"
 	"\n"
 	"[difficulty]\n"
 	"; goal score targets and time limits: 1.0 = as shipped; score_scale=1.5 wants half as many points\n"
@@ -156,6 +164,9 @@ static void parse( FILE *f )
 		else if( !strcmp( k, "render_height" )) s_cfg.render_h = iv;
 		else if( !strcmp( k, "msaa" ))          s_cfg.msaa = iv;
 		else if( !strcmp( k, "vsync" ))         s_cfg.vsync = iv;
+		else if( !strcmp( k, "daynight" ))      s_cfg.daynight = iv;
+		else if( !strcmp( k, "ped_reactions" )) s_cfg.ped_reactions = iv;
+		else if( !strcmp( k, "daynight_day_minutes" )) s_cfg.daynight_day_minutes = (float)atof( v );
 		else if( !strcmp( k, "max_fps" ))       s_cfg.max_fps = iv;
 		else if( !strcmp( k, "refresh_rate" ))  s_cfg.refresh_rate = SDL_strncasecmp( v, "auto", 4 ) ? iv : -1;
 		else if( !strcmp( k, "aspect" ))        s_cfg.aspect = !strcmp( v, "4:3" ) ? 43 : !strcmp( v, "16:9" ) ? 169 : 0;
@@ -246,6 +257,9 @@ const DesktopConfig &desktop_config( void )
 	s_cfg.head_bob = 1.0f;
 	s_cfg.score_scale = 1.0f;
 	s_cfg.time_scale = 1.0f;
+	s_cfg.daynight = 1;
+	s_cfg.ped_reactions = 1;
+	s_cfg.daynight_day_minutes = 120.0f;
 
 	char path[1200];
 	char *base = SDL_GetBasePath();
@@ -344,6 +358,9 @@ extern "C" void desktop_salad_mix( int out[6] )
 	for( int i = 0; i < 6; ++i ) out[i] = desktop_config().salad_mix[i];
 }
 
+extern "C" int desktop_daynight( void ) { return desktop_config().daynight; }
+extern "C" int desktop_ped_reactions( void ) { return desktop_config().ped_reactions; }
+extern "C" float desktop_daynight_day_minutes( void ) { float m = desktop_config().daynight_day_minutes; return m < 1.0f ? 1.0f : m; }
 extern "C" int desktop_max_fps( void )
 {
 	const int f = desktop_config().max_fps;

@@ -2388,6 +2388,13 @@ bool ScriptDesktopDemented( Script::CStruct *pParams, Script::CScript *pScript )
 {
 	return s_run.actif;
 }
+} // namespace CFuncs
+
+bool desktop_demented_on( void ) { return s_run.actif; }	// desktop_daynight.cpp
+uint32 desktop_rush_ped( void ) { return s_rush_n ? s_rush_id : 0; }	// desktop_peds.cpp: the Ped Rush ped doesn't react
+
+namespace CFuncs
+{
 
 // @script | DesktopDementedToggle | desktop: flips Demented modifier i (0 Perma Bail, 1 Zero, 2 Lives, 3 Time Extend, 4 Fragile, 5 Obscure, 6 Mirror, 7 Chaos, 8 Surprise)
 bool ScriptDesktopDementedToggle( Script::CStruct *pParams, Script::CScript *pScript )

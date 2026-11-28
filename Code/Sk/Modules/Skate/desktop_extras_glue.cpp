@@ -26,6 +26,8 @@ namespace Mdl
 void DesktopTH4Update( Skate &mdl );
 void DesktopDementedUpdate( Skate &mdl );
 void DesktopPortraitsUpdate( Skate &mdl );
+void DesktopDayNightUpdate( Skate &mdl );
+void DesktopPedsUpdate( Skate &mdl );
 
 // Each frame, from Skate::s_logic_code.
 void DesktopGlueUpdate( Skate &mdl )
@@ -33,6 +35,8 @@ void DesktopGlueUpdate( Skate &mdl )
 	DesktopTH4Update( mdl );
 	DesktopDementedUpdate( mdl );
 	DesktopPortraitsUpdate( mdl );
+	DesktopDayNightUpdate( mdl );
+	DesktopPedsUpdate( mdl );
 }
 } // namespace Mdl
 

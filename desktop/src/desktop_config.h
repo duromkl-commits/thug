@@ -42,6 +42,9 @@ struct DesktopConfig
 	float head_bob;			// on-foot camera bob with each step (0 = off, 1 = default)
 	float score_scale;		// goal score targets x this (1 = as shipped)
 	float time_scale;		// goal time limits x this (1 = as shipped)
+	int   daynight;		// story: live day/night cycle (0 = the game's own time of day per chapter)
+	float daynight_day_minutes;	// real minutes for one in-game day (120 = Dead Rising)
+	int   ped_reactions;		// peds cheer, wince and flinch; traffic honks
 	char data_root[1024];
 	char ps1_bios[1024];		// Extra Games: folder with the PS1 BIOS (SCPH1001.BIN etc.)		// folder holding "data" (default: the exe's folder)
 };
@@ -57,5 +60,8 @@ extern "C" float desktop_camera_fov_push( void );
 extern "C" float desktop_head_bob( void );
 extern "C" float desktop_goal_score_scale( void );
 extern "C" float desktop_goal_time_scale( void );
+extern "C" int desktop_daynight( void );
+extern "C" float desktop_daynight_day_minutes( void );
+extern "C" int desktop_ped_reactions( void );
 
 #endif

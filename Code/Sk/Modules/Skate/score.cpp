@@ -74,6 +74,7 @@ namespace Front
 
 #ifdef THUG_DESKTOP
 extern "C" void desktop_demented_land( int score );	// desktop_demented.cpp: Chaos bounties
+void desktop_peds_land( int score );	// desktop_peds.cpp: peds cheer big combos
 #endif
 namespace Mdl
 {
@@ -1010,6 +1011,7 @@ void Score::Land( void )
 	Dbg_Assert( pSkater->IsLocalClient());
 #ifdef THUG_DESKTOP
 	desktop_demented_land( trick_score );	// Demented Chaos bounties
+	desktop_peds_land( trick_score );
 #endif
 	// if playing graffiti, then update the colors as appropriate
 	bool debug_graffiti = Script::GetInteger( "debug_graffiti" );
