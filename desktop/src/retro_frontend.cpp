@@ -8,8 +8,8 @@
 **  waits until the player holds the PS button (or Esc) for a second.       **
 **  Frames go through the normal present (scaling, PS2-look pass), sound    **
 **  goes out its own SDL device, the pad is read through the same sceCtrl   **
-**  the game uses (pad + keyboard). Leaving suspends the game to            **
-**  roms\PlayStation\saves\<disc>.state; memory cards live there too.       **
+**  the game uses (pad + keyboard). No save states: each disc boots fresh  **
+**  and saves to its own memory card in roms\PlayStation\saves (Marcus).    **
 *****************************************************************************/
 
 #ifdef _WIN32
@@ -526,7 +526,7 @@ extern "C" int desktop_retro_has_state( const char *file )
 	return file && *file && existe( fichier_etat( file ));
 }
 
-// Plays one disc until the player leaves. resume: carry on from the state
+// Plays one disc until the player leaves (resume is ignored: no save states).
 // saved last time. Returns 0 if it could not start.
 extern "C" int desktop_retro_run( const char *file, int resume )
 {
@@ -574,18 +574,6 @@ extern "C" int desktop_retro_run( const char *file, int resume )
 	s_vib[0] = s_vib[1] = 0;
 	s_image = false;
 
-	const std::string etat = fichier_etat( file );
-	if( resume )
-	{
-		std::vector<unsigned char> b;
-		pad_lire();
-		C.run();
-		s_in.clear();
-		if( lire_fichier( etat, b ) && C.unserialize( &b[0], b.size()))
-			RLOG( "resumed from %s", etat.c_str());
-		else
-			RLOG( "could not resume from %s, started fresh", etat.c_str());
-	}
 	if( s_dev ) SDL_PauseAudioDevice( s_dev, 0 );
 
 	// Leave: L1+R1+L2+R2+L3+R3 held 3 s (like OPL's pad reset), Esc or the
@@ -611,19 +599,6 @@ extern "C" int desktop_retro_run( const char *file, int resume )
 		++images;
 	}
 
-	// Suspend.
-	const size_t n = C.serialize_size();
-	if( n )
-	{
-		std::vector<unsigned char> b( n );
-		FILE *f = C.serialize( &b[0], n ) ? fopen( etat.c_str(), "wb" ) : NULL;
-		if( f )
-		{
-			fwrite( &b[0], 1, n, f );
-			fclose( f );
-			RLOG( "suspended to %s", etat.c_str());
-		}
-	}
 	C.unload_game();	// writes the memory card
 	desktop_pad_rumble( 0, 0 );
 	if( s_dev ) { SDL_CloseAudioDevice( s_dev ); s_dev = 0; }
