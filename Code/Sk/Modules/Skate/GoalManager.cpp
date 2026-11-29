@@ -16,6 +16,8 @@
 void desktop_th4_level_load( void );	// desktop_th4_glue.cpp: the Pro Skater 4 career's own goal memory
 void desktop_th4_level_unload( void );
 void desktop_th4_leave( void );
+void desktop_th4_relock( void );
+bool desktop_th4_active( void );
 #endif
 #include <sk/modules/skate/goalmanager.h>
 
@@ -1838,6 +1840,9 @@ void CGoalManager::LevelLoad()
 	// ...and unlock any pro challenges
 	// if ( m_proChallengesUnlocked )
 		// UnlockProSpecificChallenges();
+#ifdef THUG_DESKTOP
+	desktop_th4_relock();	// Pro Skater 4 career: THPS4's goal locks
+#endif
 }
 
 /******************************************************************/
@@ -2375,6 +2380,9 @@ void CGoalManager::AddViewGoalsList()
 
 		// skip pro goals if we're not pro
 		if ( !IsPro() && pGoalParams->ContainsFlag( CRCD(0xd303a1a3,"pro_goal") ) )
+#ifdef THUG_DESKTOP
+			if ( !desktop_th4_active() )	// PS4 career: listed as locked, like THPS4
+#endif
 			continue;
 
 		// skip pro challenges if we haven't unlocked them.

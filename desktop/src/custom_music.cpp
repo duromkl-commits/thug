@@ -1578,6 +1578,21 @@ static const char *s_demented_scripts =
 	"DestroyScreenElement id = desktop_toast_el\n"
 	"endif\n"
 	"endscript\n"
+	// Pro Skater 4 career notices (level unlocked, saved, Pro Challenges,
+	// turned pro); lost with the achievements in 1a0b8b1, put back
+	"script desktop_th4_toast\n"
+	"create_panel_message id = desktop_th4_toast text = <text> pos = (320,140) rgba = [ 40 110 128 128 ] time = 5000\n"
+	"PlaySound GotStat04 vol = 150\n"
+	"endscript\n"
+	// College's first-visit intro (SCH_Ped_ExplainsGoals): the skater is
+	// frozen until the photo guy has walked up and talks. If he never gets
+	// there (his walk path or anims), hand the skater back after 25 s.
+	"script desktop_th4_intro_guard\n"
+	"wait 25 seconds\n"
+	"printf \"PS4 career: College intro stuck, skater handed back\"\n"
+	"SetButtonEventMappings unblock_menu_input\n"
+	"SCH_Ped_ExplainsGoalsDone\n"
+	"endscript\n"
 	"script desktop_demented_msg delay = 0\n"
 	"if NOT ( <delay> = 0 )\n"
 	"wait <delay> frames\n"
@@ -3856,6 +3871,9 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"change current_chapter = <desktop_chapter>\n"
 		"endif\n" );
 	patch_debut( qb, j, m, "chapter_menu_exit", "DesktopViewGoalsRemember\n" );
+	// Pro Skater 4 career: THPS4's own goal list (the level's goals, locked ones
+	// greyed), not THUG's chapters
+	patch_debut( qb, j, m, "create_chapter_menu", "if DesktopTH4Active\nif NOT GotParam select_team\ncreate_view_goals_menu\nreturn\nendif\nendif\n" );
 	{
 		static const char *chef[] = { "NY_AddGoal_Boneless01", "NY_AddGoal_Boneless02", "NY_AddGoal_Boneless03",
 			"NY_Goal_NoComply_Counter", "NY_Goal_Boneless02_TrickChecker", "NY_Goal_Boneless03_TrickChecker" };
@@ -4091,6 +4109,14 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"goal_save_reject\n"
 		"return\n"
 		"endif\n" );
+	// College intro (skip_intro = 1 from the converter while its camera and
+	// anims were missing; both are converted now), PS4 career only
+	patch_debut( qb, j, m, "SCH_Ped_ExplainsGoals",
+		"if DesktopTH4Active\n"
+		"change skip_intro = 0\n"
+		"endif\n" );
+	patch_avant( qb, j, m, "SCH_Ped_ExplainsGoals", "PauseSkaters", "SpawnScript desktop_th4_intro_guard\n" );
+	patch_avant( qb, j, m, "SCH_Ped_ExplainsGoals", "create_speech_box", "KillSpawnedScript name = desktop_th4_intro_guard\n" );
 	patch_debut( qb, j, m, "change_clothes", s_debut_habits );
 	patch_debut( qb, j, m, "change_deck_to_muska", s_debut_planche );
 	// Music keeps going, where it was, through level loads and run starts

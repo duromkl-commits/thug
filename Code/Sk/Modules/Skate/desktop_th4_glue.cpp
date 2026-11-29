@@ -33,6 +33,8 @@
 #include <gel/scripting/utils.h>
 #include <sk/modules/skate/skate.h>
 #include <sk/modules/skate/goalmanager.h>
+#include <sk/modules/skate/goal.h>
+#include <gel/scripting/array.h>
 #include <sk/objects/skatercareer.h>
 
 #include "desktop_extras.h"
@@ -148,6 +150,87 @@ static void sort( void )
 	VLOG( "PS4", "career out: THUG story put back" );
 }
 
+
+// THPS4's goal locks (THUG ignores them, CGoal::IsLocked): a goal another
+// goal names in reward_goal opens when that one is beaten; the level's Pro
+// Challenge opens at 90 pro points (THPS4's points_to_pro_challenge);
+// beating a Pro Challenge turns you pro, which opens every pro_goal.
+// Worked out again each time (not from the save), so older PS4 saves,
+// written while nothing was locked, follow the same rules.
+enum { POINTS_PRO = 90 };
+static int  s_pts_vus = -1;
+
+static bool recompense( Game::CGoalManager *gm, uint32 id )
+{
+	const uint32 k_rec = Script::GenerateCRC( "reward_goal" );
+	for( int i = 0; i < gm->GetNumGoals(); ++i )
+	{
+		Game::CGoal *g = gm->GetGoalByIndex( i );
+		if( !g || !g->HasWonGoal()) continue;
+		Script::CStruct *p = g->GetParams();
+		uint32 r = 0;
+		Script::CArray *a = NULL;
+		if( p->GetChecksum( k_rec, &r, Script::NO_ASSERT )) { if( r == id ) return true; }
+		else if( p->GetArray( k_rec, &a, Script::NO_ASSERT ))
+			for( uint32 k = 0; k < a->GetSize(); ++k ) if( a->GetChecksum( k ) == id ) return true;
+	}
+	return false;
+}
+
+static bool verrou( Game::CGoalManager *gm, Game::CGoal *g, int pts )
+{
+	if( g->HasWonGoal()) return false;
+	Script::CStruct *p = g->GetParams();
+	if( p->ContainsFlag( Script::GenerateCRC( "pro_specific_challenge" )) && pts < POINTS_PRO ) return true;
+	if( p->ContainsFlag( Script::GenerateCRC( "pro_goal" )) && !gm->IsPro()) return true;
+	if( p->ContainsFlag( Script::GenerateCRC( "unlocked_by_another" )) && !recompense( gm, g->GetGoalId())) return true;
+	return false;
+}
+
+static void toast( const char *t )
+{
+	Script::CStruct p;
+	p.AddString( "text", t );
+	Script::SpawnScript( "desktop_th4_toast", &p );
+}
+
+// en_jeu: in the level after a goal (newly open goals start up, notices);
+// else right after the level's goals were read (before they start up)
+static void verrous( bool en_jeu )
+{
+	Game::CGoalManager *gm = Game::GetGoalManager();
+	if( !gm ) return;
+	const int pts = gm->GetTotalNumberOfGoalPointsEarned();
+	bool pro = false;
+	if( !gm->IsPro())
+		for( int i = 0; i < gm->GetNumGoals(); ++i )
+		{
+			Game::CGoal *g = gm->GetGoalByIndex( i );
+			if( g && g->HasWonGoal() && g->GetParams()->ContainsFlag( Script::GenerateCRC( "pro_specific_challenge" )))
+			{
+				gm->TurnPro();
+				pro = true;
+				break;
+			}
+		}
+	int ferme = 0, ouvert = 0;
+	for( int i = 0; i < gm->GetNumGoals(); ++i )
+	{
+		Game::CGoal *g = gm->GetGoalByIndex( i );
+		if( !g ) continue;
+		const bool v = verrou( gm, g, pts );
+		if( !v && g->IsLocked() && en_jeu ) ++ouvert;
+		g->DesktopTH4Lock( v, en_jeu );
+		if( v ) ++ferme;
+	}
+	if( en_jeu )
+	{
+		if( s_pts_vus >= 0 && s_pts_vus < POINTS_PRO && pts >= POINTS_PRO ) toast( "Pro Challenges unlocked!" );
+		if( pro ) toast( "You just turned pro!\\nPro goals are open in every level." );
+	}
+	s_pts_vus = pts;
+	VLOG( "PS4", "goal locks: %d locked, %d just opened, %d pro points, %s", ferme, ouvert, pts, gm->IsPro() ? "pro" : "am" );
+}
 } // namespace
 
 bool desktop_th4_active( void ) { return s_actif; }
@@ -157,6 +240,12 @@ bool desktop_th4_active( void ) { return s_actif; }
 void desktop_th4_level_load( void )
 {
 	if( s_actif && niveau( Mdl::Skate::Instance()->m_cur_level ) < 0 ) sort();
+}
+
+// GoalManager_LevelLoad, once the goals' memory is read: THPS4's locks.
+void desktop_th4_relock( void )
+{
+	if( s_actif ) verrous( false );
 }
 
 // A story about to be reset or loaded (GoalManager_ResetCareer, a story
@@ -187,6 +276,7 @@ void DesktopTH4Update( Skate &mdl )
 	Game::CGoalManager *gm = Game::GetGoalManager();
 	if( !gm || gm->GetNumActiveGoals() > 0 ) return;
 	s_a_sauver = false;
+	verrous( true );
 	gm->LevelUnload();	// the goals' state into memory
 	sauve();
 	const int n = ouverts();

@@ -42,6 +42,7 @@
 #include <ctype.h>
 extern "C" float desktop_goal_score_scale( void );
 extern "C" float desktop_goal_time_scale( void );
+bool desktop_th4_active( void );	// desktop_th4_glue.cpp
 void desktop_goal_won( uint32 goal, const char *nom );	// desktop_modes_glue.cpp: goal attack splits
 void desktop_demented_goal( bool won, int goal_time );
 void desktop_demented_goal_lost( uint32 id );	// desktop_demented.cpp: chapter 26 retries	// desktop_demented.cpp: lives, Time Extend, run summary
@@ -1592,8 +1593,33 @@ bool CGoal::GoalFlagSet( uint32 flag )
 	
 bool CGoal::IsLocked()
 {
+#ifdef THUG_DESKTOP
+	// THUG never locks goals; the Pro Skater 4 career does, like THPS4
+	// (chained goals, the Pro Challenge, pro goals). desktop_th4_glue.cpp
+	if ( desktop_th4_active() )
+		return m_isLocked;
+#endif
     return false;
 }
+
+#ifdef THUG_DESKTOP
+void CGoal::DesktopTH4Lock( bool lock, bool init )
+{
+	if ( lock )
+	{
+		m_isLocked = true;
+		return;
+	}
+	if ( !m_isLocked )
+		return;
+	m_isLocked = false;
+	if ( init && !m_isInitialized )
+	{
+		Init();
+		RunCallbackScript( vUNLOCK );
+	}
+}
+#endif
 
 
 /******************************************************************/
@@ -1603,6 +1629,10 @@ bool CGoal::IsLocked()
 	
 void CGoal::UnlockGoal()
 {
+#ifdef THUG_DESKTOP
+	if ( desktop_th4_active() )
+		return;	// the PS4 career's unlock pass does it (desktop_th4_glue.cpp)
+#endif
     if ( m_isLocked )
     {
         m_isLocked = false;
