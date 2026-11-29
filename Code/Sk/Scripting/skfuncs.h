@@ -166,6 +166,7 @@ bool ScriptDesktopDementedStop(Script::CStruct *pParams, Script::CScript *pScrip
 bool ScriptDesktopDementedNeedsDeal(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopDementedHidesGoal(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopDmGoal(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopDmMarker(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopDementedIsOn(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopDementedNeedsDialog(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopDementedUnlockAll(Script::CStruct *pParams, Script::CScript *pScript);

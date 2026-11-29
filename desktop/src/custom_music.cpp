@@ -3820,6 +3820,7 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 	patch_air_shuffle( qb, j, m );
 	patch_boostplant( qb, j, m );
 	patch_debut( qb, j, m, "Trick_WallPlant", "ClearTrickQueue\n" );
+	patch_avant( qb, j, m, "goal_add_ped_arrow", "FormatText", "DesktopDmMarker goal_id = <goal_id>\n" );	// Demented goal markers
 	patch_quitter( qb, j, m );
 	patch_sans_mtx( qb, j, m );
 	patch_controls( qb, j, m );

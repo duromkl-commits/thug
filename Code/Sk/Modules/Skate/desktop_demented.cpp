@@ -3155,6 +3155,50 @@ bool ScriptDesktopDementedSlotTricks( Script::CStruct *pParams, Script::CScript 
 	return true;
 }
 
+
+// Demented goal markers (Marcus 2026-11-28): the goal givers' floating star
+// is one of the props from his THUGSTUFF Goal Markers folder
+// (desktop/tools/markers_to_thug.py -> models/desktop_mk_<key>), rolled per
+// goal from the run seed, so the same seed gives the same markers. Only the
+// ones installed are dealt; with none installed the star stays.
+extern "C" void desktop_host_path( const char *vita, char *out, size_t out_size );
+static const char *s_marqueurs[] = {
+	"beretta", "bittrip_core", "cactus_flower", "cactus_tag", "circus_tent", "controller", "domino", "donut",
+	"empty_bottle", "fake_teeth", "fan", "fish", "frypan", "gramophone", "grenade", "high_listel",
+	"high_potion", "j_ring", "kunai", "mango", "memory_card", "nitroglycerin", "peanut", "phone",
+	"pocket_watch", "potion", "revolver", "sand_bag", "sausage", "skate_wheel", "stitchling", "teapot",
+	"teddy_bear", "th3_cas", "th3_parked", "th3_replay", "th3_save", "th4_casparked", "th4_save", "valna_doll",
+	"vigna_doll", "whale", "whiskey",
+};
+// @script | DesktopDmMarker | desktop: Demented only; arrow = a random installed goal marker model for goal_id (false outside Demented or with none installed)
+bool ScriptDesktopDmMarker( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	if( !s_run.actif || s_run.fini || !pScript || !pScript->GetParams()) return false;
+	static std::vector<const char *> s_la;
+	static bool s_vu = false;
+	if( !s_vu )
+	{
+		s_vu = true;
+		for( size_t i = 0; i < sizeof( s_marqueurs ) / sizeof( s_marqueurs[0] ); ++i )
+		{
+			char vita[256], hote[1024];
+			snprintf( vita, sizeof( vita ), "ux0:data/thug/Data/models/desktop_mk_%s/desktop_mk_%s.mdl.xbx", s_marqueurs[i], s_marqueurs[i] );
+			desktop_host_path( vita, hote, sizeof( hote ));
+			FILE *f = fopen( hote, "rb" );
+			if( f ) { fclose( f ); s_la.push_back( s_marqueurs[i] ); }
+		}
+		VLOG( "DSK", "demented: %d goal marker models installed", (int)s_la.size());
+	}
+	if( s_la.empty()) return false;
+	uint32 but = 0;
+	pParams->GetChecksum( crc( "goal_id" ), &but, Script::NO_ASSERT );
+	const uint64 g = sous_graine( s_run.graine, 0x4D4B0000ull ^ (uint64)but );
+	static char nom[64];
+	snprintf( nom, sizeof( nom ), "desktop_mk_%s", s_la[(size_t)( g % s_la.size())] );
+	pScript->GetParams()->AddString( crc( "arrow" ), nom );
+	return true;
+}
+
 } // namespace CFuncs
 
 #endif // THUG_DESKTOP

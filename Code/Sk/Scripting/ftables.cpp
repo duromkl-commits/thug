@@ -703,6 +703,7 @@ SCFunction CFunctionLookupTable[]=
 	{"DesktopDementedNeedsDeal",	CFuncs::ScriptDesktopDementedNeedsDeal},
 	{"DesktopDementedHidesGoal",	CFuncs::ScriptDesktopDementedHidesGoal},
 	{"DesktopDmGoal",	CFuncs::ScriptDesktopDmGoal},
+	{"DesktopDmMarker",	CFuncs::ScriptDesktopDmMarker},
 	{"DesktopDementedIsOn",	CFuncs::ScriptDesktopDementedIsOn},
 	{"DesktopDementedNeedsDialog",	CFuncs::ScriptDesktopDementedNeedsDialog},
 	{"DesktopDementedUnlockAll",	CFuncs::ScriptDesktopDementedUnlockAll},
