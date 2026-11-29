@@ -1,5 +1,6 @@
 // Generated from Marcus's THUGSTUFF deck art (THPS3 PC deck sheets, ReTHAWed JSR
 // deck graphics) by desktop/tools/img_xbx.py; textures in Data/textures/boards/desktop.
+{ "thug_wood", "THUG Wood" },
 { "th3_andrew_reynolds_01", "THPS3 - Andrew Reynolds 1" },
 { "th3_andrew_reynolds_02", "THPS3 - Andrew Reynolds 2" },
 { "th3_andrew_reynolds_03", "THPS3 - Andrew Reynolds 3" },

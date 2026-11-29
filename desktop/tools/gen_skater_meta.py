@@ -254,11 +254,11 @@ with open(OUT, 'w') as f:
     f.write('static const MetaSkater s_meta[] = {\n')
     for r in rows:
         sp = ' '.join('{ trickslot = %s trickname = %s }' % x for x in r['specials'])
-        part = 'cad_graphic' if r['deck'].startswith('CAS ') else 'deck_graphic'
-        # desc ids with spaces go in as their checksum (compile_q splits on spaces)
-        board = 'board = { desc_id = Default } %s = { desc_id = #%08x } griptape = { desc_id = #%08x }' % (
-            part, qbcrc(r['deck']), qbcrc(r['grip']))
-        f.write('\t// %s: %s, griptape %s\n' % (r['name'], r['deck'], r['grip']))
+        # Every extra skater rides the same board (Marcus 2026-11-28): THUG's
+        # default board with its default griptape and wheels, and the ped
+        # board's wood THUG graphic (extra deck desktop_deck_thug_wood).
+        board = 'board = { desc_id = Default } deck_graphic = { desc_id = desktop_deck_thug_wood }'
+        f.write('\t// %s\n' % r['name'])
         f.write('\t{ "%s", "%s", "%s", %d, "%s", "%s", "%s", "%s", { %s },\n\t  "%s",\n\t  "%s",\n\t  "%s", %d },\n' % (
             r['key'], esc(r['name']), esc(r['first']), r['age'], esc(r['town']), r['stance'], r['push'],
             r['style'], ', '.join(map(str, r['stats'])), r['tricks'], sp, board, r['pitch']))
