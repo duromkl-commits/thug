@@ -30,7 +30,7 @@ static const char *s_default_ini =
 	"render_width=0\n"
 	"render_height=0\n"
 	"; picture shape: 4:3 (like the PS2/Xbox originals), 16:9 (the Vita's), or auto = your screen's\n"
-	"aspect=auto\n"
+	"aspect=4:3\n"
 	"; anti-aliasing samples: 0, 2, 4 or 8\n"
 	"msaa=4\n"
 	"vsync=1\n"
@@ -224,6 +224,7 @@ const DesktopConfig &desktop_config( void )
 	s_loaded = true;
 	memset( &s_cfg, 0, sizeof( s_cfg ));
 	s_cfg.fullscreen = 1;
+	s_cfg.aspect = 43;	// Marcus: 4:3 like the PS2, also on 16:9 screens
 	s_cfg.msaa = 4;
 	s_cfg.vsync = 1;
 	s_cfg.refresh_rate = -1;
