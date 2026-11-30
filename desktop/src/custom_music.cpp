@@ -4364,7 +4364,8 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 	// and its Obj_WaitAnimFinished / Obj_WaitMove waits never end when an
 	// anim or the walk doesn't play. This one only waits on time: the photo
 	// guy walks his path for 3 s, then talks with THPS4's line. The 25 s
-	// guard stays as a last resort.
+	// guard stays as a last resort. No CAM_INTRO: THPS4's cam anim plays far
+	// above College here (Marcus), so the normal skater camera stays.
 	patch_debut( qb, j, m, "SCH_Ped_ExplainsGoals",
 		"if DesktopTH4Active\n"
 		"if NOT GameModeEquals is_career\n"
@@ -4380,7 +4381,6 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"SetGlobalFlag flag = GOALS_EXPLAINED\n"
 		"SpawnScript desktop_th4_intro_guard\n"
 		"Makeskatergoto desktop_th4_freeze\n"
-		"PlaySkaterCamAnim skater = 0 name = CAM_INTRO play_hold\n"
 		"Obj_SetPathAcceleration 20 mphps\n"
 		"Obj_SetPathDeceleration 20 mphps\n"
 		"Obj_SetPathVelocity 6 mph\n"
