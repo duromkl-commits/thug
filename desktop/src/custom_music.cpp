@@ -1627,6 +1627,15 @@ static const char *s_demented_scripts =
 	// College's first-visit intro (SCH_Ped_ExplainsGoals): the skater is
 	// frozen until the photo guy has walked up and talks. If he never gets
 	// there (his walk path or anims), hand the skater back after 25 s.
+	// THUG's FreezeSkater plays StandIdle, which THUG's skater doesn't have
+	"script desktop_th4_freeze\n"
+	"SwitchOnBoard\n"
+	"ClearExceptions\n"
+	"SetQueueTricks NoTricks\n"
+	"DisablePlayerInput\n"
+	"SetRollingFriction 10000\n"
+	"PlayAnim Anim = Idle Cycle\n"
+	"endscript\n"
 	"script desktop_th4_intro_guard\n"
 	"wait 25 seconds\n"
 	"printf \"PS4 career: College intro stuck, skater handed back\"\n"
@@ -4337,14 +4346,43 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"if GotParam MostRecentSave\n"
 		"desktop_th4_autoload <MostRecentSave>\n"
 		"endif\n" );
-	// College intro (skip_intro = 1 from the converter while its camera and
-	// anims were missing; both are converted now), PS4 career only
+	// College intro, PS4 career only (Marcus 2026-11-30: skater T-posed, no
+	// photo guy, no text). THPS4's version waits on things this port lacks:
+	// FreezeSkater plays StandIdle (no such skater anim in THUG: T-pose),
+	// sch_intro_text lives in THPS4's goal_descriptions.qb (never loaded),
+	// and its Obj_WaitAnimFinished / Obj_WaitMove waits never end when an
+	// anim or the walk doesn't play. This one only waits on time: the photo
+	// guy walks his path for 3 s, then talks with THPS4's line. The 25 s
+	// guard stays as a last resort.
 	patch_debut( qb, j, m, "SCH_Ped_ExplainsGoals",
 		"if DesktopTH4Active\n"
-		"change skip_intro = 0\n"
+		"if NOT GameModeEquals is_career\n"
+		"Die\n"
+		"endif\n"
+		"GoalManager_GetNumberOfGoalPoints total\n"
+		"if NOT ( <goal_points> = 0 )\n"
+		"Die\n"
+		"endif\n"
+		"exit_pause_menu\n"
+		"kill_start_key_binding\n"
+		"wait 1 gameframe\n"
+		"SetGlobalFlag flag = GOALS_EXPLAINED\n"
+		"SpawnScript desktop_th4_intro_guard\n"
+		"Makeskatergoto desktop_th4_freeze\n"
+		"PlaySkaterCamAnim skater = 0 name = CAM_INTRO play_hold\n"
+		"Obj_SetPathAcceleration 20 mphps\n"
+		"Obj_SetPathDeceleration 20 mphps\n"
+		"Obj_SetPathVelocity 6 mph\n"
+		"Obj_StickToGround distAbove = 3 distBelow = 6\n"
+		"Obj_PlayAnim Anim = Ped_M_Walk1 Cycle\n"
+		"Obj_FollowPathLinked\n"
+		"wait 3 seconds\n"
+		"Obj_PlayAnim Anim = Ped_M_Talk1 Cycle\n"
+		"Obj_PlayStream photoguy_sch_goal_intro vol = 150 dropoff = 400 use_pos_info = 0\n"
+		"KillSpawnedScript name = desktop_th4_intro_guard\n"
+		"create_speech_box { text = \"Hey, if you want to open up some new places to skate, try talking to some of the guys with the arrows over their heads.\\nPress \\m0 to continue\" pad_choose_script = SCH_Ped_ExplainsGoalsDone }\n"
+		"return\n"
 		"endif\n" );
-	patch_avant( qb, j, m, "SCH_Ped_ExplainsGoals", "PauseSkaters", "SpawnScript desktop_th4_intro_guard\n" );
-	patch_avant( qb, j, m, "SCH_Ped_ExplainsGoals", "create_speech_box", "KillSpawnedScript name = desktop_th4_intro_guard\n" );
 	// Pro Skater 4 career: skater select (desktop_th4_pick), its pro points,
 	// its own skateshop menu, back to the PS4 career options
 	patch_debut( qb, j, m, "select_skater_menu_back",
