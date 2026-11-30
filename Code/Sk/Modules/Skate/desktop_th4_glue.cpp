@@ -2,22 +2,23 @@
 **  THUG desktop -- the Pro Skater 4 career                                 **
 **  Code/Sk/Modules/Skate/desktop_th4_glue.cpp                              **
 **                                                                          **
-**  Story Options > PRO SKATER 4 plays the converted THPS4 levels' own      **
-**  goals in career mode. Its progress is kept apart from THUG's story:     **
-**  on the way in, the goal manager's memory (beaten goals, points, cash)   **
-**  is set aside and the PS4 career's is loaded from thug_ps4_career.dat    **
-**  next to the exe; on the way back to the main menu it is saved there and **
-**  THUG's is put back. So Start New Story or loading a story save never    **
-**  touches it, and story saves never get PS4 goals in them (Save Game and  **
-**  the after-goal save prompt write the PS4 file instead while it runs).   **
+**  Story Mode > PRO SKATER 4 > Play Career > pick a skater > Play Career   **
+**  plays the converted THPS4 levels' own goals in career mode. Each skater **
+**  has a career of their own (Marcus 2026-11-30): pro points, goals,       **
+**  unlocked levels and the last level played, in                           **
+**  thug_ps4_career_<skater crc>.dat next to the exe. THUG's story memory   **
+**  is set aside on the way in and put back on the way out, so neither      **
+**  touches the other (Save Game and the after-goal save prompt write the   **
+**  PS4 file while it runs).                                                **
 **                                                                          **
-**  Levels unlock with pro points (one per goal), as in THPS4: 8 per level, **
-**  in THPS4's order (College, San Francisco, Alcatraz, Kona, Shipyard,     **
-**  London, Zoo). THPS4 sold Carnival and Chicago in its secrets shop; here **
-**  they come after the Zoo, 8 points each. The level select lists only     **
-**  the THPS4 levels while the PS4 career runs, and THUG's story doesn't    **
-**  list them at all. Global flags 500-508 mark the unlocked levels (only   **
-**  set while the PS4 career runs).                                         **
+**  THPS4's rules (its gamemenu.qb / goal_utilities.qb): College is open;   **
+**  every other level is bought for 8 pro points in the level select (the   **
+**  points are spent), Kona and Shipyard once College, San Francisco and    **
+**  Alcatraz are open, London and the Zoo once Kona and the Shipyard are.   **
+**  THPS4 sold Carnival and Chicago in its secrets shop; here they cost 8   **
+**  each once London and the Zoo are open. Global flags 500-508 mark the    **
+**  open levels, 509 the ones up for sale (only while the career runs).     **
+**  Goal locks: see verrous().                                              **
 *****************************************************************************/
 
 #ifdef THUG_DESKTOP
@@ -36,6 +37,8 @@
 #include <sk/modules/skate/goal.h>
 #include <gel/scripting/array.h>
 #include <sk/objects/skatercareer.h>
+#include <sk/objects/skaterprofile.h>
+#include <ctype.h>
 
 #include "desktop_extras.h"
 #include "vita_log.h"
@@ -43,15 +46,19 @@
 namespace
 {
 
-static const char *s_fichier = "thug_ps4_career.dat";
+static const char *s_ancien = "thug_ps4_career.dat";	// before per-skater careers
+static char        s_fichier[64] = "thug_ps4_career.dat";
 static const char *s_dossiers[] = { "Sch", "SF2", "Alc", "Kon", "Jnk", "Lon", "Zoo", "Cnv", "Hof" };
 static const char *s_noms[] = { "College", "San Francisco", "Alcatraz", "Kona", "Shipyard", "London", "Zoo", "Carnival", "Chicago" };
-enum { NB = sizeof( s_dossiers ) / sizeof( s_dossiers[0] ), POINTS_NIVEAU = 8, DRAPEAU = 500, DRAPEAU_ZERO = 511 };
+enum { NB = sizeof( s_dossiers ) / sizeof( s_dossiers[0] ), POINTS_NIVEAU = 8, DRAPEAU = 500, DRAPEAU_VENTE = 509, DRAPEAU_ZERO = 511 };
 
 static bool               s_actif = false;
 static Script::CStruct   *sp_histoire = NULL;	// THUG's story, set aside
 static bool               s_zero = false;		// THUG Zero flag, set aside
-static int                s_ouverts = 0;
+static int                s_ouverts = 0;		// bit i = level i open
+static uint32             s_niveau = 0;			// last THPS4 level played (load script)
+static bool               s_choix = false;		// skater select / ss menu for the PS4 career
+static bool               s_neuf = false;		// Start New Career: ignore the saved file
 static bool               s_a_sauver = false;
 // THUG's story keeps its progress in career global flags too: kept aside on
 // the way in and put back on the way out, so nothing the THPS4 scripts set
@@ -70,18 +77,33 @@ static int niveau( uint32 load_script )
 	return -1;
 }
 
-static int ouverts( void )
+// The levels THPS4 lets you buy now: closed, prerequisites open.
+static bool en_vente( int i, int ouv )
 {
-	Game::CGoalManager *gm = Game::GetGoalManager();
-	const int n = 1 + ( gm ? gm->GetTotalNumberOfGoalPointsEarned() : 0 ) / POINTS_NIVEAU;
-	return n < NB ? n : NB;
+	if( ouv & ( 1 << i )) return false;
+	const int b = 1 << 0 | 1 << 1 | 1 << 2, c = 1 << 3 | 1 << 4, d = 1 << 5 | 1 << 6;
+	switch( i )
+	{
+	case 0: case 1: case 2: return true;
+	case 3: case 4: return ( ouv & b ) == b;
+	case 5: case 6: return ( ouv & c ) == c;
+	default: return ( ouv & d ) == d;
+	}
 }
 
-static void drapeaux( int n )
+static void drapeaux( int ouv, bool actif )
 {
 	Obj::CSkaterCareer *c = Mdl::Skate::Instance()->GetCareer();
 	for( int i = 0; i < NB; ++i )
-		if( i < n ) c->SetGlobalFlag( DRAPEAU + i ); else c->UnSetGlobalFlag( DRAPEAU + i );
+		if( actif && ( ouv & ( 1 << i ))) c->SetGlobalFlag( DRAPEAU + i ); else c->UnSetGlobalFlag( DRAPEAU + i );
+	if( actif ) c->SetGlobalFlag( DRAPEAU_VENTE ); else c->UnSetGlobalFlag( DRAPEAU_VENTE );
+}
+
+// The current skater's career file
+static void nom_fichier( char *o, size_t n )
+{
+	Obj::CSkaterProfile *pr = Mdl::Skate::Instance()->GetCurrentProfile();
+	snprintf( o, n, "thug_ps4_career_%08x.dat", pr ? (unsigned)pr->GetSkaterNameChecksum() : 0u );
 }
 
 static void sauve( void )
@@ -90,13 +112,15 @@ static void sauve( void )
 	if( !gm ) return;
 	Script::CStruct s;
 	gm->DesktopExport( &s );
+	s.AddInteger( "desktop_th4_open", s_ouverts );
+	if( s_niveau ) s.AddChecksum( "desktop_th4_level", s_niveau );
 	const uint32 n = Script::CalculateBufferSize( &s, 4 * 1024 * 1024 );
 	uint8 *b = (uint8 *)malloc( n );
 	if( !b ) return;
 	const uint32 w = Script::WriteToBuffer( &s, b, n, Script::NO_ASSERT );
 	const int ok = w ? extras_file_write( s_fichier, b, w ) : 0;
 	free( b );
-	VLOG( "PS4", "career %s (%u bytes, %d pro points)", ok ? "saved" : "NOT saved", w, gm->GetTotalNumberOfGoalPointsEarned());
+	VLOG( "PS4", "career %s %s (%u bytes, %d pro points, %d to spend)", s_fichier, ok ? "saved" : "NOT saved", w, gm->GetTotalNumberOfGoalPointsEarned(), gm->GetNumberOfGoalPoints());
 }
 
 static void entre( void )
@@ -111,16 +135,48 @@ static void entre( void )
 	for( int i = 0; i < NB_DRAPEAUX; ++i ) s_drapeaux[i] = c->GetGlobalFlag( i );
 	c->UnSetGlobalFlag( DRAPEAU_ZERO );
 
+	nom_fichier( s_fichier, sizeof( s_fichier ));
 	unsigned n = 0;
-	uint8 *b = (uint8 *)extras_file_read( s_fichier, &n );
+	uint8 *b = s_neuf ? NULL : (uint8 *)extras_file_read( s_fichier, &n );
+	const char *source = "new";
+	if( b ) source = "loaded";
+	else if( !s_neuf )
+	{
+		// the one career from before per-skater careers goes to the first
+		// skater who plays without a career of their own
+		unsigned m = 0;
+		void *fait = extras_file_read( "thug_ps4_career.moved", &m );
+		if( !fait && ( b = (uint8 *)extras_file_read( s_ancien, &n )))
+		{
+			extras_file_write( "thug_ps4_career.moved", s_fichier, (unsigned)strlen( s_fichier ));
+			source = "moved over from thug_ps4_career.dat";
+		}
+		free( fait );
+	}
+	s_neuf = false;
 	Script::CStruct s;
 	if( b ) Script::ReadFromBuffer( &s, b );
 	free( b );
 	gm->DesktopImport( b ? &s : NULL );
+	s_niveau = 0;
+	s_ouverts = 1;
+	int ouv = -1;
+	if( b )
+	{
+		s.GetChecksum( "desktop_th4_level", &s_niveau, Script::NO_ASSERT );
+		if( s.GetInteger( "desktop_th4_open", &ouv, Script::NO_ASSERT )) s_ouverts = ouv | 1;
+		else
+		{
+			// older save: the levels its 8-points-each rule had opened
+			int k = 1 + gm->GetTotalNumberOfGoalPointsEarned() / POINTS_NIVEAU;
+			if( k > NB ) k = NB;
+			s_ouverts = ( 1 << k ) - 1;
+		}
+	}
+	if( niveau( s_niveau ) < 0 ) s_niveau = 0;
 	s_actif = true;
-	s_ouverts = ouverts();
-	drapeaux( s_ouverts );
-	VLOG( "PS4", "career in: %s, %d pro points, %d levels open", b ? "loaded" : "new", gm->GetTotalNumberOfGoalPointsEarned(), s_ouverts );
+	drapeaux( s_ouverts, true );
+	VLOG( "PS4", "career in: %s %s, %d pro points, %d to spend, levels open %03x", s_fichier, source, gm->GetTotalNumberOfGoalPointsEarned(), gm->GetNumberOfGoalPoints(), s_ouverts );
 }
 
 static void sort( void )
@@ -131,12 +187,12 @@ static void sort( void )
 	if( gm ) gm->DesktopImport( sp_histoire );
 	delete sp_histoire;
 	sp_histoire = NULL;
-	drapeaux( 0 );
+	drapeaux( 0, false );
 	Obj::CSkaterCareer *c = Mdl::Skate::Instance()->GetCareer();
 	int change = 0;
 	for( int i = 0; i < NB_DRAPEAUX; ++i )
 	{
-		if( i >= DRAPEAU && i < DRAPEAU + NB ) continue;
+		if( i >= DRAPEAU && i <= DRAPEAU_VENTE ) continue;
 		const bool v = c->GetGlobalFlag( i );
 		if( i != DRAPEAU_ZERO && v != s_drapeaux[i] )
 		{
@@ -177,11 +233,47 @@ static bool recompense( Game::CGoalManager *gm, uint32 id )
 	return false;
 }
 
+// THPS4 removes a Pro Challenge's ped unless you play its pro
+// (pro_challenge_pro_name, goal_utilities.qb); "Custom" is the created
+// skater's. Here every skater who isn't one of THPS4's 14 pros gets the
+// Custom one. Matched on the skater's display name (several variants of a
+// pro share it).
+static const char *s_pros[][2] = {
+	{ "Tony", "Tony Hawk" }, { "Jamie", "Jamie Thomas" }, { "Bam", "Bam Margera" },
+	{ "Elissa", "Elissa Steamer" }, { "Rune", "Rune Glifberg" }, { "Steve", "Steve Caballero" },
+	{ "Geoff", "Geoff Rowley" }, { "Andrew", "Andrew Reynolds" }, { "Chad", "Chad Muska" },
+	{ "Kareem", "Kareem Campbell" }, { "Bob", "Bob Burnquist" }, { "Bucky", "Bucky Lasek" },
+	{ "Eric", "Eric Koston" }, { "Rodney", "Rodney Mullen" } };
+
+static bool meme( const char *a, const char *b )
+{
+	for( ; *a && *b; ++a, ++b ) if( tolower( (unsigned char)*a ) != tolower( (unsigned char)*b )) return false;
+	return !*a && !*b;
+}
+
+// the challenge name (Tony, Custom...) the current skater plays
+static const char *defi_du_skater( void )
+{
+	Obj::CSkaterProfile *pr = Mdl::Skate::Instance()->GetCurrentProfile();
+	const char *nom = pr ? pr->GetDisplayName() : NULL;
+	if( nom )
+		for( size_t i = 0; i < sizeof( s_pros ) / sizeof( s_pros[0] ); ++i )
+			if( meme( nom, s_pros[i][1] )) return s_pros[i][0];
+	return "Custom";
+}
+
+static bool pas_mon_defi( Script::CStruct *p )
+{
+	const char *qui = NULL;
+	if( !p->GetString( Script::GenerateCRC( "pro_challenge_pro_name" ), &qui, Script::NO_ASSERT ) || !qui ) return false;
+	return !meme( qui, defi_du_skater());
+}
+
 static bool verrou( Game::CGoalManager *gm, Game::CGoal *g, int pts )
 {
 	if( g->HasWonGoal()) return false;
 	Script::CStruct *p = g->GetParams();
-	if( p->ContainsFlag( Script::GenerateCRC( "pro_specific_challenge" )) && pts < POINTS_PRO ) return true;
+	if( p->ContainsFlag( Script::GenerateCRC( "pro_specific_challenge" )) && ( pts < POINTS_PRO || pas_mon_defi( p ))) return true;
 	if( p->ContainsFlag( Script::GenerateCRC( "pro_goal" )) && !gm->IsPro()) return true;
 	if( p->ContainsFlag( Script::GenerateCRC( "unlocked_by_another" )) && !recompense( gm, g->GetGoalId())) return true;
 	return false;
@@ -239,7 +331,9 @@ bool desktop_th4_active( void ) { return s_actif; }
 // the PS4 career ends. Before the goal manager reads its memory.
 void desktop_th4_level_load( void )
 {
-	if( s_actif && niveau( Mdl::Skate::Instance()->m_cur_level ) < 0 ) sort();
+	const uint32 l = Mdl::Skate::Instance()->m_cur_level;
+	if( s_actif && niveau( l ) < 0 ) sort();
+	else if( s_actif ) s_niveau = l;
 }
 
 // GoalManager_LevelLoad, once the goals' memory is read: THPS4's locks.
@@ -279,17 +373,6 @@ void DesktopTH4Update( Skate &mdl )
 	verrous( true );
 	gm->LevelUnload();	// the goals' state into memory
 	sauve();
-	const int n = ouverts();
-	for( int i = s_ouverts; i < n; ++i )
-	{
-		char t[96];
-		snprintf( t, sizeof( t ), "%s unlocked!\\nChange Level from the pause menu.", s_noms[i] );
-		Script::CStruct p;
-		p.AddString( "text", t );
-		Script::SpawnScript( "desktop_th4_toast", &p );
-	}
-	if( n != s_ouverts ) drapeaux( n );
-	s_ouverts = n;
 }
 } // namespace Mdl
 
@@ -300,7 +383,50 @@ namespace CFuncs
 // (THUG's story set aside, the PS4 one loaded); save = writes the PS4 save
 bool ScriptDesktopTH4Career( Script::CStruct *pParams, Script::CScript *pScript )
 {
-	if( pParams->ContainsFlag( Script::GenerateCRC( "on" ))) entre();
+	if( pParams->ContainsFlag( Script::GenerateCRC( "on" )))
+	{
+		entre();
+		s_choix = false;
+		pScript->GetParams()->AddChecksum( "th4_level", s_niveau ? s_niveau : Script::GenerateCRC( "load_TH4_Sch" ));
+	}
+	else if( pParams->ContainsFlag( Script::GenerateCRC( "pick" ))) { s_choix = true; s_neuf = false; }
+	else if( pParams->ContainsFlag( Script::GenerateCRC( "unpick" ))) s_choix = false;
+	else if( pParams->ContainsFlag( Script::GenerateCRC( "picking" ))) return s_choix;
+	else if( pParams->ContainsFlag( Script::GenerateCRC( "new" ))) s_neuf = true;
+	// the current skater's pro points (the select screen), th4_points
+	else if( pParams->ContainsFlag( Script::GenerateCRC( "points" )))
+	{
+		char f[64];
+		nom_fichier( f, sizeof( f ));
+		unsigned n = 0;
+		uint8 *b = (uint8 *)extras_file_read( f, &n );
+		int pts = 0;
+		if( b )
+		{
+			Script::CStruct s;
+			Script::ReadFromBuffer( &s, b );
+			s.GetInteger( Script::GenerateCRC( "totalGoalPointsEarned" ), &pts, Script::NO_ASSERT );
+			free( b );
+		}
+		pScript->GetParams()->AddInteger( "th4_points", pts );
+		return b != NULL;
+	}
+	// buy level (a load script) for 8 pro points
+	else if( pParams->ContainsFlag( Script::GenerateCRC( "buy" )) && s_actif )
+	{
+		uint32 l = 0;
+		pParams->GetChecksum( Script::GenerateCRC( "level" ), &l, Script::NO_ASSERT );
+		const int i = niveau( l );
+		Game::CGoalManager *gm = Game::GetGoalManager();
+		if( i < 0 || !gm || !en_vente( i, s_ouverts ) || !gm->HasGoalPoints( POINTS_NIVEAU )) return false;
+		gm->SpendGoalPoints( POINTS_NIVEAU );
+		s_ouverts |= 1 << i;
+		drapeaux( s_ouverts, true );
+		gm->LevelUnload();
+		sauve();
+		VLOG( "PS4", "%s bought, %d pro points left to spend", s_noms[i], gm->GetNumberOfGoalPoints());
+		return true;
+	}
 	else if( pParams->ContainsFlag( Script::GenerateCRC( "save" )) && s_actif )
 	{
 		Game::CGoalManager *gm = Game::GetGoalManager();
@@ -325,6 +451,14 @@ bool ScriptDesktopTH4Level( Script::CStruct *pParams, Script::CScript *pScript )
 	const int i = niveau( l );
 	if( i < 0 ) return false;
 	pScript->GetParams()->AddInteger( "th4_flag", DRAPEAU + i );
+	// closed but for sale (THPS4: 8 pro points, prerequisites open): shown
+	// as open with its price, choosing it asks to spend the points
+	Game::CGoalManager *gm = Game::GetGoalManager();
+	if( s_actif && en_vente( i, s_ouverts ))
+	{
+		pScript->GetParams()->AddInteger( "th4_cost", POINTS_NIVEAU );
+		if( gm && gm->HasGoalPoints( POINTS_NIVEAU )) pScript->GetParams()->AddInteger( "th4_buy", DRAPEAU_VENTE );
+	}
 	return true;
 }
 

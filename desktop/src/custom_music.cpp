@@ -1593,6 +1593,77 @@ static const char *s_demented_scripts =
 	"SetButtonEventMappings unblock_menu_input\n"
 	"SCH_Ped_ExplainsGoalsDone\n"
 	"endscript\n"
+	// Pro Skater 4 career after the skater select: its own skateshop menu
+	// (Play Career instead of Play Level, Marcus 2026-11-30)
+	"script desktop_th4_ss_menu\n"
+	"if ScreenElementExists id = desktop_th4_pp\n"
+	"DestroyScreenElement id = desktop_th4_pp\n"
+	"endif\n"
+	"if ObjectExists id = current_menu_anchor\n"
+	"DestroyScreenElement id = current_menu_anchor\n"
+	"endif\n"
+	"skater : add_skater_to_world\n"
+	"skater : BlendperiodOut 0\n"
+	"FormatText ChecksumName = title_icon \"%i_career_ops\" i = ( THEME_PREFIXES [ current_theme_prefix ] )\n"
+	"make_new_menu { pos = (120,100) internal_just = [ center center ] menu_id = ss_menu vmenu_id = ss_vmenu menu_title = \"\" helper_text = generic_helper_text }\n"
+	"build_theme_sub_title title_icon = <title_icon> title = \"PRO SKATER 4\" pos = (-255,73) static\n"
+	"build_top_and_bottom_blocks\n"
+	"make_mainmenu_3d_plane model = \"mainmenu_bg\\mainmenu_bg.mdl\" scale = (1.25,1.25) pos = (360,217)\n"
+	"CreateScreenElement { type = SpriteElement parent = current_menu_anchor id = mm_building texture = ss_sidewall just = [ center center ] pos = (158,218) scale = (1.2,1.25) z_priority = -3 alpha = 1 }\n"
+	"make_mainmenu_clouds\n"
+	"create_helper_text generic_helper_text\n"
+	"kill_start_key_binding\n"
+	"SetScreenElementProps { id = ss_vmenu event_handlers = [ { pad_back generic_menu_pad_back params = { callback = ss_menu_exit new_menu_script = launch_select_skater_menu } } ] replace_handlers }\n"
+	"make_main_menu_item { text = \"Play Career\" id = ss_play_level pad_choose_script = ss_menu_exit pad_choose_params = { new_menu_script = desktop_th4_career } }\n"
+	"if DesktopTH4Career points\n"
+	"make_main_menu_item { text = \"Start New Career\" pad_choose_script = desktop_th4_new_warning }\n"
+	"endif\n"
+	"make_main_menu_item { text = \"Edit Tricks\" pad_choose_script = ss_menu_exit pad_choose_params = { new_menu_script = create_edit_tricks_menu from_ss_menu hide_bg = 1 } }\n"
+	"MakeSkaterGoto SkaterSelectAI\n"
+	"MakeSkaterGoto SkateshopAI\n"
+	"DoScreenElementMorph id = mm_building time = 0.047 scale = (2,1.8) pos = (-40,195)\n"
+	"KillSkaterCamAnim all\n"
+	"PlaySkaterCamAnim skater = 0 name = skater_select_cam play_hold\n"
+	"FireEvent Type = focus target = current_menu_anchor\n"
+	"DoScreenElementMorph id = submenu_title_anchor time = 0 pos = (-255,53)\n"
+	"DoScreenElementMorph id = submenu_title_anchor time = 0.2 pos = (55,53)\n"
+	"DoScreenElementMorph id = current_menu time = 0 pos = (120,412)\n"
+	"DoScreenElementMorph id = current_menu time = 0.2 pos = (120,100)\n"
+	"endscript\n"
+	"script desktop_th4_new_warning\n"
+	"FireEvent Type = unfocus target = current_menu_anchor\n"
+	"create_snazzy_dialog_box { title = \"New Career\" text = \"Erase this skater's Pro Skater 4 career and start over?\" text_dims = (400,0) no_bg pad_back_script = desktop_th4_new_no "
+	"buttons = [ { font = small text = \"No\" pad_choose_script = desktop_th4_new_no } { font = small text = \"Yes\" pad_choose_script = desktop_th4_new_yes } ] }\n"
+	"endscript\n"
+	"script desktop_th4_new_no\n"
+	"dialog_box_exit\n"
+	"FireEvent Type = focus target = current_menu_anchor\n"
+	"endscript\n"
+	"script desktop_th4_new_yes\n"
+	"dialog_box_exit\n"
+	"DesktopTH4Career new\n"
+	"ss_menu_exit new_menu_script = desktop_th4_career\n"
+	"endscript\n"
+	// level select: a THPS4 level for sale (THPS4's 8 pro points)
+	"script desktop_th4_buy_dialog\n"
+	"FireEvent Type = unfocus target = current_menu\n"
+	"FormatText TextName = prompt \"Spend %c pro points to unlock %l?\" c = <th4_cost> l = <desktop_th4_name>\n"
+	"create_dialog_box { title = \" \" text = <prompt> pos = (320,185) just = [ center center ] text_rgba = [ 88 105 112 128 ] text_scale = 1 pad_back_script = desktop_th4_buy_no "
+	"buttons = [ { font = small text = \"Yes\" pad_choose_script = desktop_th4_buy_yes pad_choose_params = <...> } { font = small text = \"No\" pad_choose_script = desktop_th4_buy_no } ] }\n"
+	"endscript\n"
+	"script desktop_th4_buy_no\n"
+	"dialog_box_exit\n"
+	"FireEvent Type = focus target = current_menu\n"
+	"endscript\n"
+	"script desktop_th4_buy_yes\n"
+	"dialog_box_exit\n"
+	"if DesktopTH4Career buy level = <level>\n"
+	"RemoveParameter desktop_th4_buy\n"
+	"level_select_change_level <...>\n"
+	"else\n"
+	"FireEvent Type = focus target = current_menu\n"
+	"endif\n"
+	"endscript\n"
 	"script desktop_demented_msg delay = 0\n"
 	"if NOT ( <delay> = 0 )\n"
 	"wait <delay> frames\n"
@@ -2250,36 +2321,83 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 		if( b >= j.size() || qb[j[b].pos] == T_ENDSCRIPT ) return;
 		while( b > k && qb[j[b].pos] != 37 ) --b;	// the 'if NOT cd' around Level Select
 		if( b == k ) return;
-		// PRO SKATER 4: a career-mode game at College (THPS4's goals only run
-		// in career mode), once the converted College is installed.
+		// The Story Mode menu (Marcus 2026-11-30): from the main menu it lists
+		// the games, PRO SKATER 1-4 and UNDERGROUND; each opens its own
+		// CAREER OPTIONS (desktop_game 1-5). Underground's are THUG's own
+		// Level Select / Continue / Start New / Load; every other way back
+		// into this menu (difficulty menu, skater select...) lands there.
+		// Pro Skater 1-3: greyed for now. Pro Skater 4: Play Career, then the
+		// skater select, then Play Career (desktop_th4_glue.cpp).
 		const bool th4 = niveau_installe( "Sch" );
-		if( th4 )
-		{
-			Ecrit w0;
-			compile_q( w0,
-				"script desktop_th4_career\n"
-				"change_gamemode_career\n"
-				// its own goal memory and save (desktop_th4_glue.cpp)
-				"DesktopTH4Career on\n"
-				// no THUG story startup menu: it parks the skater (physics
-				// paused, out of the world, start key off) and never showed
-				"change show_career_startup_menu = 0\n"
-				"story_options_change_level level = load_TH4_Sch\n"
-				"endscript\n" );
-			m.push_back( Modif{ j[k].pos, 0, w0.o } );
-		}
+		Ecrit w0;
+		compile_q( w0,
+			"script desktop_th4_career\n"
+			"change_gamemode_career\n"
+			// this skater's career memory and save (desktop_th4_glue.cpp);
+			// th4_level = the level they last played, else College
+			"DesktopTH4Career on\n"
+			// no THUG story startup menu: it parks the skater (physics
+			// paused, out of the world, start key off) and never showed
+			"change show_career_startup_menu = 0\n"
+			"story_options_change_level level = <th4_level>\n"
+			"endscript\n"
+			"script desktop_th4_pick\n"
+			"DesktopTH4Career pick\n"
+			"launch_select_skater_menu\n"
+			"endscript\n"
+			"script desktop_th4_options\n"
+			"create_career_options_menu desktop_game = 4\n"
+			"endscript\n" );
+		m.push_back( Modif{ j[k].pos, 0, w0.o } );
 		Ecrit w;
 		compile_q( w,
-			"make_main_menu_item { text = \"PRO SKATER 1\" pad_choose_script = null_script not_focusable = not_focusable }\n"
-			"make_main_menu_item { text = \"PRO SKATER 2\" pad_choose_script = null_script not_focusable = not_focusable }\n"
-			"make_main_menu_item { text = \"PRO SKATER 3\" pad_choose_script = null_script not_focusable = not_focusable }\n" );
+			"if NOT GotParam desktop_game\n"
+			"if GotParam change_gamemode\n"
+			"<desktop_game> = 0\n"
+			"else\n"
+			"<desktop_game> = 5\n"
+			"endif\n"
+			"endif\n"
+			"if ( <desktop_game> = 0 )\n"
+			"make_main_menu_item { text = \"PRO SKATER 1\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = create_career_options_menu desktop_game = 1 } }\n"
+			"make_main_menu_item { text = \"PRO SKATER 2\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = create_career_options_menu desktop_game = 2 } }\n"
+			"make_main_menu_item { text = \"PRO SKATER 3\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = create_career_options_menu desktop_game = 3 } }\n"
+			"make_main_menu_item { text = \"PRO SKATER 4\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = create_career_options_menu desktop_game = 4 } }\n"
+			"make_main_menu_item { text = \"UNDERGROUND\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = create_career_options_menu desktop_game = 5 } }\n"
+			"else\n"
+			"build_theme_sub_title title_icon = <title_icon> title = \"CAREER OPTIONS\"\n"
+			"SetScreenElementProps { id = career_options_vmenu event_handlers = [ { pad_back generic_menu_pad_back params = { callback = career_options_menu_exit new_menu_script = create_career_options_menu change_gamemode = change_gamemode_career } } ] replace_handlers }\n" );
 		compile_q( w, th4
-			? "make_main_menu_item { text = \"PRO SKATER 4\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_career kill_all } }\n"
-			: "make_main_menu_item { text = \"PRO SKATER 4\" pad_choose_script = null_script not_focusable = not_focusable }\n" );
+			? "if ( <desktop_game> = 4 )\n"
+			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_pick kill_all } }\n"
+			  "endif\n"
+			: "if ( <desktop_game> = 4 )\n"
+			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
+			  "endif\n" );
 		compile_q( w,
-			"make_main_menu_item { text = \"- UNDERGROUND -\" pad_choose_script = null_script not_focusable = not_focusable }\n" );
+			"if NOT ( <desktop_game> = 4 )\n"
+			"if NOT ( <desktop_game> = 5 )\n"
+			"make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
+			"endif\n"
+			"endif\n"
+			"endif\n"
+			"if ( <desktop_game> = 5 )\n" );
 		m.push_back( Modif{ j[b].pos, 0, w.o } );
-		VLOG( "MUS", "story menu: Pro Skater 1-4 added" );
+		// ...and THUG's own items end before the closing 'if cd'
+		{
+			const uint32_t cd = crc( "cd" );
+			size_t e = b, fin = 0;
+			while( e < j.size() && qb[j[e].pos] != T_ENDSCRIPT ) ++e;
+			for( size_t f = b + 1; f + 1 < e; ++f )
+				if( qb[j[f].pos] == 37 && est_nom( qb, j[f + 1], cd )) fin = f;
+			if( fin )
+			{
+				Ecrit w2; compile_q( w2, "endif\n" );
+				m.push_back( Modif{ j[fin].pos, 0, w2.o } );
+			}
+			else VLOG( "MUS", "story menu: closing 'if cd' NOT found" );
+		}
+		VLOG( "MUS", "story menu: games list + career options" );
 
 		return;
 	}
@@ -4086,6 +4204,15 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"if DesktopTH4Level level = <level>\n"
 		"if DesktopTH4Active\n"
 		"<flag> = <th4_flag>\n"
+		// for sale: its price after the name; affordable = choosable
+		"if GotParam th4_cost\n"
+		"<desktop_th4_name> = <text>\n"
+		"FormatText TextName = text \"%s (%c)\" s = <text> c = <th4_cost>\n"
+		"if GotParam th4_buy\n"
+		"<flag> = <th4_buy>\n"
+		"<desktop_th4_buy> = 1\n"
+		"endif\n"
+		"endif\n"
 		"else\n"
 		"if GameModeEquals is_career\n"
 		"return\n"
@@ -4117,6 +4244,52 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"endif\n" );
 	patch_avant( qb, j, m, "SCH_Ped_ExplainsGoals", "PauseSkaters", "SpawnScript desktop_th4_intro_guard\n" );
 	patch_avant( qb, j, m, "SCH_Ped_ExplainsGoals", "create_speech_box", "KillSpawnedScript name = desktop_th4_intro_guard\n" );
+	// Pro Skater 4 career: skater select (desktop_th4_pick), its pro points,
+	// its own skateshop menu, back to the PS4 career options
+	patch_debut( qb, j, m, "select_skater_menu_back",
+		"if DesktopTH4Career picking\n"
+		"DesktopTH4Career unpick\n"
+		"<callback> = desktop_th4_options\n"
+		"if ScreenElementExists id = desktop_th4_pp\n"
+		"DestroyScreenElement id = desktop_th4_pp\n"
+		"endif\n"
+		"endif\n" );
+	patch_avant( qb, j, m, "select_skater_hmenu_choose", "StopStream",
+		"if DesktopTH4Career picking\n"
+		"StopStream\n"
+		"skater : Obj_MoveToNode name = trg_playerrestart Orient NoReset\n"
+		"skater : CancelRotateDisplay\n"
+		"skater : reset_model_lights\n"
+		"skater : Obj_SpawnScript SkateshopGO\n"
+		"launch_ss_menu\n"
+		"skater : SetTags stopskateshopstreams = 1\n"
+		"return\n"
+		"endif\n" );
+	patch_debut( qb, j, m, "create_ss_menu",
+		"if DesktopTH4Career picking\n"
+		"desktop_th4_ss_menu <...>\n"
+		"return\n"
+		"endif\n" );
+	patch_avant( qb, j, m, "select_skater_hmenu_focus", "AssignAlias",
+		"if DesktopTH4Career picking\n"
+		"DesktopTH4Career points\n"
+		"FormatText TextName = desktop_pp \"PRO POINTS: %p\" p = <th4_points>\n"
+		"if ScreenElementExists id = desktop_th4_pp\n"
+		"SetScreenElementProps id = desktop_th4_pp text = <desktop_pp>\n"
+		"else\n"
+		"SetScreenElementLock id = root_window off\n"
+		"CreateScreenElement { type = TextElement parent = root_window id = desktop_th4_pp font = dialog text = <desktop_pp> pos = (320,140) just = [ center top ] scale = 0.9 rgba = [ 128 128 128 120 ] z_priority = 60 }\n"
+		"endif\n"
+		"endif\n" );
+	patch_debut( qb, j, m, "select_skater_hmenu_unfocus",
+		"if ScreenElementExists id = desktop_th4_pp\n"
+		"DestroyScreenElement id = desktop_th4_pp\n"
+		"endif\n" );
+	patch_debut( qb, j, m, "level_select_change_level",
+		"if GotParam desktop_th4_buy\n"
+		"desktop_th4_buy_dialog <...>\n"
+		"return\n"
+		"endif\n" );
 	patch_debut( qb, j, m, "change_clothes", s_debut_habits );
 	patch_debut( qb, j, m, "change_deck_to_muska", s_debut_planche );
 	// Music keeps going, where it was, through level loads and run starts
