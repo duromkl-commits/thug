@@ -52,6 +52,16 @@ def load_obj(fn):
             c = [[int(x) - 1 if x else -1 for x in (k.split('/') + ['', ''])[:3]] for k in s[1:]]
             for k in range(1, len(c) - 1):
                 F.append((c[0], c[k], c[k + 1], mat))
+    # cel-shaded rips (Family Guy PSP) draw their outline as an inflated
+    # black copy of the body in a material named 'outline': dropped, and
+    # its vertices with it so they don't widen the fit
+    if any(f[3] and f[3].lower() == 'outline' for f in F):
+        F = [f for f in F if not ( f[3] and f[3].lower() == 'outline' )]
+        used = sorted({c[0] for f in F for c in f[:3]})
+        nv = {o: i for i, o in enumerate(used)}
+        V = [V[o] for o in used]
+        F = [tuple([nv[c[0]], c[1], c[2]] for c in f[:3]) + (f[3],) for f in F]
+        print('  dropped outline hull (material "outline")')
     return np.array(V), np.array(T), np.array(N) if N else None, F
 
 

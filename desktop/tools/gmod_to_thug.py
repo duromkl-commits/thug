@@ -48,10 +48,12 @@ def target(name):
     return None
 
 
-def load(mdl, roots, td):
-    m = S.read_model(mdl)
-    bones = m['bones']
-    pos = m['P']
+def canon(bones, pos, W, target):
+    """Source rig [(name, parent, joint)] + per-vertex [(bone, weight)] -> the
+    full GTA-named skeleton build() wants: joints a rig lacks (chest, neck,
+    collar, fingers, toes) are filled in from its others and the mesh, and
+    every source bone hands its weights to its mapped target (helpers: their
+    nearest mapped ancestor's)."""
     # mapped target of every source bone (helpers -> nearest mapped ancestor)
     tg = []
     for i, (n, p, _) in enumerate(bones):
@@ -76,7 +78,7 @@ def load(mdl, roots, td):
     if 'head neck lower' not in J:
         J['head neck lower'] = (J['spine upper'] + J['head neck upper']) / 2
     # vertices per mapped bone (for hands/feet tips)
-    dom = np.array([max(w, key=lambda t: t[1])[0] if w else 0 for w in m['W']])
+    dom = np.array([max(w, key=lambda t: t[1])[0] if w else 0 for w in W])
 
     def pts(t):
         ids = [i for i, b in enumerate(tg) if b == t]
@@ -107,12 +109,20 @@ def load(mdl, roots, td):
     ix = {n: i for i, n in enumerate(olist)}
     B = [(n, ix[PAR[n]] if PAR[n] else -1, J[n]) for n in olist]
     VW = []
-    for w in m['W']:
+    for w in W:
         d = {}
         for b, x in w:
             k = ix[tg[b]]
             d[k] = d.get(k, 0) + x
         VW.append(list(d.items()) or [(ix['root hips'], 1.0)])
+    return B, VW
+
+
+def load(mdl, roots, td):
+    m = S.read_model(mdl)
+    bones = m['bones']
+    pos = m['P']
+    B, VW = canon(bones, pos, m['W'], target)
     # textures
     keys = {}
     for i in range(len(m['materials'])):

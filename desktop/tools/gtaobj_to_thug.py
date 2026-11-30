@@ -61,6 +61,11 @@ def load_obj(fn):
             c = [(v, n, t) for v, t, n in c]	# OBJ is v/vt/vn; build() takes (v, n, t)
             for k in range(1, len(c) - 1):
                 F.append((cur, (c[0], c[k], c[k + 1])))
+    # cel-shaded rips (Family Guy PSP): the outline is an inflated black hull
+    # in a material named 'outline' that would cover the body; dropped
+    if any(m and m.lower() == 'outline' for m, _ in F):
+        F = [(m, c) for m, c in F if not (m and m.lower() == 'outline')]
+        print('  dropped outline hull (material "outline")')
     low = {f.lower(): f for f in os.listdir(d)}
     pngs = [f for f in os.listdir(d) if f.lower().endswith('.png')]
     stem = os.path.splitext(os.path.basename(fn))[0].lower()
