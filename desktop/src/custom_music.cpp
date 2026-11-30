@@ -2398,7 +2398,10 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			"launch_select_skater_menu\n"
 			"endscript\n"
 			"script desktop_th4_options\n"
-			"create_career_options_menu desktop_game = 4\n"
+			// <...> keeps from_skater_select: create_career_options_menu
+			// then runs shadow_skater_script2, which puts the menu skater
+			// back (camera, silhouette, board) like THUG's own Back does
+			"create_career_options_menu <...> desktop_game = 4\n"
 			"endscript\n" );
 		m.push_back( Modif{ j[k].pos, 0, w0.o } );
 		Ecrit w;
