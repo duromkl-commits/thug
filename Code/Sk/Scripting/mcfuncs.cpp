@@ -55,6 +55,15 @@ extern char * g_p_buffer;
 
 #ifdef THUG_DESKTOP
 void desktop_th4_leave( void );	// desktop_th4_glue.cpp: Pro Skater 4 career set aside first
+// The Pro Skater 4 career save (desktop_th4_glue.cpp): file type PS4Career,
+// save\<name>-PS4Career, every skater's PS4 career in one file like THPS4's.
+#define DESKTOP_PS4CAREER 0x943ff291	// PS4Career
+namespace Script { class CStruct; }
+void desktop_th4_save_into( Script::CStruct *p );
+void desktop_th4_load_from( Script::CStruct *p );
+void desktop_th4_summary( Script::CStruct *s, Script::CStruct *main_data );
+void desktop_th4_refresh( void );
+unsigned desktop_th4_save_size( void );
 #endif
 namespace CFuncs
 {
@@ -721,6 +730,11 @@ static void s_insert_game_save_info(uint32 fileType, CStruct *p_struct)
 			break;
 		}
 
+#ifdef THUG_DESKTOP
+		case DESKTOP_PS4CAREER:
+			desktop_th4_save_into(p_struct);
+			break;
+#endif
 		case 0x62896edf: // CreatedGoals
 		{
 			Obj::CCompositeObject *p_obj=(Obj::CCompositeObject*)Obj::CTracker::Instance()->GetObject(CRCD(0x81f01058,"GoalEditor"));
@@ -865,6 +879,11 @@ static void s_generate_summary_info(CStruct *p_summaryInfo, uint32 fileType, CSt
 				break;
 			}
 				
+#ifdef THUG_DESKTOP
+			case DESKTOP_PS4CAREER:
+				desktop_th4_summary(p_summaryInfo,p_mainData);
+				break;
+#endif
 			case 0x62896edf: // CreatedGoals
 			{
 				int num_edited_goals=0;
@@ -961,6 +980,11 @@ static void s_generate_summary_info(CStruct *p_summaryInfo, uint32 fileType, CSt
 				break;
 			}
 			
+#ifdef THUG_DESKTOP
+			case DESKTOP_PS4CAREER:
+				desktop_th4_summary(p_summaryInfo,NULL);
+				break;
+#endif
 			case 0x3bf882cc: // Park
 			case 0x62896edf: // CreatedGoals
 			{
@@ -1372,6 +1396,11 @@ static void s_read_game_save_info(uint32 fileType, CStruct *p_struct, CScript *p
 			break;
 		}
 
+#ifdef THUG_DESKTOP
+		case DESKTOP_PS4CAREER:
+			desktop_th4_load_from(p_struct);
+			break;
+#endif
 		case 0x62896edf: // CreatedGoals
 		{
 			Obj::CCompositeObject *p_obj=(Obj::CCompositeObject*)Obj::CTracker::Instance()->GetObject(CRCD(0x81f01058,"GoalEditor"));
@@ -1419,6 +1448,10 @@ static int s_get_icon_k_required(uint32 fileType)
 		case 0x26c80b0d: // Replay
 			return Script::GetInteger(CRCD(0x7eaf934f,"ReplayIconSpaceRequired"));
 			break;
+#ifdef THUG_DESKTOP
+		case DESKTOP_PS4CAREER:
+			return 14;
+#endif
 		case 0x62896edf: // CreatedGoals
 			return Script::GetInteger(CRCD(0x3205bc07,"CreatedGoalsIconSpaceRequired"));
 			break;
@@ -1557,6 +1590,10 @@ static int s_get_version_number(uint32 fileType)
 		case 0xca41692d: // NetworkSettings
 			return Script::GetInt( "VERSION_NETWORKSETTINGS", Script::ASSERT );
 			break;
+#ifdef THUG_DESKTOP
+		case DESKTOP_PS4CAREER:
+			return 1;
+#endif
 		case 0x62896edf: // CreatedGoals
 			return Script::GetInt( "VERSION_CREATEDGOALS", Script::ASSERT );
 			break;
@@ -1604,6 +1641,13 @@ static const char *s_generate_xbox_directory_name(uint32 fileType, const char *p
 			sprintf( p_directory_name,	"%s-Replay", p_name );
 			break;
 		}
+#ifdef THUG_DESKTOP
+		case DESKTOP_PS4CAREER:
+		{
+			sprintf( p_directory_name,	"%s-PS4Career", p_name );
+			break;
+		}
+#endif
 		case 0x62896edf: // CreatedGoals
 		{
 			sprintf( p_directory_name,	"%s-Goals", p_name );
@@ -1685,6 +1729,16 @@ static bool s_make_xbox_dir_and_icons(	Mc::Card *p_card,
 			break;
 		}
 
+#ifdef THUG_DESKTOP
+		case DESKTOP_PS4CAREER:
+		{
+			strcpy(pTitle,"PS4 Career:");
+			strcat(pTitle,p_name);
+			pIcoName		= "saveimage.xbx";
+			pSourceIconFile	= "images\\miscellaneous\\xbox_icon_career.xbx";
+			break;
+		}
+#endif
 		case 0x62896edf: // CreatedGoals
 		{
 			const char *p_title=Script::GetString(CRCD(0x257678cb,"cfuncs_str_thuggoals"));
@@ -2845,6 +2899,11 @@ bool ScriptDeleteMemCardFile(Script::CStruct *pParams, Script::CScript *pScript)
 					break;
 				}
 				
+#ifdef THUG_DESKTOP
+				case DESKTOP_PS4CAREER:
+					sprintf(p_buf,"%s/thps5.ico",p_directory_name);
+					break;
+#endif
 				case 0x62896edf: // CreatedGoals
 				{
 					sprintf(p_buf,"%s/goals.ico",p_directory_name);
@@ -3053,6 +3112,11 @@ static uint32 sGetFixedFileSize(uint32 fileType)
         case 0x61a1bc57: // Cat
 			fixed_size=Script::GetInteger(CRCD(0x9eecdec9,"SaveSize_Cat"),Script::ASSERT);
 			break;
+#ifdef THUG_DESKTOP
+		case DESKTOP_PS4CAREER:
+			fixed_size=desktop_th4_save_size();
+			break;
+#endif
 		case 0x62896edf: // CreatedGoals
 			fixed_size=Script::GetInteger(CRCD(0x3308efc0,"SaveSize_CreatedGoals"),Script::ASSERT);
 			break;
@@ -3115,6 +3179,13 @@ bool ScriptSaveToMemoryCard(Script::CStruct *pParams, Script::CScript *pScript)
 	}	
 
 
+#ifdef THUG_DESKTOP
+	// the running PS4 career into the table first (makes structures, so before the pools)
+	if (!save_vault_data && file_type==DESKTOP_PS4CAREER)
+	{
+		desktop_th4_refresh();
+	}
+#endif
 	if (!save_vault_data && file_type==0xb010f357) // OptionsAndPros
 	{
 		// Force the goal manager to refresh the goal manager params structure.
@@ -4285,6 +4356,12 @@ bool ScriptGetMemCardDirectoryListing(Script::CStruct *pParams, Script::CScript 
 			{
 				file_type = 0x26c80b0d; // Replay
 			}
+#ifdef THUG_DESKTOP
+			else if( length >= 9 && stricmp( &p_file->m_DisplayFilename[length - 9], "PS4Career" ) == 0 )
+			{
+				file_type = DESKTOP_PS4CAREER;
+			}
+#endif
 			else if( stricmp( &p_file->m_DisplayFilename[length - 5], "Goals" ) == 0 )
 			{
 				file_type = 0x62896edf; // CreatedGoals

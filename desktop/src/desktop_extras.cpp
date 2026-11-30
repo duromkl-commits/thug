@@ -11,6 +11,7 @@
 #include <string.h>
 #include <string>
 #include <stdlib.h>
+#include <dirent.h>
 
 #include "desktop_extras.h"
 
@@ -51,6 +52,28 @@ extern "C" int extras_file_write( const char *file, const void *data, unsigned s
 	if( fclose( f ) != 0 || !ok ) { remove( t.c_str()); return 0; }
 	remove( c.c_str());
 	return rename( t.c_str(), c.c_str()) == 0;
+}
+
+extern "C" int extras_file_remove( const char *file )
+{
+	return remove( chemin( file ).c_str()) == 0;
+}
+
+extern "C" int extras_file_list( const char *prefix, const char *suffix, void (*cb)( const char *name, void *u ), void *u )
+{
+	DIR *d = opendir( chemin( "" ).c_str());
+	if( !d ) return 0;
+	const size_t lp = strlen( prefix ), ls = strlen( suffix );
+	int n = 0;
+	while( struct dirent *e = readdir( d ))
+	{
+		const size_t l = strlen( e->d_name );
+		if( l < lp + ls || strncmp( e->d_name, prefix, lp ) || strcmp( e->d_name + l - ls, suffix )) continue;
+		cb( e->d_name, u );
+		++n;
+	}
+	closedir( d );
+	return n;
 }
 
 // Controls menu options (Marcus 2026-11-13): 0 = No Air Shuffles,

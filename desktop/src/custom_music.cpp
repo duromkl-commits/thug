@@ -945,7 +945,8 @@ static void compile_q( Ecrit &w, const char *t )
 {
 	static const struct { const char *mot; unsigned char jeton; } mots[] = {
 		{ "script", T_SCRIPT }, { "endscript", T_ENDSCRIPT }, { "if", 37 }, { "else", 38 },
-		{ "endif", 40 }, { "return", 41 }, { "NOT", 57 }, { "begin", 0x20 }, { "repeat", 0x21 } };
+		{ "endif", 40 }, { "return", 41 }, { "NOT", 57 }, { "begin", 0x20 }, { "repeat", 0x21 },
+		{ "case", T_CASE } };
 	while( *t )
 	{
 		const char c = *t;
@@ -1580,6 +1581,45 @@ static const char *s_demented_scripts =
 	"endscript\n"
 	// Pro Skater 4 career notices (level unlocked, saved, Pro Challenges,
 	// turned pro); lost with the achievements in 1a0b8b1, put back
+	"script desktop_th4_autoload\n"
+	"LoadFromMemoryCard Name = <filename> type = PS4Career\n"
+	"endscript\n"
+	// PRO SKATER 4 > Load Career: the files menu, then the skater select
+	"script desktop_th4_load\n"
+	"dialog_box_exit\n"
+	"destroy_main_menu\n"
+	"Change RetryScript = desktop_th4_load_retry\n"
+	"Change AbortScript = desktop_th4_load_back\n"
+	"Change DoneScript = desktop_th4_load_done\n"
+	"Change SavingOrLoading = Loading\n"
+	"check_card FileType = PS4Career\n"
+	"launch_files_menu FileType = PS4Career\n"
+	"endscript\n"
+	"script desktop_th4_load_retry\n"
+	"memcard_menus_cleanup\n"
+	"desktop_th4_load\n"
+	"endscript\n"
+	"script desktop_th4_load_back\n"
+	"memcard_menus_cleanup\n"
+	"ResetAbortAndDoneScripts\n"
+	"create_career_options_menu desktop_game = 4\n"
+	"endscript\n"
+	"script desktop_th4_load_done\n"
+	"memcard_menus_cleanup\n"
+	"ResetAbortAndDoneScripts\n"
+	"desktop_th4_pick\n"
+	"endscript\n"
+	// Start New / Load Career over careers in memory: THUG's own warning
+	"script desktop_th4_warning\n"
+	"FireEvent type = unfocus target = current_menu_anchor\n"
+	"DoScreenElementMorph id = career_options_vmenu alpha = 0 time = 0.1\n"
+	"create_snazzy_dialog_box { title = <title> text = \"Warning !\\nAny unsaved changes to your PS4 CAREER will be lost.\\nContinue ?\" text_dims = (400,0) no_bg pad_back_script = cancel_new_career "
+	"buttons = [ { font = small text = \"No\" pad_choose_script = cancel_new_career } { font = small text = \"Yes\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = <next> kill_all } } ] }\n"
+	"endscript\n"
+	"script desktop_th4_new_all\n"
+	"DesktopTH4Career reset\n"
+	"desktop_th4_pick\n"
+	"endscript\n"
 	"script desktop_th4_toast\n"
 	"create_panel_message id = desktop_th4_toast text = <text> pos = (320,140) rgba = [ 40 110 128 128 ] time = 5000\n"
 	"PlaySound GotStat04 vol = 150\n"
@@ -2369,7 +2409,15 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			"SetScreenElementProps { id = career_options_vmenu event_handlers = [ { pad_back generic_menu_pad_back params = { callback = career_options_menu_exit new_menu_script = create_career_options_menu change_gamemode = change_gamemode_career } } ] replace_handlers }\n" );
 		compile_q( w, th4
 			? "if ( <desktop_game> = 4 )\n"
-			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_pick kill_all } }\n"
+			  "if DesktopTH4Career any\n"
+			  "make_main_menu_item { text = \"Continue Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_pick kill_all } }\n"
+			  "make_main_menu_item { text = \"Start New Career\" pad_choose_script = desktop_th4_warning pad_choose_params = { title = \"Create New\" next = desktop_th4_new_all } }\n"
+			  "make_main_menu_item { text = \"Load Career\" pad_choose_script = desktop_th4_warning pad_choose_params = { title = \"Load Career\" next = desktop_th4_load } }\n"
+			  "else\n"
+			  "make_main_menu_item { text = \"Continue Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
+			  "make_main_menu_item { text = \"Start New Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_new_all kill_all } }\n"
+			  "make_main_menu_item { text = \"Load Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_load kill_all } }\n"
+			  "endif\n"
 			  "endif\n"
 			: "if ( <desktop_game> = 4 )\n"
 			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
@@ -3411,6 +3459,28 @@ static void patch_avant( const unsigned char *qb, const std::vector<Jeton> &j, s
 		}
 }
 
+// Inserts 'texte' (a "case ..." block) before the first 'case valeur' of
+// script 'nom' (THUG's switch has no fallthrough: a case ends at the next).
+static void patch_case( const unsigned char *qb, const std::vector<Jeton> &j, std::vector<Modif> &m,
+                        const char *nom, const char *valeur, const char *texte )
+{
+	const uint32_t n = crc( nom ), v = crc( valeur );
+	for( size_t k = 0; k + 1 < j.size(); ++k )
+		if( qb[j[k].pos] == T_SCRIPT && est_nom( qb, j[k + 1], n ))
+		{
+			for( size_t b = k + 2; b + 1 < j.size() && qb[j[b].pos] != T_ENDSCRIPT; ++b )
+				if( qb[j[b].pos] == T_CASE && est_nom( qb, j[b + 1], v ))
+				{
+					Ecrit w; compile_q( w, texte );
+					m.push_back( Modif{ j[b].pos, 0, w.o } );
+					VLOG( "MUS", "%s: case %s added", nom, valeur );
+					return;
+				}
+			VLOG( "MUS", "%s: case %s NOT found", nom, valeur );
+			return;
+		}
+}
+
 // The Chef's boneless goals (NY) count and name the skater's own Up + X X
 // trick: a dealt Demented pro (or any pro) may have a Fastplant or Beanplant
 // there (Marcus 2026-11-14). Each string in 'nom' holding "boneless" becomes
@@ -4223,18 +4293,49 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"return\n"
 		"endif\n"
 		"endif\n" );
+	// PS4 career saves are real game saves (Marcus 2026-11-30): the pause
+	// Save Game and the after-goal save go to the files menu as type
+	// PS4Career (mcfuncs.cpp, desktop_th4_glue.cpp)
 	patch_debut( qb, j, m, "launch_pause_menu_save_game_sequence",
 		"if DesktopTH4Active\n"
-		"DesktopTH4Career save\n"
-		"desktop_th4_toast text = \"Pro Skater 4 career saved\"\n"
+		"destroy_pause_menu\n"
+		"Change RetryScript = retry_launch_pause_menu_save_game_sequence\n"
+		"Change AbortScript = back_to_pause_menu\n"
+		"Change DoneScript = back_to_pause_menu\n"
+		"Change SavingOrLoading = Saving\n"
+		"check_card FileType = PS4Career Save\n"
+		"launch_files_menu Save FileType = PS4Career\n"
 		"return\n"
 		"endif\n" );
-	patch_debut( qb, j, m, "goal_save_accept",
+	patch_debut( qb, j, m, "launch_beat_goal_save_game_sequence",
 		"if DesktopTH4Active\n"
-		"DesktopTH4Career save\n"
-		"desktop_th4_toast text = \"Pro Skater 4 career saved\"\n"
-		"goal_save_reject\n"
+		"Change RetryScript = retry_launch_beat_goal_save_game_sequence\n"
+		"Change AbortScript = back_to_beat_goal\n"
+		"Change DoneScript = back_to_beat_goal\n"
+		"Change SavingOrLoading = Saving\n"
+		"check_card FileType = PS4Career Save\n"
+		"launch_files_menu Save FileType = PS4Career\n"
 		"return\n"
+		"endif\n" );
+	// the files menu: name, icon, info line, default file name
+	patch_case( qb, j, m, "GetFileTypeName", "OptionsAndPros",
+		"case PS4Career\n"
+		"return filetype_name = \"PS4 CAREER\"\n" );
+	patch_case( qb, j, m, "files_menu_add_item", "OptionsAndPros",
+		"case PS4Career\n"
+		"<file_type_icon> = mem_career\n" );
+	patch_case( qb, j, m, "files_menu_focus", "OptionsAndPros",
+		"case PS4Career\n"
+		"FormatText textname = files_menu_file_info_text \"\\c3PRO SKATER 4: %n careers, best %p pro points\" n = <th4_careers> p = <th4_best>\n" );
+	patch_case( qb, j, m, "CreateNew", "OptionsAndPros",
+		"case PS4Career\n"
+		"GetCustomSkaterName\n"
+		"<filename> = <display_name>\n" );
+	// at boot the newest PS4 Career save loads with the story one
+	patch_avant( qb, j, m, "auto_load", "GetMostRecentSave",
+		"GetMostRecentSave <DirectoryListing> PS4Career\n"
+		"if GotParam MostRecentSave\n"
+		"desktop_th4_autoload <MostRecentSave>\n"
 		"endif\n" );
 	// College intro (skip_intro = 1 from the converter while its camera and
 	// anims were missing; both are converted now), PS4 career only
