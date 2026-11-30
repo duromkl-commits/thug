@@ -1588,6 +1588,7 @@ static const char *s_demented_scripts =
 	"script desktop_th4_load\n"
 	"dialog_box_exit\n"
 	"destroy_main_menu\n"
+	"Skater : Hide\n"
 	"Change RetryScript = desktop_th4_load_retry\n"
 	"Change AbortScript = desktop_th4_load_back\n"
 	"Change DoneScript = desktop_th4_load_done\n"
@@ -1602,11 +1603,13 @@ static const char *s_demented_scripts =
 	"script desktop_th4_load_back\n"
 	"memcard_menus_cleanup\n"
 	"ResetAbortAndDoneScripts\n"
+	"Skater : Unhide\n"
 	"create_career_options_menu desktop_game = 4\n"
 	"endscript\n"
 	"script desktop_th4_load_done\n"
 	"memcard_menus_cleanup\n"
 	"ResetAbortAndDoneScripts\n"
+	"Skater : Unhide\n"
 	"desktop_th4_pick\n"
 	"endscript\n"
 	// Start New / Load Career over careers in memory: THUG's own warning
@@ -1614,7 +1617,7 @@ static const char *s_demented_scripts =
 	"FireEvent type = unfocus target = current_menu_anchor\n"
 	"DoScreenElementMorph id = career_options_vmenu alpha = 0 time = 0.1\n"
 	"create_snazzy_dialog_box { title = <title> text = \"Warning !\\nAny unsaved changes to your PS4 CAREER will be lost.\\nContinue ?\" text_dims = (400,0) no_bg pad_back_script = cancel_new_career "
-	"buttons = [ { font = small text = \"No\" pad_choose_script = cancel_new_career } { font = small text = \"Yes\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = <next> kill_all } } ] }\n"
+	"buttons = [ { font = small text = \"No\" pad_choose_script = cancel_new_career } { font = small text = \"Yes\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = <next> <how> } } ] }\n"
 	"endscript\n"
 	"script desktop_th4_new_all\n"
 	"DesktopTH4Career reset\n"
@@ -2420,12 +2423,12 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			? "if ( <desktop_game> = 4 )\n"
 			  "if DesktopTH4Career any\n"
 			  "make_main_menu_item { text = \"Continue Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_pick kill_all } }\n"
-			  "make_main_menu_item { text = \"Start New Career\" pad_choose_script = desktop_th4_warning pad_choose_params = { title = \"Create New\" next = desktop_th4_new_all } }\n"
-			  "make_main_menu_item { text = \"Load Career\" pad_choose_script = desktop_th4_warning pad_choose_params = { title = \"Load Career\" next = desktop_th4_load } }\n"
+			  "make_main_menu_item { text = \"Start New Career\" pad_choose_script = desktop_th4_warning pad_choose_params = { title = \"Create New\" next = desktop_th4_new_all how = kill_all } }\n"
+			  "make_main_menu_item { text = \"Load Career\" pad_choose_script = desktop_th4_warning pad_choose_params = { title = \"Load Career\" next = desktop_th4_load how = from_career } }\n"
 			  "else\n"
 			  "make_main_menu_item { text = \"Continue Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
 			  "make_main_menu_item { text = \"Start New Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_new_all kill_all } }\n"
-			  "make_main_menu_item { text = \"Load Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_load kill_all } }\n"
+			  "make_main_menu_item { text = \"Load Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th4_load from_career } }\n"
 			  "endif\n"
 			  "endif\n"
 			: "if ( <desktop_game> = 4 )\n"
@@ -4329,7 +4332,7 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 	// the files menu: name, icon, info line, default file name
 	patch_case( qb, j, m, "GetFileTypeName", "OptionsAndPros",
 		"case PS4Career\n"
-		"return filetype_name = \"PS4 CAREER\"\n" );
+		"return filetype_name = \"PRO SKATER 4 CAREER\"\n" );
 	patch_case( qb, j, m, "files_menu_add_item", "OptionsAndPros",
 		"case PS4Career\n"
 		"<file_type_icon> = mem_career\n" );
@@ -4340,6 +4343,14 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"case PS4Career\n"
 		"GetCustomSkaterName\n"
 		"<filename> = <display_name>\n" );
+	// no PS4 saves: "No Pro Skater 4 career saves...", not "No THUG PS4..." (Marcus)
+	patch_avant( qb, j, m, "mcmess_NoFiles", "GetPlatform",
+		"if ( <MenuFileType> = PS4Career )\n"
+		"memcard_menus_cleanup\n"
+		"create_error_box { title = \"No Saves\" text = \"No Pro Skater 4 career saves present on memory card (8MB) (for PlayStation 2) in MEMORY CARD slot 1.\" "
+		"pad_back_script = reload_anims_then_run_abort_script buttons = [ { font = small text = \"Quit\" pad_choose_script = reload_anims_then_run_abort_script } ] }\n"
+		"return\n"
+		"endif\n" );
 	// at boot the newest PS4 Career save loads with the story one
 	patch_avant( qb, j, m, "auto_load", "GetMostRecentSave",
 		"GetMostRecentSave <DirectoryListing> PS4Career\n"
