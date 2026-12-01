@@ -1627,6 +1627,63 @@ static const char *s_demented_scripts =
 	"create_panel_message id = desktop_th4_toast text = <text> pos = (320,140) rgba = [ 40 110 128 128 ] time = 5000\n"
 	"PlaySound GotStat04 vol = 150\n"
 	"endscript\n"
+	// Pro Skater 3 career (desktop_th3_glue.cpp): notices, SKATE letters
+	// and the secret tape (spinning, hovering, like THPS3's), THPS3's own
+	// goal scripts' Got_ calls, the goals left at a run's start
+	"script desktop_th3_msg id = desktop_th3_msg\n"
+	"if GotParam delay\n"
+	"wait <delay> frames\n"
+	"<id> = desktop_th3_unlock\n"
+	"endif\n"
+	"desktop_th3_block id = <id> text = <text> pos = (320,150) rgba = [ 128 120 60 128 ] dims = (560,0) scale = 1 frames = 150\n"
+	"PlaySound GotStat04 vol = 150\n"
+	"endscript\n"
+	"script desktop_th3_goals\n"
+	"desktop_th3_block id = desktop_th3_goals text = <text> pos = (320,200) rgba = [ 128 128 128 110 ] dims = (520,0) scale = 0.75 frames = 300\n"
+	"endscript\n"
+	// several lines (a TextElement takes one line of up to 95 characters)
+	"script desktop_th3_block\n"
+	"if ScreenElementExists id = <id>\n"
+	"DestroyScreenElement id = <id>\n"
+	"endif\n"
+	"SetScreenElementLock id = root_window off\n"
+	"CreateScreenElement { type = TextBlockElement parent = root_window id = <id> font = small text = <text> dims = <dims> allow_expansion pos = <pos> just = [ center top ] internal_just = [ center top ] scale = <scale> rgba = <rgba> z_priority = 40 not_focusable }\n"
+	"RunScriptOnScreenElement id = <id> desktop_th3_block_die params = { frames = <frames> }\n"
+	"endscript\n"
+	"script desktop_th3_block_die\n"
+	"wait <frames> frames\n"
+	"DoMorph alpha = 0 time = 0.3\n"
+	"Die\n"
+	"endscript\n"
+	"script desktop_th3_pickup\n"
+	"PlaySound GapSound vol = 100\n"
+	"endscript\n"
+	"script desktop_th3_obj\n"
+	"if ObjectExists id = <name>\n"
+	"<name> : Die\n"
+	"endif\n"
+	"CreateCompositeObject { Components = [ { component = motion } { component = model model = <model> } ] Params = { name = <name> } }\n"
+	"<name> : Obj_SetPosition Position = <pos>\n"
+	"<name> : Obj_Hover Amp = 6 Freq = 2\n"
+	"<name> : Obj_RotY speed = 200\n"
+	"endscript\n"
+	"script desktop_th3_obj_kill\n"
+	"if ObjectExists id = <name>\n"
+	"<name> : Die\n"
+	"endif\n"
+	"endscript\n"
+	"script Got_TrickSpot\n"
+	"DesktopTH3Got goal = 5\n"
+	"endscript\n"
+	"script Got_Scripted1\n"
+	"DesktopTH3Got goal = 6\n"
+	"endscript\n"
+	"script Got_Scripted2\n"
+	"DesktopTH3Got goal = 7\n"
+	"endscript\n"
+	"script Got_Scripted3\n"
+	"DesktopTH3Got goal = 8\n"
+	"endscript\n"
 	// College's first-visit intro (SCH_Ped_ExplainsGoals): the skater is
 	// frozen until the photo guy has walked up and talks. If he never gets
 	// there (his walk path or anims), hand the skater back after 25 s.
@@ -2381,11 +2438,35 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 		// Pro Skater 1-3: greyed for now. Pro Skater 4: Play Career, then the
 		// skater select, then Play Career (desktop_th4_glue.cpp).
 		const bool th4 = niveau_installe( "Sch" );
+		const bool th3 = niveau_installe( "rt_found" );
 		Ecrit w0;
 		compile_q( w0,
 			// headless level tests (desktop_extras_glue.cpp DesktopAutoLevelUpdate)
 			"script desktop_autolevel\n"
 			"SetGameType freeskate\n"
+			"SetCurrentGameType\n"
+			"change_level level = <level>\n"
+			"endscript\n"
+			// headless test only (THUG_PS3_TEST): a scripted goal through
+			// ReTHAWed's hook, five valves through THUG's collect script,
+			// then the skater onto the letter S
+			"script desktop_th3_selftest\n"
+			"wait 3 seconds\n"
+			"if GoalManager_GoalIsActive name = z_found_classic_goal_collect2\n"
+			"printf \"PS3 TEST bucket active\"\n"
+			"GoalManager_SetGoalFlag name = z_found_classic_goal_collect2 got_1 1\n"
+			"endif\n"
+			"goal_collect_got_object goal_id = z_found_classic_goal_collect3 flag = got_1\n"
+			"goal_collect_got_object goal_id = z_found_classic_goal_collect3 flag = got_2\n"
+			"goal_collect_got_object goal_id = z_found_classic_goal_collect3 flag = got_3\n"
+			"goal_collect_got_object goal_id = z_found_classic_goal_collect3 flag = got_4\n"
+			"goal_collect_got_object goal_id = z_found_classic_goal_collect3 flag = got_5\n"
+			"wait 3 seconds\n"
+			"skater : Obj_MoveToNode name = TRG_Goal_LetterC_S\n"
+			"endscript\n"
+			"script desktop_th3_autolevel\n"
+			"DesktopTH3Career pick\n"
+			"SetGameType singlesession\n"
 			"SetCurrentGameType\n"
 			"change_level level = <level>\n"
 			"endscript\n"
@@ -2398,6 +2479,17 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			// paused, out of the world, start key off) and never showed
 			"change show_career_startup_menu = 0\n"
 			"story_options_change_level level = <th4_level>\n"
+			"endscript\n"
+			// Pro Skater 3: THPS3's two-minute runs (Single Session) on the
+			// THPS3 levels, the career's goals answered in desktop_th3_glue.cpp
+			"script desktop_th3_pick\n"
+			"DesktopTH3Career pick\n"
+			"change_gamemode_singlesession\n"
+			"launch_select_skater_menu\n"
+			"endscript\n"
+			"script desktop_th3_options\n"
+			"change_gamemode_career\n"
+			"create_career_options_menu <...> desktop_game = 3\n"
 			"endscript\n"
 			"script desktop_th4_pick\n"
 			"DesktopTH4Career pick\n"
@@ -2443,10 +2535,19 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			: "if ( <desktop_game> = 4 )\n"
 			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
 			  "endif\n" );
+		compile_q( w, th3
+			? "if ( <desktop_game> = 3 )\n"
+			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th3_pick kill_all } }\n"
+			  "endif\n"
+			: "if ( <desktop_game> = 3 )\n"
+			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
+			  "endif\n" );
 		compile_q( w,
+			"if NOT ( <desktop_game> = 3 )\n"
 			"if NOT ( <desktop_game> = 4 )\n"
 			"if NOT ( <desktop_game> = 5 )\n"
 			"make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
+			"endif\n"
 			"endif\n"
 			"endif\n"
 			"endif\n"
@@ -4323,6 +4424,16 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 	// list them. Saving writes the PS4 career's own file, never a story save.
 	patch_debut( qb, j, m, "level_select_menu_add_item",
 		// ReTHAWed's THPS1-3 levels: free skate only for now
+		// Pro Skater 3 career: only its nine levels, open by THPS3's rules,
+		// each with this skater's goals or medal
+		"if DesktopTH3Career picking\n"
+		"if DesktopTH3Level level = <level>\n"
+		"<flag> = <th3_flag>\n"
+		"<text> = <th3_text>\n"
+		"else\n"
+		"return\n"
+		"endif\n"
+		"else\n"
 		"if GotParam desktop_rt\n"
 		"if GameModeEquals is_career\n"
 		"return\n"
@@ -4351,6 +4462,7 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 		"else\n"
 		"if DesktopTH4Active\n"
 		"return\n"
+		"endif\n"
 		"endif\n"
 		"endif\n" );
 	// PS4 career saves are real game saves (Marcus 2026-11-30): the pause
@@ -4445,6 +4557,10 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 	// Pro Skater 4 career: skater select (desktop_th4_pick), its pro points,
 	// its own skateshop menu, back to the PS4 career options
 	patch_debut( qb, j, m, "select_skater_menu_back",
+		"if DesktopTH3Career picking\n"
+		"DesktopTH3Career unpick\n"
+		"<callback> = desktop_th3_options\n"
+		"endif\n"
 		"if DesktopTH4Career picking\n"
 		"DesktopTH4Career unpick\n"
 		"<callback> = desktop_th4_options\n"

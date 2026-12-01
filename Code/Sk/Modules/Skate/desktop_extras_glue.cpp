@@ -28,6 +28,7 @@
 namespace Mdl
 {
 void DesktopTH4Update( Skate &mdl );
+void DesktopTH3Update( Skate &mdl );	// desktop_th3_glue.cpp
 void DesktopDementedUpdate( Skate &mdl );
 void DesktopPortraitsUpdate( Skate &mdl );
 void DesktopDayNightUpdate( Skate &mdl );
@@ -51,7 +52,7 @@ static void DesktopAutoLevelUpdate( void )
 		Script::CStruct p;
 		p.AddChecksum( CRCD( 0x651533ec, "level" ), Script::GenerateCRC( lv ));
 		VLOG( "DSK", "autolevel: loading %s", lv );
-		Script::RunScript( "desktop_autolevel", &p );
+		Script::RunScript( getenv( "THUG_AUTOPS3" ) ? "desktop_th3_autolevel" : "desktop_autolevel", &p );	// THUG_AUTOPS3: as the Pro Skater 3 career
 		etat = 1; t0 = Tmr::GetTime();
 	}
 	else if( etat == 1 )
@@ -70,6 +71,7 @@ void DesktopGlueUpdate( Skate &mdl )
 {
 	DesktopAutoLevelUpdate();
 	DesktopTH4Update( mdl );
+	DesktopTH3Update( mdl );
 	DesktopDementedUpdate( mdl );
 	DesktopPortraitsUpdate( mdl );
 	DesktopDayNightUpdate( mdl );

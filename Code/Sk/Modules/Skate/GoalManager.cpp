@@ -18,6 +18,8 @@ void desktop_th4_level_unload( void );
 void desktop_th4_leave( void );
 void desktop_th4_relock( void );
 bool desktop_th4_active( void );
+namespace Script { class CStruct; class CScript; }
+int  desktop_th3_goal_hook( int kind, Script::CStruct *p, Script::CScript *s );	// desktop_th3_glue.cpp: ReTHAWed's THPS3 goal names
 #endif
 #include <sk/modules/skate/goalmanager.h>
 
@@ -3968,6 +3970,9 @@ bool ScriptRemoveGoal(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | name | the goal id
 bool ScriptGetGoal(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 7, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	#if 0
 	CGoalManager* pGoalManager = GetGoalManager();
 	Dbg_Assert( pGoalManager );
@@ -4306,6 +4311,9 @@ bool ScriptHasActiveGoals(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | name | the goal id
 bool ScriptGoalIsActive(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 0, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	CGoalManager* pGoalManager = GetGoalManager();
 	Dbg_Assert( pGoalManager );
 	
@@ -4394,6 +4402,9 @@ bool ScriptUnPauseAllGoals(Script::CStruct *pParams, Script::CScript *pScript)
 // @uparm 1 | value to use 
 bool ScriptSetGoalFlag(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 2, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	CGoalManager* pGoalManager = GetGoalManager();
 	Dbg_Assert( pGoalManager );
 	
@@ -4482,6 +4493,9 @@ bool ScriptCreateGoalFlag(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | name | the goal id
 bool ScriptAllFlagsSet(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 6, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
     CGoalManager* pGoalManager = GetGoalManager();
     Dbg_Assert( pGoalManager );
 
@@ -4502,6 +4516,9 @@ bool ScriptAllFlagsSet(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | flag | the name of the flag to check
 bool ScriptGoalFlagSet(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 3, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	CGoalManager* pGoalManager = GetGoalManager();
 	Dbg_Assert( pGoalManager );
 
@@ -4541,6 +4558,9 @@ bool ScriptCanRetryGoal(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | name | the goal id
 bool ScriptGetGoalParams(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 5, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
     CGoalManager* pGoalManager = GetGoalManager();
     Dbg_Assert( pGoalManager );
 
@@ -4747,6 +4767,9 @@ bool ScriptSetGraffitiMode( Script::CStruct* pParams, Script::CScript* pScript )
 // @parm name | name | the goal id
 bool ScriptHasWonGoal( Script::CStruct* pParams, Script::CScript* pScript )
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 4, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
     CGoalManager* pGoalManager = GetGoalManager();
     Dbg_Assert( pGoalManager );
 
@@ -6358,6 +6381,9 @@ bool ScriptGetNumberOfTimesGoalStarted( Script::CStruct* pParams, Script::CScrip
 // @parm name | name | the goal id
 bool ScriptGoalExists( Script::CStruct* pParams, Script::CScript* pScript )
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 1, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	uint32 goalId;
 	pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &goalId, Script::ASSERT );
 

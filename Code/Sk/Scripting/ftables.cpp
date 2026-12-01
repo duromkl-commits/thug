@@ -728,6 +728,13 @@ SCFunction CFunctionLookupTable[]=
 	{"DesktopTH4Career",		CFuncs::ScriptDesktopTH4Career},
 	{"DesktopTH4Active",		CFuncs::ScriptDesktopTH4Active},
 	{"DesktopTH4Level",		CFuncs::ScriptDesktopTH4Level},
+	{"DesktopTH3Career",		CFuncs::ScriptDesktopTH3Career},
+	{"DesktopTH3Level",		CFuncs::ScriptDesktopTH3Level},
+	{"DesktopTH3Got",		CFuncs::ScriptDesktopTH3Got},
+	// THAW goal_utilities functions ReTHAWed's THPS3 level scripts call,
+	// by checksum (names unknown; RegisterCFunctions reads "#hex")
+	{"#ae79efc9",			CFuncs::ScriptDesktopTH3TrickspotIds},
+	{"#20da0c81",			CFuncs::ScriptDesktopTH3TrickspotStyle},
 #endif
 	{"SetParticleSysVisibility",CFuncs::ScriptSetParticleSysVisibility},
 	{"TogglePlayerNames",		CFuncs::ScriptTogglePlayerNames},

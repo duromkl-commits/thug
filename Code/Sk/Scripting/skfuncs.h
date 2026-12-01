@@ -191,6 +191,11 @@ bool ScriptDesktopZeroArmed(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH4Career(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH4Active(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH4Level(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3Career(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3Level(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3Got(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3TrickspotIds(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3TrickspotStyle(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopAddModelItems(Script::CStruct *pParams, Script::CScript *pScript);
 #endif
 bool ScriptCareerStartLevel(Script::CStruct *pParams, Script::CScript *pScript);

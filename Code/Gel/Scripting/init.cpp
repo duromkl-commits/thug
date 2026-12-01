@@ -7,6 +7,7 @@
 //
 ///////////////////////////////////////////////////////////////////////////////////////
 
+#include <stdlib.h>
 #include <gel/scripting/init.h>
 #include <gel/scripting/checksum.h>
 #include <gel/scripting/component.h>
@@ -153,7 +154,13 @@ void RegisterCFunctions(SCFunction *p_cFunctions, uint32 numFunctions)
 	for (uint32 i=0; i<numFunctions; ++i)
 	{
 		uint32 name_checksum=Crc::GenerateCRCFromString(p_cFunctions[i].mpName);
-
+		#ifdef THUG_DESKTOP
+		// "#1234abcd": a function known only by its checksum (scripts
+		// from other games whose names were never recovered)
+		if( p_cFunctions[i].mpName[0] == '#' )
+			name_checksum = (uint32)strtoul( p_cFunctions[i].mpName + 1, NULL, 16 );
+		else
+		#endif
 		AddChecksumName(name_checksum,p_cFunctions[i].mpName);
 		
 		// Check that there is no symbol already with this name.
