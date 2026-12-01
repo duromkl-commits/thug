@@ -36,6 +36,7 @@ def read_tex(fn):
     for _ in range(n):
         mg,v,hs=struct.unpack_from('<IHH',d,p);assert mg==0xabadd00d,hex(p)
         ck,w,h,w2,h2,lv,bpp,fm=struct.unpack_from('<IHHHHBBH',d,p+8)
+        fm&=0xff	# Chicago: 0x2005 = DXT5 with a high flag
         q=p+8+16
         img=None
         for l in range(lv):
@@ -49,7 +50,7 @@ def read_tex(fn):
                 if fm==0:
                     a=np.frombuffer(raw,np.uint8).reshape(rows,pitch//4,4)[:h,:w,[2,1,0,3]]
                     img=Image.fromarray(np.ascontiguousarray(a),'RGBA')
-                elif fm==1: img=dds(w,h,b'DXT1',raw)
+                elif fm in (1,2): img=dds(w,h,b'DXT1',raw)	# 2: DXT1 with 1-bit alpha
                 elif fm==5: img=dds(w,h,b'DXT5',raw)
                 elif fm==3: img=dds(w,h,b'DXT3',raw)
                 else: raise Exception('fmt %d'%fm)

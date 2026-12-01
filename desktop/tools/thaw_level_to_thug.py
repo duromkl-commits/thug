@@ -61,6 +61,41 @@ T_TEX, T_SCN, T_COL, T_QB, T_QB2, T_QB3 = 0x8bfa5e8e, 0x7ea7357b, 0x72a6d78c, 0x
 
 # ---------------------------------------------------------------- textures
 
+def raw_dxt(d):
+    """{checksum: (w, h, THUG dxt, [mip bytes])} for THAW's power-of-two
+    DXT1 (fmt 1, 2) and DXT5 (fmt 5) textures, mips cut at 4x4."""
+    out = {}
+    n = struct.unpack_from('<H', d, 6)[0]
+    p = 8
+    for _ in range(n):
+        ck, w, h, w2, h2, lv, bpp, fm = struct.unpack_from('<IHHHHBBH', d, p + 8)
+        fm &= 0xff
+        q = p + 24
+        levels = []
+        for l in range(lv):
+            if fm == 0:
+                pitch, rows = struct.unpack_from('<HH', d, q); sz = pitch * rows
+            else:
+                sz, = struct.unpack_from('<I', d, q)
+            q += 4
+            levels.append(d[q:q + sz]); q += sz
+        p = q
+        dxt = {1: 1, 2: 1, 5: 5}.get(fm)
+        pow2 = lambda v: v & (v - 1) == 0
+        if not dxt or not (pow2(w) and pow2(h)) or w < 4 or h < 4:
+            continue
+        bs = 8 if dxt == 1 else 16
+        keep = []
+        for i, l in enumerate(levels):
+            mw, mh = max(1, w >> i), max(1, h >> i)
+            if mw < 4 or mh < 4 or len(l) != (mw // 4) * (mh // 4) * bs:
+                break
+            keep.append(l)
+        if keep:
+            out[ck] = (w, h, dxt, keep)
+    return out
+
+
 def convert_tex(path_or_bytes):
     import tempfile
     import thaw_formats as TF
@@ -72,10 +107,23 @@ def convert_tex(path_or_bytes):
         texs = TF.read_tex(fn)
     finally:
         os.unlink(fn)
+    # DXT1/DXT5 textures are written as THUG's own DXT (dxt 1 / 5, blocks
+    # unswizzled, THAW's mips as they are): a quarter to an eighth of the
+    # 32-bit size (Bullring was 99 MB). Others are decoded to 32-bit.
+    raw = raw_dxt(path_or_bytes)
+    plain = [(ck, img) for ck, (img, fm) in texs.items() if ck not in raw]
     out = fn + '.xbx'
-    write_tex(out, [(ck, img) for ck, (img, fm) in texs.items()])
+    write_tex(out, plain)
     data = open(out, 'rb').read()
     os.unlink(out)
+    if raw:
+        n, = struct.unpack_from('<I', data, 4)
+        o = bytearray(struct.pack('<2I', 1, n + len(raw)) + data[8:])
+        for ck, (w, h, dxt, levels) in raw.items():
+            o += struct.pack('<8I', ck, w, h, len(levels), 32, 32, dxt, 0)
+            for l in levels:
+                o += struct.pack('<I', len(l)) + l
+        data = bytes(o)
     alpha = {}
     for ck, (img, fm) in texs.items():
         a = np.array(img.convert('RGBA'))[:, :, 3]
@@ -138,21 +186,25 @@ def convert_scn(d, has_alpha):
         nm, = struct.unpack_from('<I', d, B + o2 + 0x68 * s + 0x44)
         P = []; C = []; UV = []; meshes = []; base = 0
         for _ in range(nm):
-            assert d[mo] == 0x40, hex(mo)
+            # first byte: mesh flags (0x00/0x40/0x42), not a tag
             mat, = struct.unpack_from('<I', d, mo + 0x14)
-            # Vertex: pos, normal, colour, then 0-2 uv sets (count @0x41);
-            # stride 28 + 8 per set. Only the first set is used.
+            # Vertex: pos, normal (when 0x10 is set in the format byte @0x40),
+            # colour, then 0-2 uv sets (count @0x41). Only the first set is used.
             st = d[mo + 0x18]
             nuv = d[mo + 0x41]
-            assert st == 28 + 8 * nuv, (st, nuv)
+            co = 24 if d[mo + 0x40] & 0x10 else 12
+            assert st == co + 4 + 8 * nuv, (st, nuv, d[mo + 0x40])
             nv, = struct.unpack_from('<H', d, mo + 0x26)
+            if not nv:			# empty mesh (School II, Minneapolis)
+                mo += 0xe0
+                continue
             ni, = struct.unpack_from('<I', d, mo + 0x28)
             io, = struct.unpack_from('<I', d, mo + 0x5c)
             vo, = struct.unpack_from('<I', d, mo + 0x7c)
             a = np.frombuffer(d[B + vo:B + vo + nv * st], np.uint8).reshape(-1, st)
             idx = np.array(struct.unpack_from('<%dH' % ni, d, B + io + 4), np.int64) + base
-            P.append(a[:, 0:12].copy().view('<f4')); C.append(a[:, 24:28].copy().view('<u4')[:, 0])
-            UV.append(a[:, 28:36].copy().view('<f4') if nuv else np.zeros((nv, 2), np.float32))
+            P.append(a[:, 0:12].copy().view('<f4')); C.append(a[:, co:co + 4].copy().view('<u4')[:, 0])
+            UV.append(a[:, co + 4:co + 12].copy().view('<f4') if nuv else np.zeros((nv, 2), np.float32))
             meshes.append((mat, idx))
             base += nv
             mo += 0xe0
@@ -198,15 +250,27 @@ def convert_col(d, drop=()):
         cs, fla, nv, nf, small, fixed, foff = struct.unpack_from('<IHHHBBI', d, o)
         bbox = d[o + 16:o + 48]
         voff_b, bsp, vidx, _ = struct.unpack_from('<4I', d, o + 48)
-        objs.append([cs, fla, nv, nf, small, fixed, foff, bbox, vidx])
+        objs.append([cs, fla, nv, nf, small, fixed, foff, bbox, vidx, voff_b])
     vb = (ob + nobj * 64 + 15) & ~15
-    ib = vb + total_verts * 12
+    # Vertices: 32-bit float ones, then 16-bit fixed ones (1/16 inch from the
+    # object's bbox min) for objects flagged 'fixed'. Both are written out
+    # as floats (THUG's v9 reader here takes float verts).
+    nlv, nsv = struct.unpack_from('<2i', d, 20)
+    ib = vb + nlv * 12 + nsv * 6
     fb = (ib + total_verts + 3) & ~3
+    verts = np.zeros((total_verts, 3), np.float32)
+    for cs, fla, nv, nf, small, fixed, foff, bbox, vidx, voff_b in objs:
+        if fixed:
+            lo = np.array(struct.unpack_from('<3f', bbox, 0), np.float32)
+            v = np.frombuffer(d, '<u2', nv * 3, vb + voff_b).reshape(-1, 3).astype(np.float32) / 16.0 + lo
+        else:
+            v = np.frombuffer(d, '<f4', nv * 3, vb + voff_b).reshape(-1, 3)
+        verts[vidx:vidx + nv] = v
     nfl -= sum(o[3] for o in objs if o[0] in drop and not o[4])
     nfs -= sum(o[3] for o in objs if o[0] in drop and o[4])
     hdr = struct.pack('<8i', 9, nobj, total_verts, nfl, nfs, total_verts, 0, 0)
     obj_out = bytearray(); faces = bytearray(); nodes = bytearray(); fidx = bytearray(); nidx = 0
-    for cs, fla, nv, nf, small, fixed, foff, bbox, vidx in objs:
+    for cs, fla, nv, nf, small, fixed, foff, bbox, vidx, voff_b in objs:
         if cs in drop:
             nf = 0
         new_foff = len(faces)
@@ -220,7 +284,7 @@ def convert_col(d, drop=()):
         obj_out += struct.pack('<4I', vidx * 12, bsp_off, vidx, 0)
     out = bytearray(hdr + obj_out)
     out += bytes(((len(out) + 15) & ~15) - len(out))
-    out += d[vb:vb + total_verts * 12] + d[ib:ib + total_verts]
+    out += verts.astype('<f4').tobytes() + d[ib:ib + total_verts]
     out += bytes(((len(out) + 3) & ~3) - len(out))
     out += faces
     if nfl & 1:
@@ -245,6 +309,13 @@ def fix_code(code):
             out.append(0x26)
         elif t == 0x49:
             pass	# case's jump to the next case: THUG's switch skips by itself
+        elif t == 0x4a:
+            # inline packed struct (THAW) -> THUG's { ... } tokens; THUG's
+            # SkipToken spun forever on it (Chicago hung while loading)
+            w = W(); w.struct_(Q.packed_struct(code, i)); out += w.o
+        elif t == 0x4c:		# wide string -> THUG string
+            txt = b[5:].decode('utf-16-le').rstrip('\0').encode('latin-1', 'replace') + b'\0'
+            out += b'\x1b' + struct.pack('<I', len(txt)) + txt
         elif t == 0x16 and struct.unpack_from('<I', b, 1)[0] in THAW_ONLY:
             out += b'\x16' + struct.pack('<I', THAW_ONLY[struct.unpack_from('<I', b, 1)[0]])
         else:
@@ -355,10 +426,13 @@ def sector_geometry(d):
         P = []; C = []
         for _ in range(nm):
             nv, = struct.unpack_from('<H', d, mo + 0x26)
+            if not nv:			# empty mesh (School II, Minneapolis)
+                mo += 0xe0
+                continue
             vo, = struct.unpack_from('<I', d, mo + 0x7c)
             st = d[mo + 0x18]
             a = np.frombuffer(d[B + vo:B + vo + nv * st], np.uint8).reshape(-1, st)
-            P.append(a[:, :12].copy().view(np.float32)); C.append(a[:, 24:27].astype(float))
+            P.append(a[:, :12].copy().view(np.float32)); co = 24 if d[mo + 0x40] & 0x10 else 12; C.append(a[:, co:co + 3].astype(float))
             mo += 0xe0
         if P:
             geo[scs] = (np.concatenate(P), float(np.concatenate(C).mean()))
@@ -410,9 +484,9 @@ TERRAIN_SCRIPTS = ['SetTerrainDefault', 'SetTerrainConcSmooth', 'SetTerrainConcR
 def terrain_load(col, already):
     """SetTerrainX calls for every terrain the collision uses that the zone's
     LoadTerrain doesn't load (Roswell played plywood for the rest)."""
-    version, nobj, tv, nfl, nfs = struct.unpack_from('<5i', col, 0)
+    version, nobj, tv, nfl, nfs, nlv, nsv = struct.unpack_from('<7i', col, 0)
     vb = (80 + nobj * 64 + 15) & ~15
-    fb = (vb + tv * 12 + tv + 3) & ~3
+    fb = (vb + nlv * 12 + nsv * 6 + tv + 3) & ~3
     used = set()
     for i in range(nobj):
         cs, fla, nv, nf, small, fixed, foff = struct.unpack_from('<IHHHBBI', col, 80 + 64 * i)

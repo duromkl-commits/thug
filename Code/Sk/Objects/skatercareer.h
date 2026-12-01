@@ -59,7 +59,7 @@ class  CSkaterCareer  : public Spt::Class
 		{
 			vVERSION_NUMBER = 0x00000001,
 #ifdef THUG_DESKTOP
-			vMAX_CAREER_LEVELS = 40, 		// room for imported levels (THPS4 College = 22)
+			vMAX_CAREER_LEVELS = 64, 		// room for imported levels (THPS4 College = 22, ReTHAWed up to 60)
 #else
 			vMAX_CAREER_LEVELS = 21, 		// changes in this are handled automatically, so don't change the version number
 #endif

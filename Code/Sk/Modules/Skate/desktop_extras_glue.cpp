@@ -13,6 +13,10 @@
 
 #include <core/defines.h>
 
+#include <stdio.h>
+#include "vita_log.h"
+#include <stdlib.h>
+#include <sys/timer.h>
 #include <gel/scripting/script.h>
 #include <gel/scripting/struct.h>
 #include <gel/scripting/checksum.h>
@@ -29,9 +33,42 @@ void DesktopPortraitsUpdate( Skate &mdl );
 void DesktopDayNightUpdate( Skate &mdl );
 void DesktopPedsUpdate( Skate &mdl );
 
+// Headless test runs only (Linux build under Xvfb): THUG_AUTOLEVEL = a
+// level's load script, loaded in free skate 35 s after boot (THUG_AUTODELAY
+// = other seconds); THUG_AUTOQUIT = seconds after that to quit. Players
+// never set these.
+static void DesktopAutoLevelUpdate( void )
+{
+	static int etat = 0;	// 0 waiting, 1 loaded, 2 off
+	static Tmr::Time t0 = 0;
+	if( etat == 2 ) return;
+	const char *lv = getenv( "THUG_AUTOLEVEL" );
+	if( !lv || !*lv ) { etat = 2; return; }
+	const Tmr::Time t = Tmr::GetTime();
+	const char *dl = getenv( "THUG_AUTODELAY" );
+	if( etat == 0 && t > (Tmr::Time)(( dl ? atoi( dl ) : 35 ) * 1000 ))
+	{
+		Script::CStruct p;
+		p.AddChecksum( CRCD( 0x651533ec, "level" ), Script::GenerateCRC( lv ));
+		VLOG( "DSK", "autolevel: loading %s", lv );
+		Script::RunScript( "desktop_autolevel", &p );
+		etat = 1; t0 = Tmr::GetTime();
+	}
+	else if( etat == 1 )
+	{
+		const char *q = getenv( "THUG_AUTOQUIT" );
+		if( q && t - t0 > (Tmr::Time)( atoi( q ) * 1000 ))
+		{
+			VLOG( "DSK", "autolevel: quitting after %s s", q );
+			exit( 0 );
+		}
+	}
+}
+
 // Each frame, from Skate::s_logic_code.
 void DesktopGlueUpdate( Skate &mdl )
 {
+	DesktopAutoLevelUpdate();
 	DesktopTH4Update( mdl );
 	DesktopDementedUpdate( mdl );
 	DesktopPortraitsUpdate( mdl );

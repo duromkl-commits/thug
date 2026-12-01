@@ -3102,7 +3102,7 @@ static uint32 sGetFixedFileSize(uint32 fileType)
 		case 0xb010f357: // OptionsAndPros
 			fixed_size=Script::GetInteger(CRCD(0xe7f51ffe,"SaveSize_OptionsAndPros"),Script::ASSERT);
 #ifdef THUG_DESKTOP
-			fixed_size+=65536;	// career and records arrays sized for 40 levels
+			fixed_size+=262144;	// career and records arrays sized for 64 levels
 #endif
 			break;
 		case 0xffc529f4: // Cas
