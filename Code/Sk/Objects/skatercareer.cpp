@@ -489,6 +489,8 @@ void	CSkaterCareer::SetGlobalFlag(int flag)
 {
 	
 	Dbg_MsgAssert(flag<512,("Flag %d is over 255",flag));
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=vMAX_GLOBAL_FLAGS*32) return;
 	m_global_flags[flag>>5] |= (1<<(flag&31));
 }
 
@@ -501,6 +503,8 @@ void	CSkaterCareer::UnSetGlobalFlag(int flag)
 {
 	
 	Dbg_MsgAssert(flag<512,("Flag %d is over 255",flag));
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=vMAX_GLOBAL_FLAGS*32) return;
 	m_global_flags[flag>>5] &= ~(1<<(flag&31));
 }
 
@@ -515,6 +519,8 @@ bool	CSkaterCareer::GetGlobalFlag(int flag)
 {
 	
 	Dbg_MsgAssert(flag<512,("Flag %d is over 255",flag));
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=vMAX_GLOBAL_FLAGS*32) return false;
 #ifdef THUG_DESKTOP
 	// Pro Skater 4 career: THPS4 had no walking (Marcus 2026-11-28)
 	if (desktop_th4_active())
@@ -546,6 +552,8 @@ void	CSkaterCareer::SetFlag(int flag, int level)
 	{
 		level = m_current_level;
 	}
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=256 || level<0 || level>=vMAX_CAREER_LEVELS) return;
 	m_level_flags[level][flag>>5] |= (1<<(flag&31));
 }
 
@@ -562,6 +570,8 @@ void	CSkaterCareer::UnSetFlag(int flag, int level)
 	{
 		level = m_current_level;
 	}
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=256 || level<0 || level>=vMAX_CAREER_LEVELS) return;
 	m_level_flags[level][flag>>5] &= ~(1<<(flag&31));
 	m_start_level_flags[flag>>5]  &= ~(1<<(flag&31));
 }
@@ -581,6 +591,8 @@ bool	CSkaterCareer::GetFlag(int flag, int level)
 	{
 		level = m_current_level;
 	}
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=256 || level<0 || level>=vMAX_CAREER_LEVELS) return false;
 	
 	if (m_level_flags[level][flag>>5] & (1<<(flag&31)))
 	{
