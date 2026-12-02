@@ -990,6 +990,7 @@ static void compile_q( Ecrit &w, const char *t )
 		if( c == ',' ) { w.octet( 9 ); ++t; continue; }
 		if( c == ':' ) { w.octet( 0x42 ); ++t; continue; }
 		if( c == '+' ) { w.octet( 11 ); ++t; continue; }
+		if( c == '-' && ( t[1] == ' ' || t[1] == '\t' )) { w.octet( 10 ); ++t; continue; }
 		if( !strncmp( t, "<...>", 5 ))	// all the script's params
 		{
 			w.octet( 0x2c );
@@ -1650,6 +1651,22 @@ static const char *s_demented_scripts =
 	"wait <frames> frames\n"
 	"DoMorph alpha = 0 time = 0.3\n"
 	"Die\n"
+	"endscript\n"
+	// THPS3's Obj_CycleAnim (its ped scripts, th3_import.py): play the
+	// animation NumCycles times and wait for it
+	"script Obj_CycleAnim\n"
+	"Obj_PlayAnim Anim = <Anim>\n"
+	"Obj_WaitAnimFinished\n"
+	"if GotParam NumCycles\n"
+	"begin\n"
+	"if ( <NumCycles> = 1 )\n"
+	"break\n"
+	"endif\n"
+	"Obj_PlayAnim Anim = <Anim> BlendPeriod = 0\n"
+	"Obj_WaitAnimFinished\n"
+	"NumCycles = ( <NumCycles> - 1 )\n"
+	"repeat\n"
+	"endif\n"
 	"endscript\n"
 	"script desktop_th3_pickup\n"
 	"PlaySound GapSound vol = 100\n"
@@ -2448,6 +2465,12 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			// then the skater onto the letter S
 			"script desktop_th3_selftest\n"
 			"wait 3 seconds\n"
+			"if ObjectExists id = TRG_Ped_Soaker\n"
+			"TRG_Ped_Soaker : Obj_GetPosition\n"
+			"skater : Obj_SetPosition position = ( <pos> + (-60,0,180) )\n"
+			"printf \"PS3 TEST ped view\"\n"
+			"wait 10 seconds\n"
+			"endif\n"
 			"if GoalManager_GoalIsActive name = z_found_classic_goal_collect2\n"
 			"printf \"PS3 TEST bucket active\"\n"
 			"GoalManager_SetGoalFlag name = z_found_classic_goal_collect2 got_1 1\n"
@@ -2459,6 +2482,17 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			"goal_collect_got_object goal_id = z_found_classic_goal_collect3 flag = got_5\n"
 			"wait 3 seconds\n"
 			"skater : Obj_MoveToNode name = TRG_Goal_LetterC_S\n"
+			"if ScriptExists CJR_Foun_Fire_Soaker_Scripts\n"
+			"wait 2 seconds\n"
+			"printf \"PS3 TEST soak fired\"\n"
+			"CJR_Foun_Fire_Soaker_Scripts\n"
+			"wait 2 seconds\n"
+			"if SkaterCamAnimFinished skater = 0 name = #130d8db3\n"
+			"printf \"PS3 TEST soak cam 1 NOT playing\"\n"
+			"else\n"
+			"printf \"PS3 TEST soak cam 1 playing\"\n"
+			"endif\n"
+			"endif\n"
 			"endscript\n"
 			"script desktop_th3_autolevel\n"
 			"DesktopTH3Career pick\n"
@@ -3928,7 +3962,7 @@ static const NiveauTH4 s_niveaux_th4[] = {
 	{ "Hof", "Chicago (MHPBMX2)", 31, "hof_Startup",
 	  "ambient_red = 72 ambient_green = 72 ambient_blue = 72 ambient_mod_factor = 0.5 heading_0 = 90 pitch_0 = -60 red_0 = 75 green_0 = 75 blue_0 = 75 mod_factor_0 = 0.7 heading_1 = 0 pitch_1 = -90 red_1 = 0 green_1 = 0 blue_1 = 0 mod_factor_1 = 1 fog_red = 0 fog_green = 0 fog_blue = 0 fog_alpha = 0 fog_dist = 0" },
 	// THPS1-3 levels from ReTHAWed (desktop/tools/thaw_level_to_thug.py),
-	// folders rt_<zone>: no startup script and no sky of their own. Free
+	// folders rt_<zone>: no startup script; sky rt_<zone>_Sky when converted. Free
 	// skate only for now (not in THUG's story level select).
 	{ "rt_ware", "Warehouse", 32, NULL,
 	  "ambient_red = 72 ambient_green = 72 ambient_blue = 72 ambient_mod_factor = 0.5 heading_0 = 90 pitch_0 = -60 red_0 = 75 green_0 = 75 blue_0 = 75 mod_factor_0 = 0.7 heading_1 = 0 pitch_1 = -90 red_1 = 0 green_1 = 0 blue_1 = 0 mod_factor_1 = 1 fog_red = 0 fog_green = 0 fog_blue = 0 fog_alpha = 0 fog_dist = 0" },
@@ -4017,7 +4051,13 @@ static std::string struct_niveau( const NiveauTH4 &n )
 		snprintf( depart, sizeof( depart ), "startup_script = %s\n", n.startup );
 	}
 	else	// ReTHAWed zone: its own <zone>_setup, renamed <L>_setup by the converter
+	{
 		snprintf( depart, sizeof( depart ), "setup_script = %s_setup\n", n.dossier );
+		// and ReTHAWed's sky, when the converter wrote one (THAW_SKIES)
+		char s[128];
+		snprintf( s, sizeof( s ), "%s_Sky", n.dossier );
+		if( niveau_installe( s )) snprintf( ciel, sizeof( ciel ), "sky = \"%s\"\n", s );
+	}
 	snprintf( t, sizeof( t ),
 		"Level_TH4_%s = {\n"
 		"structure_name = Level_TH4_%s\n"

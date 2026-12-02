@@ -23,6 +23,10 @@ is THUG's engine two games on, so most things map across directly:
    are rebuilt and written as checksum-name entries.
  - sounds the scripts play are LoadSound-ed at the end of the zone's
    LoadTerrain, from THUG's own copies (NJ.pre).
+ - THPS3 levels, with THPS3_DATA (Marcus's data\\thps3\\data) and
+   THUG_SCRIPTS (THUG's own scripts folder) set: THPS3's own peds, their
+   scripts and animations (th3_import.py, th3_ped_anims.py).
+ - with THAW_SKIES (THAW's data\\skies): the zone's sky as levels/<L>_Sky.
 Personal use with your own copy of the game data.
 """
 import os
@@ -33,6 +37,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import thaw_qb as Q  # noqa: E402
+import th3_import as TH3  # noqa: E402
+import th3_ped_anims  # noqa: E402
 from thaw_qb import crc  # noqa: E402
 
 
@@ -157,7 +163,9 @@ def material(m, has_alpha):
     deco = blend != 0
     o += struct.pack('<BfBBiBf', 1 if deco else 0, order if deco else 0.0, 0, 1 if two_sided else 0,
                      1 if deco else 0, 0, 0.0)
-    rgb = [max(0.0, min(1.0, c / 2)) for c in col[:3]] if passes else [0.5, 0.5, 0.5]
+    # THAW's material colour is THUG's: 0.5 is neutral (2x when drawn).
+    # Halving it here drew most levels at half brightness.
+    rgb = [max(0.0, min(1.0, c)) for c in col[:3]] if passes else [0.5, 0.5, 0.5]
     reg = (blend & 0xffffff) | ((fixed & 0xff) << 32)
     o += struct.pack('<IIB3fQII2fI', tex, pflags, 1 if rgb != [0.5] * 3 else 0, *rgb, reg, 0, 0,
                      tile[0] or 1.0, tile[1] or 1.0, 0x10004)
@@ -542,6 +550,64 @@ def default_load_terrain():
     return b''.join(b'\x01\x16' + struct.pack('<I', crc(n)) for n in DEFAULT_TERRAINS) + b'\x01'
 
 
+# ---------------------------------------------------------------- camera anims
+
+T_SKA = 0x745dcd45
+
+
+def convert_cam_ska(b):
+    """THAW (version 0x28) camera anim -> THUG .ska.xbx, or None.
+
+    Both store one bone of uncompressed hi-res keys: (u32 time at 60 fps,
+    3 floats), quaternions then translations, then custom keys (FOV etc.)
+    with the same 12-byte header. Only the header differs: THAW packs the
+    counts as u8 pad, u8 bones, u16 q, u16 t, u16 custom, 20 bytes of 0xff,
+    then per-bone u8 (or u16 when hi-res) key counts."""
+    v, fl, dur = struct.unpack_from('<IIf', b, 0)
+    if not fl & (1 << 27):
+        return None
+    nb = b[13]
+    nq, nt, nc = struct.unpack_from('<3H', b, 14)
+    hi = fl & (1 << 22)
+    p = 0x28
+    counts = []
+    for i in range(nb):
+        if hi:
+            counts.append(struct.unpack_from('<2H', b, p)); p += 4
+        else:
+            counts.append((b[p], b[p + 1])); p += 2
+    p = (p + 3) & ~3
+    out = bytearray(struct.pack('<IIf', 1, (fl & 0xfff00000) | (1 << 22), dur))
+    out += struct.pack('<4I', nb, nq, nt, nc)
+    for q, t in counts:
+        out += struct.pack('<2H', q, t)
+    out += b[p:]
+    return bytes(out)
+
+
+def load_cameras(pak, L, o):
+    """Writes the zone's camera anims (goal cameras) next to the level and
+    returns a LoadCameras script body (THUG's level loader runs it). THAW
+    scripts play them by the pak entry's checksum, so that is the asset name."""
+    d = open(pak, 'rb').read()
+    code = bytearray()
+    q = 0
+    while q + 32 <= len(d):
+        t, off, sz, c1, c2, c3, c4, fl = struct.unpack_from('<8I', d, q)
+        if t in (0, 0x2cb3ef3b):
+            break
+        if t == T_SKA:
+            x = convert_cam_ska(d[q + off:q + off + sz])
+            if x:
+                fn = 'cam_%08x.ska' % c1
+                open(os.path.join(o, fn + '.xbx'), 'wb').write(x)
+                path = ('levels\\%s\\%s' % (L, fn)).encode() + b'\x00'
+                code += b'\x01\x16' + struct.pack('<I', crc('LoadAsset')) + b'\x1b' + struct.pack('<I', len(path)) + path + \
+                    b'\x16' + struct.pack('<I', c1)
+        q += 192 if fl & 0x20 else 32
+    return (bytes(code) + b'\x01\x24') if code else None
+
+
 INERT = crc('th4_unused')
 
 
@@ -550,7 +616,22 @@ INERT_CLASSES = {crc('GameObject'), crc('Pedestrian'), crc('Vehicle'), crc('Part
                  crc('ParticleEmitter')}
 
 
-def node_fixer(root_structs, sectors=()):
+def th3_ped(fields, ped, model):
+    """A ReTHAWed ped node made THPS3's live ped (th3_import.py)."""
+    _, _, created = ped
+    drop = {crc('Class'), crc('Model'), crc('profile'), crc('SkeletonName'), crc('AnimName')}
+    e = [(k, v) for k, v in fields if k not in drop
+         and not (k == 0 and v in (crc('CreatedAtStart'), crc('NoPedLogic')))]
+    e += [(crc('Class'), Q.Key(crc('Pedestrian'))), (crc('Model'), model),
+          (crc('SkeletonName'), Q.Key(crc('THPS5_human'))),
+          (crc('AnimName'), Q.Key(crc(TH3.ANIM_SET))),
+          (crc('defaultAnimName'), Q.Key(crc('Idle'))), (0, Q.Key(crc('NoPedLogic')))]
+    if created:
+        e.append((0, Q.Key(crc('CreatedAtStart'))))
+    return e
+
+
+def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None):
     """Node array fix-up: THAW's node compression and model objects.
 
     Bigger zones store shared node fields once, as root structs
@@ -573,12 +654,43 @@ def node_fixer(root_structs, sectors=()):
             e = expand(n, 0)
             cls = dict((k, v) for k, v in e if k).get(crc('Class'))
             nm = dict((k, v) for k, v in e if k).get(crc('Name'))
+            ped = (th3_peds or {}).get(nm) if cls == crc('Pedestrian') else None
+            if ped and ped[0] in (th3_models or {}):
+                out.append(Q.Struct(th3_ped(e, ped, th3_models[ped[0]])))
+                continue
             if cls in INERT_CLASSES or (cls == crc('LevelObject') and nm not in sectors):
                 e = [(k, Q.Key(INERT) if k == crc('Class') else v) for k, v in e
                      if k not in (crc('Model'),) and not (k == 0 and v == crc('CreatedAtStart'))]
             out.append(Q.Struct(e))
         return out
     return fix
+
+
+class TH3Level:
+    pass
+
+
+def th3_level(L, dst):
+    """THPS3's peds for a THPS3 level (th3_import.py), when its data is set."""
+    th3_data, thug_scripts = os.environ.get('THPS3_DATA'), os.environ.get('THUG_SCRIPTS')
+    if L not in TH3.LEVELS or not th3_data or not thug_scripts:
+        return None
+    r = TH3Level()
+    r.lv = lv = TH3.Level(th3_data, thug_scripts, L)
+    r.anims = th3_ped_anims.convert_all(th3_data, dst)
+    mdir = os.path.join(dst, 'models', 'th3peds')
+    r.models = {}
+    for d in (os.listdir(mdir) if os.path.isdir(mdir) else []):
+        if d.lower().startswith('th3_'):
+            r.models[crc(d[4:])] = 'th3peds\\%s\\%s.skin' % (d, d)
+    r.peds = lv.peds
+    r.live = sum(1 for t, _, _ in lv.peds.values() if t in r.models)
+    r.keep = lambda t, c, v: c not in lv.items
+    # THPS3's career questions, answered by the Pro Skater 3 career
+    lv.rename({crc('IsCareerMode'): crc('DesktopTH3InCareer'), crc('GetGoal'): crc('DesktopTH3GetGoal')})
+    r.scripts_code = lv.code()
+    r.level_code = TH3.anim_set_script(r.anims) + TH3.level_anims_script()
+    return r
 
 
 def convert_level(pak, L, dst):
@@ -602,9 +714,15 @@ def convert_level(pak, L, dst):
         set(crc(n) for n in DEFAULT_TERRAINS)
     snd = terrain_load(next(b for t, n, b in files if t == T_COL), already) + snd
     roots = {c: v for t, c, v in Q.QB(main).items if isinstance(v, Q.Struct)}
-    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors))},
-                      extra={crc('LoadTerrain'): snd} if snd else None,
-                      add={crc('LoadTerrain'): default_load_terrain() + (snd or b'') + b'\x24'})
+    cams = load_cameras(pak, L, o)
+    th3 = th3_level(L, dst)
+    peds, models, keep = (th3.peds, th3.models, th3.keep) if th3 else (None, None, None)
+    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models)},
+                      keep=keep, extra={crc('LoadTerrain'): snd} if snd else None,
+                      add={crc('LoadTerrain'): default_load_terrain() + (snd or b'') + b'\x24',
+                           **({crc('LoadCameras'): cams} if cams else {})})
+    if th3:
+        q = q[:-1] + th3.level_code + b'\x00'		# before the end-of-file token
     scn_raw = next(b for t, n, b in files if t == T_SCN)
     names = light_dark_names(sector_geometry(scn_raw), prefix_strings(qbs.values()))
     if names:
@@ -615,12 +733,42 @@ def convert_level(pak, L, dst):
     sc = next((b for n, b in qbs.items() if n.endswith('/%s_scripts.qb.wpc' % zone)), None)
     # The zone's setup script (Warehouse's light flicker) runs as the level's
     # setup_script, which the game's level struct names <L>_setup.
-    s, _ = qb_to_thug(sc, {crc(zone + '_setup'): crc(L + '_setup')}) if sc else (b'\x01\x00', None)
+    s, _ = qb_to_thug(sc, {crc(zone + '_setup'): crc(L + '_setup')}, keep=keep) if sc else (b'\x01\x00', None)
+    if th3:
+        s = s[:-1] + th3.scripts_code + b'\x00'
+        print('  THPS3: %d peds live, %d scripts and globals, %d animations' % (
+            th3.live, len(th3.lv.items), len(th3.anims)))
     open(os.path.join(o, L + '_scripts.qb'), 'wb').write(s)
     print('%s: %d sectors, %d bytes scene, %d bytes collision -> %s' % (L, len(sectors), len(scn), len(col), o))
+
+
+# ReTHAWed's sky per zone (scripts/game/levels.qb), in THAW's data/skies.
+SKIES = {'z_bullring': 'z_sj_sky', 'z_ch': 'TestLevel_Sky', 'z_dn': 'TestLevel_Sky', 'z_ma': 'TestLevel_Sky',
+         'z_found': 'z_ware_sky'}
+
+
+def convert_sky(skies, zone, L, dst):
+    """The zone's sky dome -> levels/<L>_Sky (scene and textures; THUG's
+    level struct names it with sky = "<L>_Sky"). skies: THAW's data/skies."""
+    name = SKIES.get(zone.lower(), zone.lower() + '_sky')
+    d = next((x for x in os.listdir(skies) if x.lower() == name.lower()), None)
+    if not d:
+        print('%s: no sky (%s)' % (L, name))
+        return
+    files = read_pak(os.path.join(skies, d, name.lower() + '.pak.wpc'))
+    S = L + '_Sky'
+    o = os.path.join(dst, 'levels', S)
+    os.makedirs(o, exist_ok=True)
+    tex_x, alpha = convert_tex(next(b for t, n, b in files if t == T_TEX))
+    open(os.path.join(o, S + '.tex.xbx'), 'wb').write(tex_x)
+    scn, sectors = convert_scn(next(b for t, n, b in files if t == T_SCN), alpha)
+    open(os.path.join(o, S + '.scn.xbx'), 'wb').write(scn)
+    print('%s: sky %s, %d sectors' % (S, name, len(sectors)))
 
 
 if __name__ == '__main__':
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     convert_level(*sys.argv[1:4])
+    if os.environ.get('THAW_SKIES'):
+        convert_sky(os.environ['THAW_SKIES'], os.path.basename(sys.argv[1]).split('.')[0], sys.argv[2], sys.argv[3])

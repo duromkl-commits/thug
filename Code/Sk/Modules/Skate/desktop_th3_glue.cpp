@@ -58,6 +58,8 @@
 #include <sk/objects/skaterprofile.h>
 #include <sk/scripting/nodearray.h>
 #include <sys/timer.h>
+#include <gel/components/animationcomponent.h>
+#include <gel/object/compositeobjectmanager.h>
 
 #include "desktop_extras.h"
 #include "vita_log.h"
@@ -654,8 +656,16 @@ void DesktopTH3Update( Skate &mdl )
 	if( getenv( "THUG_PS3_TEST" ))
 	{
 		static Tmr::Time dt = 0;
-		if( Tmr::GetTime() - dt > 5000 ) { dt = Tmr::GetTime(); Obj::CSkater *k = mdl.GetLocalSkater(); Mth::Vector q = k ? k->GetPos() : Mth::Vector( 0, 0, 0 );
-		  VLOG( "PS3", "test: trickattack %p active %d time %d, skater at %.0f %.0f %.0f, S at %.0f %.0f %.0f placed %d", (void*)g, (int)actif, g ? g->GetTimeLeft() : -1, q[X], q[Y], q[Z], s_pos[0][X], s_pos[0][Y], s_pos[0][Z], (int)s_place[0] ); }
+		if( Tmr::GetTime() - dt > 1000 ) { dt = Tmr::GetTime(); Obj::CSkater *k = mdl.GetLocalSkater(); Mth::Vector q = k ? k->GetPos() : Mth::Vector( 0, 0, 0 );
+		  VLOG( "PS3", "test: trickattack %p active %d time %d, skater at %.0f %.0f %.0f, S at %.0f %.0f %.0f placed %d", (void*)g, (int)actif, g ? g->GetTimeLeft() : -1, q[X], q[Y], q[Z], s_pos[0][X], s_pos[0][Y], s_pos[0][Z], (int)s_place[0] );
+		  static const char *peds[] = { "TRG_Ped_Soaker", "TRG_Ped_Welder01", "TRG_Ped_PressOp_A", "TRG_Ped_Valve_A", "TRG_Ped_Soaker_Dive" };
+		  for( const char *n : peds )
+		  {
+			Obj::CCompositeObject *o = (Obj::CCompositeObject *)Obj::CCompositeObjectManager::Instance()->GetObjectByID( crc( n ));
+			Obj::CAnimationComponent *a = o ? GetAnimationComponentFromObject( o ) : NULL;
+			if( o ) VLOG( "PS3", "test: %s at %.0f %.0f %.0f anim %s", n, o->GetPos()[X], o->GetPos()[Y], o->GetPos()[Z],
+			              a ? Script::FindChecksumName( a->GetCurrentSequence()) : "-" );
+		  } }
 	}
 	if( actif && !s_course ) debut_course();
 	else if( !actif && s_course ) fin_course();
@@ -771,6 +781,26 @@ bool ScriptDesktopTH3TrickspotStyle( Script::CStruct *pParams, Script::CScript *
 	else if( id == crc( "desktop_th3_ts_vert" )) pScript->GetParams()->AddChecksum( (uint32)0x36aa90ed, crc( "vert" ));
 	else return false;
 	return true;
+}
+
+// THPS3's own ped scripts (th3_import.py) ask IsCareerMode and GetGoal
+// (Foundry's photographers stand by their trickspot only in career mode, and
+// leave once it is won); the converter points those calls here.
+// @script | DesktopTH3InCareer | desktop: true while a Pro Skater 3 career level is on
+bool ScriptDesktopTH3InCareer( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	return s_choix && s_niv >= 0;
+}
+
+// @script | DesktopTH3GetGoal | desktop: THPS3's GetGoal goal = n (THPS3's
+// numbering: 3 SKATE, 4 trickspot, 5 tape) for this skater's career
+bool ScriptDesktopTH3GetGoal( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	int g = -1;
+	pParams->GetInteger( crc( "goal" ), &g, Script::NO_ASSERT );
+	static const int de_th3[NB_G] = { G_HIGH, G_PRO, G_SICK, G_SKATE, G_TS, G_TAPE, G_S1, G_S2, G_S3 };
+	if( !s_choix || g < 0 || g >= NB_G ) return false;
+	return gagne_deja( de_th3[g] );
 }
 
 } // namespace CFuncs

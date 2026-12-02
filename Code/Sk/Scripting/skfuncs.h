@@ -194,6 +194,8 @@ bool ScriptDesktopTH4Level(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3Career(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3Level(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3Got(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3InCareer(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3GetGoal(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3TrickspotIds(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3TrickspotStyle(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopAddModelItems(Script::CStruct *pParams, Script::CScript *pScript);

@@ -51,6 +51,10 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
+#include <strings.h>
+#include <vector>
+#include <string>
+#include <psp2/io/dirent.h>
 
 #include "vita_log.h"
 #ifdef THUG_DESKTOP
@@ -678,8 +682,57 @@ static bool vprepare( SFlux &F, const SEntree *p_e )
 // Bink files named by the stream checksum (X = its first hex digit).
 extern "C" short *desktop_decode_bink_audio( const char *p_vita_path, int *p_frames );
 
+// THPS3's voices (Marcus's THPS3 PC data): Data\thps3\data\Streams\<Level>\
+// <name>.mp3, named by the stream (Foun_Ins_01...), indexed once by checksum.
+static std::vector< std::pair< uint32, std::string > > s_th3_voix;
+static bool s_th3_lu = false;
+
+static const char *th3_chemin( uint32 checksum )
+{
+	if( !s_th3_lu )
+	{
+		s_th3_lu = true;
+		const char *racine = "ux0:data/thug/Data/thps3/data/Streams";
+		SceUID d = sceIoDopen( racine );
+		SceIoDirent e;
+		while( d >= 0 && sceIoDread( d, &e ) > 0 )
+		{
+			if( e.d_name[0] == '.' )
+				continue;
+			char sous[512];
+			snprintf( sous, sizeof( sous ), "%s/%s", racine, e.d_name );
+			SceUID d2 = sceIoDopen( sous );
+			SceIoDirent f;
+			while( d2 >= 0 && sceIoDread( d2, &f ) > 0 )
+			{
+				const size_t l = strlen( f.d_name );
+				if( l < 5 || strcasecmp( f.d_name + l - 4, ".mp3" ))
+					continue;
+				char nom[256];
+				snprintf( nom, sizeof( nom ), "%.*s", (int)( l - 4 ), f.d_name );
+				s_th3_voix.push_back( std::make_pair( Crc::GenerateCRCFromString( nom ),
+				                      std::string( sous ) + "/" + f.d_name ));
+			}
+			if( d2 >= 0 )
+				sceIoDclose( d2 );
+		}
+		if( d >= 0 )
+			sceIoDclose( d );
+		VLOG( "PCM", "THPS3 streams: %d voices", (int)s_th3_voix.size());
+	}
+	for( size_t i = 0; i < s_th3_voix.size(); ++i )
+		if( s_th3_voix[i].first == checksum )
+			return s_th3_voix[i].second.c_str();
+	return NULL;
+}
+
 static void th4_chemin( uint32 checksum, char *p_out, size_t n )
 {
+	if( const char *p3 = th3_chemin( checksum ))
+	{
+		snprintf( p_out, n, "%s", p3 );
+		return;
+	}
 	snprintf( p_out, n, "ux0:data/thug/Data/thps4/data/streams/Snd%X/Snd%08x.dee",
 	          (unsigned)( checksum >> 28 ), (unsigned)checksum );
 }
@@ -1110,7 +1163,7 @@ static bool vdemarre0( uint32 checksum, int s, bool ok )
 		th4_chemin( checksum, chemin, sizeof( chemin ));
 		int n = 0;
 		short *mem = desktop_decode_bink_audio( chemin, &n );
-		VLOG( "PCM", "voice %08x from THPS4 streams: %d frames", checksum, n );
+		VLOG( "PCM", "voice %08x from THPS3/THPS4 streams: %d frames", checksum, n );
 		if( !mem )
 			return false;
 		SFlux &F = s_flux[s];
