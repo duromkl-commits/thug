@@ -1630,16 +1630,12 @@ static const char *s_demented_scripts =
 	// Pro Skater 3 career (desktop_th3_glue.cpp): notices, SKATE letters
 	// and the secret tape (spinning, hovering, like THPS3's), THPS3's own
 	// goal scripts' Got_ calls, the goals left at a run's start
-	"script desktop_th3_msg id = desktop_th3_msg\n"
-	"if GotParam delay\n"
-	"wait <delay> frames\n"
-	"<id> = desktop_th3_unlock\n"
-	"endif\n"
-	"desktop_th3_block id = <id> text = <text> pos = (320,150) rgba = [ 128 120 60 128 ] dims = (560,0) scale = 1 frames = 150\n"
+	"script desktop_th3_msg frames = 150\n"
+	"desktop_th3_block id = desktop_th3_msg text = <text> pos = (320,150) rgba = [ 128 120 60 128 ] dims = (560,0) scale = 1 frames = <frames>\n"
 	"PlaySound GotStat04 vol = 150\n"
 	"endscript\n"
-	"script desktop_th3_goals\n"
-	"desktop_th3_block id = desktop_th3_goals text = <text> pos = (320,200) rgba = [ 128 128 128 110 ] dims = (520,0) scale = 0.75 frames = 300\n"
+	"script desktop_th3_goals frames = 240\n"
+	"desktop_th3_block id = desktop_th3_msg text = <text> pos = (320,150) rgba = [ 128 128 128 110 ] dims = (520,0) scale = 0.75 frames = <frames>\n"
 	"endscript\n"
 	// several lines (a TextElement takes one line of up to 95 characters)
 	"script desktop_th3_block\n"

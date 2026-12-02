@@ -41,6 +41,7 @@
 #include <ctype.h>
 #include <math.h>
 #include <map>
+#include <deque>
 
 #include <gel/scripting/script.h>
 #include <gel/scripting/struct.h>
@@ -307,12 +308,31 @@ static int niveau( uint32 load_script )
 	return -1;
 }
 
-static void message( const char *t, int delai = 0 )
+// Notices go one at a time (Marcus 2026-12-02): queued, each shown for its
+// frames, the next once it's gone. kind 0 = notice, 1 = the goals list.
+struct Notice { std::string t; int images; int genre; };
+static std::deque<Notice> s_file;
+static int s_reste_msg = 0;		// frames left for the one on screen
+
+static void message( const char *t, int delai = 0, int images = 150, int genre = 0 )
 {
+	(void)delai;
+	Notice n = { t, images, genre };
+	s_file.push_back( n );
+}
+
+static void notices( void )
+{
+	if( s_reste_msg > 0 ) { --s_reste_msg; return; }
+	if( s_file.empty()) return;
+	const Notice n = s_file.front();
+	s_file.pop_front();
 	Script::CStruct p;
-	p.AddString( "text", t );
-	if( delai ) p.AddInteger( "delay", delai );
-	Script::SpawnScript( "desktop_th3_msg", &p );
+	p.AddString( "text", n.t.c_str());
+	p.AddInteger( "frames", n.images );
+	Script::SpawnScript( n.genre ? "desktop_th3_goals" : "desktop_th3_msg", &p );
+	s_reste_msg = n.images + 24;	// its time plus the fade
+	VLOG( "PS3", "notice: %.40s (%d queued)", n.t.c_str(), (int)s_file.size());
 }
 
 static void nom_obj( char *o, int n, int i ) { snprintf( o, n, "desktop_th3_obj%d", i ); }
@@ -469,9 +489,7 @@ static void debut_course( void )
 	}
 	if( reste )
 	{
-		Script::CStruct q;
-		q.AddString( "text", liste.c_str());
-		Script::SpawnScript( "desktop_th3_goals", &q );
+		message( liste.c_str(), 0, 240, 1 );
 	}
 	VLOG( "PS3", "%s run starts (SKATE line %d)", s_tab[s_niv].nom, l );
 	if( getenv( "THUG_PS3_TEST" )) Script::SpawnScript( "desktop_th3_selftest" );	// headless test runs only
@@ -590,7 +608,8 @@ namespace Mdl
 // Each frame, from DesktopGlueUpdate.
 void DesktopTH3Update( Skate &mdl )
 {
-	if( !s_choix ) return;
+	if( !s_choix ) { s_file.clear(); return; }
+	notices();
 	const uint32 l = mdl.m_cur_level;
 	const int n = niveau( l );
 	if( n != s_niv )
@@ -670,7 +689,7 @@ void DesktopTH3Update( Skate &mdl )
 				static const char *ls = "SKATE";
 				char t[48];
 				snprintf( t, sizeof( t ), "%c  (%d of 5)", ls[i], k );
-				message( t );
+				message( t, 0, 60 );
 			}
 		}
 	}
