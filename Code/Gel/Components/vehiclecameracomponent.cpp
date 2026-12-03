@@ -221,7 +221,7 @@ void CVehicleCameraComponent::Update()
 			// camera (priorite -1000, mise a jour en dernier) ait bouge. La
 			// voiture est donc vue depuis la camera de l'image precedente :
 			// " avance " = de combien elle est en avant de sa place XBox.
-			VLOG("VEH", "camera : hauteur %.1f (script %.1f) recul %.1f (script %.1f) angle %.1f | camera-sol %.1f, voiture-sol %.1f | avance %.1f | hfov %.1f aspect %.3f | active %d",
+			VLOG("VEH", "camera: height %.1f (script %.1f) back %.1f (script %.1f) angle %.1f | camera-ground %.1f, car-ground %.1f | lead %.1f | hfov %.1f aspect %.3f | active %d",
 				m_pos[Y] - sp[Y], m_offset_height, sqrtf(dx * dx + dz * dz), m_offset_distance, m_angle,
 				sol_camera, sol_voiture,
 				mp_subject_vehicle_component->GetVel().Length() * Tmr::FrameLength(),

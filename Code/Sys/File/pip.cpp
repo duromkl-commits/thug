@@ -274,7 +274,7 @@ void LoadPre(const char *p_preFileName)
 			Dbg_MsgAssert(0,("Zero file size for file %s",p_full_pre_name));
 		}
 #ifdef __PLAT_VITA__
-		VLOG( "PIP", "'%s' taille=%u libre=%d", p_full_pre_name,
+		VLOG( "PIP", "'%s' size=%u free=%d", p_full_pre_name,
 		      (unsigned)original_file_size, Mem::Manager::sHandle().Available() );
 #endif
 
@@ -293,7 +293,7 @@ void LoadPre(const char *p_preFileName)
 		p_old_file_data=(char*)Mem::Malloc(old_pre_buffer_size);
 		Dbg_MsgAssert(p_old_file_data,("Could not allocate memory for file %s",p_full_pre_name));
 #ifdef __PLAT_VITA__
-		VLOG( "PIP", "Malloc -> %p, lecture de %u octets ...",
+		VLOG( "PIP", "Malloc -> %p, reading %u bytes ...",
 		      (void *)p_old_file_data, (unsigned)original_file_size );
 #endif
 
@@ -310,7 +310,7 @@ void LoadPre(const char *p_preFileName)
 
 		File::Close(p_file);
 #ifdef __PLAT_VITA__
-		VLOG( "PIP", "lecture terminee" );
+		VLOG( "PIP", "read finished" );
 #endif
 	}
 
@@ -350,7 +350,7 @@ void LoadPre(const char *p_preFileName)
 	// Need to add a small margin to prevent decompressed data overtaking the compressed data.
 	new_pre_buffer_size+=IN_PLACE_DECOMPRESSION_MARGIN;
 #ifdef __PLAT_VITA__
-	VLOG( "PIP", "'%s' nouveau tampon=%u", p_preFileName, (unsigned)new_pre_buffer_size );
+	VLOG( "PIP", "'%s' new buffer=%u", p_preFileName, (unsigned)new_pre_buffer_size );
 #endif
 
 	// At this point we have:
@@ -391,7 +391,7 @@ void LoadPre(const char *p_preFileName)
 	// Jalons : le plantage tombe TOUJOURS entre la trace � nouveau tampon � et
 	// la suite, sans qu'aucune ligne ne sorte. Sans jalons on ne peut que
 	// deviner lequel des trois pas echoue.
-	VLOG( "PIP", "  realloc : direction=%d, %u -> %u octets",
+	VLOG( "PIP", "  realloc: direction=%d, %u -> %u bytes",
 	      (int)Mem::Manager::sHandle().GetContextDirection(),
 	      (unsigned)old_pre_buffer_size, (unsigned)new_pre_buffer_size );
 #endif
@@ -441,7 +441,7 @@ void LoadPre(const char *p_preFileName)
 #endif
 
 #ifdef __PLAT_VITA__
-	VLOG( "PIP", "  realloc OK -> %p, decompression de %u fichiers",
+	VLOG( "PIP", "  realloc OK -> %p, decompressing %u files",
 	      (void *)p_new_file_data, (unsigned)num_files );
 #endif
 
@@ -476,7 +476,7 @@ void LoadPre(const char *p_preFileName)
 		p_dest=(uint8*)( ((uint32)p_dest+15)&~15 );
 
 #ifdef __PLAT_VITA__
-		VLOG( "PIP", "    fichier %u : comprime=%u -> %u octets",
+		VLOG( "PIP", "    file %u: compressed=%u -> %u bytes",
 		      (unsigned)f, (unsigned)p_source_contained->mCompressedSize,
 		      (unsigned)p_dest_contained->mDataSize );
 #endif
@@ -521,7 +521,7 @@ void LoadPre(const char *p_preFileName)
 	//printf("Wasted space = %d\n",new_pre_buffer_size-((uint32)p_dest_contained-(uint32)p_new_file_data));
 
 #ifdef __PLAT_VITA__
-	VLOG( "PIP", "  decompression TERMINEE, pre pret" );
+	VLOG( "PIP", "  decompression FINISHED, pre ready" );
 
 	// Le plantage tombe juste apres ce point, et le chargement est pilote par
 	// un script QB : la prochaine c-function appelee est donc le coupable.
@@ -535,7 +535,7 @@ void LoadPre(const char *p_preFileName)
 				p_c = q;
 		if( p_c )
 		{
-			VLOG( "PIP", "  (collision chargee -- trace des c-functions armee)" );
+			VLOG( "PIP", "  (collision loaded -- c-function trace armed)" );
 			VitaSetCfuncTrace( true );
 		}
 	}
@@ -567,7 +567,7 @@ bool UnloadPre(const char *p_preFileName)
 	// le trouve deja present (LoadPre) et rien ne bouge.
 	if( stricmp( p_preFileName, "unloadableanims.pre" ) == 0 )
 	{
-		VLOG( "PIP", "'%s' garde en memoire (adresse fixe, #51)", p_preFileName );
+		VLOG( "PIP", "'%s' kept in memory (fixed address, #51)", p_preFileName );
 		return true;
 	}
 #endif
@@ -1107,6 +1107,11 @@ void * LoadAlloc(const char *p_fileName, int *p_filesize, void *p_dest, int maxS
 			if (!p_file)
 			{
 				Dbg_MsgAssert(0,("Could not open file '%s'",p_fileName));
+#ifdef THUG_DESKTOP
+				// Assert compiled out: a missing file read garbage from a NULL handle.
+				if (p_filesize) *p_filesize = 0;
+				return NULL;
+#endif
 			}
 
 			file_size=File::GetFileSize(p_file);

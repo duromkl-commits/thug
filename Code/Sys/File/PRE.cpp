@@ -203,7 +203,7 @@ void DecodeLZSS(unsigned char *pIn, unsigned char *pOut, int Len)	/* Just the re
 		// Un VRAI while(1), silencieux. Le Dbg_Assert au-dessus est compile a
 		// vide chez nous, donc une longueur aberrante fige le jeu sans un mot.
 		// On le dit avant de boucler.
-		VLOG( "PRE", "!! DecodeLZSS: longueur aberrante %d (0x%x) -- while(1)",
+		VLOG( "PRE", "!! DecodeLZSS: absurd length %d (0x%x) -- while(1)",
 		      Len, (unsigned)Len );
 #endif
 		while( 1 );
@@ -468,8 +468,7 @@ PreFile::FileHandle *PreFile::GetContainedFile(const char *pName)
 				// 4,4 Mo). On rend NULL : l'appelant traite le fichier comme
 				// absent, et l'ouverture suivante retentera l'allocation.
 				struct mallinfo mi = mallinfo();
-				VLOG( "PRE", "!! '%s' : allocation de %u octets REFUSEE "
-				             "(tas %s ; arena %u Ko, utilise %u Ko, libre %u Ko)",
+				VLOG( "PRE", "!! '%s': allocation of %u bytes REFUSED (heap %s; arena %u KB, used %u KB, free %u KB)",
 				      pName, (unsigned)mp_activeFile->m_filesize,
 				      m_use_bottom_up_heap ? "bottom-up" : "top-down",
 				      (unsigned)( mi.arena >> 10 ), (unsigned)( mi.uordblks >> 10 ),
@@ -478,7 +477,7 @@ PreFile::FileHandle *PreFile::GetContainedFile(const char *pName)
 			}
 			else
 			{
-				VLOG( "PRE", "'%s' : %u octets decompresses", pName,
+				VLOG( "PRE", "'%s': %u bytes decompressed", pName,
 				      (unsigned)mp_activeFile->m_filesize );
 			}
 #endif
@@ -540,7 +539,7 @@ void *PreFile::LoadContainedFile(const char *pName,int *p_size, void *p_dest)
 #ifdef __PLAT_VITA__
 	if( !p_dest )
 	{
-		VLOG( "PRE", "!! allocation de %u octets refusee (LoadContainedFile)",
+		VLOG( "PRE", "!! allocation of %u bytes refused (LoadContainedFile)",
 		      (unsigned)pFile->m_filesize );
 		return NULL;		// issue #33 : jamais de decompression vers NULL
 	}
@@ -626,12 +625,11 @@ uint32 PreFile::Read(void *addr, uint32 count)
 	{
 		static int s_z = 0;
 		if( s_z++ < 8 )
-			VLOG( "PRE", "!! lecture nulle : demande %u, taille %u, position %u, "
-			             "compresse %u, pData %s",
+			VLOG( "PRE", "!! null read: asked %u, size %u, position %u, compressed %u, pData %s",
 			      (unsigned)count, (unsigned)mp_activeFile->m_filesize,
 			      (unsigned)mp_activeFile->m_position,
 			      (unsigned)mp_activeFile->compressedDataSize,
-			      mp_activeFile->pData ? "present" : "NUL" );
+			      mp_activeFile->pData ? "present" : "NULL" );
 	}
 #endif
 
@@ -947,7 +945,7 @@ void PreMgr::FlushDeferred( void )
 	{
 		char nom[64];
 		strcpy( nom, s_deferred[--s_num_deferred] );
-		VLOG( "PRE", "sursis leve : '%s' liberee", nom );
+		VLOG( "PRE", "pending free lifted: '%s' freed", nom );
 		sp_mgr->UnloadPre( nom, true );
 	}
 	s_flushing = false;
@@ -966,7 +964,7 @@ void PreMgr::loadPre(const char *pFilename, bool async, bool dont_assert, bool u
 	if( pFilename && pre_is_deferred( pFilename ))
 	{
 		pre_forget_deferred( pFilename );
-		VLOG( "PRE", "'%s' repris du sursis (rechargement evite)", pFilename );
+		VLOG( "PRE", "'%s' taken back from the pending-free list (reload avoided)", pFilename );
 		return;
 	}
 #endif
@@ -1002,7 +1000,7 @@ void PreMgr::loadPre(const char *pFilename, bool async, bool dont_assert, bool u
 	if( pFilename && ( strstr( pFilename, "ped.pre" ) || strstr( pFilename, "Ped.pre" ))
 	    && mp_table->GetItem( pFilename ))
 	{
-		VLOG( "PRE", "'%s' deja en memoire (chargee en avance, #68)", pFilename );
+		VLOG( "PRE", "'%s' already in memory (preloaded, #68)", pFilename );
 		return;
 	}
 #endif
@@ -1165,7 +1163,7 @@ void PreMgr::loadPre(const char *pFilename, bool async, bool dont_assert, bool u
 #else
 			file_size = File::GetFileSize(fp);
 #ifdef __PLAT_VITA__
-			VLOG( "PRE", "'%s' taille=%d, libre=%d (bottomup=%d)", fullname,
+			VLOG( "PRE", "'%s' size=%d, free=%d (bottomup=%d)", fullname,
 			      file_size, Mem::Manager::sHandle().Available(), (int)useBottomUpHeap );
 #endif
 		// Now allocates the .PRE file from the top of the heap, to avoid fragmentation.
@@ -1180,12 +1178,12 @@ void PreMgr::loadPre(const char *pFilename, bool async, bool dont_assert, bool u
 			}
 			Mem::PopMemProfile();
 #ifdef __PLAT_VITA__
-			VLOG( "PRE", "'%s' alloue -> %p", fullname, (void *)pFile );
+			VLOG( "PRE", "'%s' allocated -> %p", fullname, (void *)pFile );
 #endif
 		//uint8 *pFile = new uint8[file_size];
 			File::Read(pFile, 1, file_size, fp);
 #ifdef __PLAT_VITA__
-			VLOG( "PRE", "'%s' lu", fullname );
+			VLOG( "PRE", "'%s' read", fullname );
 #endif
 
 			int read_file_size = *((int *) pFile);
@@ -1203,7 +1201,7 @@ void PreMgr::loadPre(const char *pFilename, bool async, bool dont_assert, bool u
 	// Ce printf n'est conditionne que pour la GameCube : il s'execute donc chez
 	// nous, a chaque .pre. Sur une console ou stdout part dans le vide -- ou
 	// pire, dans un journal synchrone -- ce n'est pas gratuit.
-	VLOG( "PRE", "'%s' : table des fichiers...", pFilename );
+	VLOG( "PRE", "'%s': file table...", pFilename );
 #else
 #	if !defined( __PLAT_NGC__ ) || ( defined( __PLAT_NGC__ ) && !defined( __NOPT_FINAL__ ) )
 	printf("load time for file %s size %d is %d ms\n", pFilename, file_size, (int) Tmr::ElapsedTime(basetime));
@@ -1224,7 +1222,7 @@ void PreMgr::loadPre(const char *pFilename, bool async, bool dont_assert, bool u
 	}
 
 #ifdef __PLAT_VITA__
-	VLOG( "PRE", "'%s' : PRET", pFilename );
+	VLOG( "PRE", "'%s': READY", pFilename );
 #endif
 }
 
@@ -1350,7 +1348,7 @@ void PreMgr::LoadPre(const char *pFilename, bool async, bool dont_assert, bool u
 				sprintf( chemin, "pre\\%s", ped );
 				if( !mp_table->GetItem( ped ) && File::Exist( chemin ))
 				{
-					VLOG( "PRE", "'%s' chargee avec '%s' (pietons du demarrage, #68)", ped, pFilename );
+					VLOG( "PRE", "'%s' loaded with '%s' (startup peds, #68)", ped, pFilename );
 					Mem::Manager::sHandle().PushContext( Mem::Manager::sHandle().TopDownHeap());
 					loadPre( ped, false, true, false );
 					Mem::Manager::sHandle().PopContext();

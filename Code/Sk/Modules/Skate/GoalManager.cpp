@@ -11,6 +11,16 @@
 // @subindex Scripting Database
 // @index script | goalmanager
 							   
+#ifdef THUG_DESKTOP
+#include "vita_log.h"
+void desktop_th4_level_load( void );	// desktop_th4_glue.cpp: the Pro Skater 4 career's own goal memory
+void desktop_th4_level_unload( void );
+void desktop_th4_leave( void );
+void desktop_th4_relock( void );
+bool desktop_th4_active( void );
+namespace Script { class CStruct; class CScript; }
+int  desktop_th3_goal_hook( int kind, Script::CStruct *p, Script::CScript *s );	// desktop_th3_glue.cpp: ReTHAWed's THPS3 goal names
+#endif
 #include <sk/modules/skate/goalmanager.h>
 
 #include <sk/modules/skate/Minigame.h>
@@ -62,6 +72,15 @@
 
 #include <sk/scripting/cfuncs.h>
 #include <sk/scripting/skfuncs.h>
+#ifdef THUG_DESKTOP
+bool DesktopThugZero( void );	// desktop_extras_glue.cpp: a THUG Zero story is running
+#endif
+
+#ifdef THUG_DESKTOP
+double desktop_clock_get( void );		// desktop_daynight.cpp
+void desktop_clock_set( double sec );
+void desktop_clock_reset( void );
+#endif
 
 namespace Game
 {
@@ -851,6 +870,10 @@ void CGoalManager::InitializeAllGoals()
 					 || pGoalParams->ContainsFlag( CRCD( 0x4e863e93, "always_initialize_goal" ) )
 					 || pGoalParams->ContainsFlag( CRCD( 0x981d3ad0, "edited_goal" ) ) )
 				{
+#ifdef THUG_DESKTOP
+					if ( pGoalParams->ContainsFlag( CRCD( 0x4e863e93, "always_initialize_goal" ) ) )
+						VLOG( "GOAL", "Init %s", Script::FindChecksumName( pGoal->GetGoalId() ) );
+#endif
 					pGoal->Init();
 				}
 			}
@@ -1710,6 +1733,9 @@ void CGoalManager::LevelUnload()
 	if ( m_isPro )
 		isPro = 1;
 	p_manager_params->AddInteger( CRCD(0x40801d41,"isPro"), isPro );
+#ifdef THUG_DESKTOP
+	p_manager_params->AddInteger( "desktop_clock", (int)desktop_clock_get() );	// live day/night (desktop_daynight.cpp)
+#endif
 
 	// p_manager_params->AddStructure( CRCD(0xf8478579,"proSpecificChallenges"), mp_proSpecificChallenges );
 
@@ -1757,6 +1783,13 @@ void CGoalManager::LevelLoad()
 			p_comp->mpStructure->GetInteger( CRCD(0x875e89bb,"total_cash"), &m_totalCash, Script::NO_ASSERT );
 			// p_comp->mpStructure->GetInteger( "numGoalsToPro", &m_numGoalsToPro, Script::NO_ASSERT );
 			p_comp->mpStructure->GetInteger( CRCD(0x46f71d38,"numGoalsBeaten"), &m_numGoalsBeaten, Script::NO_ASSERT );
+#ifdef THUG_DESKTOP
+			{
+				int horloge = -1;
+				p_comp->mpStructure->GetInteger( "desktop_clock", &horloge, Script::NO_ASSERT );
+				desktop_clock_set( (double)horloge );	// -1 (an older save): day 1, 10:00
+			}
+#endif
 
 			int auto_change_chapter_and_stage = 0;
 			auto_change_chapter_and_stage = Script::GetInteger( CRCD(0x5a1d8804,"auto_change_chapter_and_stage"), Script::NO_ASSERT );
@@ -1809,6 +1842,9 @@ void CGoalManager::LevelLoad()
 	// ...and unlock any pro challenges
 	// if ( m_proChallengesUnlocked )
 		// UnlockProSpecificChallenges();
+#ifdef THUG_DESKTOP
+	desktop_th4_relock();	// Pro Skater 4 career: THPS4's goal locks
+#endif
 }
 
 /******************************************************************/
@@ -2346,6 +2382,9 @@ void CGoalManager::AddViewGoalsList()
 
 		// skip pro goals if we're not pro
 		if ( !IsPro() && pGoalParams->ContainsFlag( CRCD(0xd303a1a3,"pro_goal") ) )
+#ifdef THUG_DESKTOP
+			if ( !desktop_th4_active() )	// PS4 career: listed as locked, like THPS4
+#endif
 			continue;
 
 		// skip pro challenges if we haven't unlocked them.
@@ -3205,7 +3244,56 @@ void CGoalManager::ResetCareer()
 	m_currentChapter = m_currentStage = 0;
 
 	mp_difficulty_levels->Clear();
+#ifdef THUG_DESKTOP
+	desktop_clock_reset();
+#endif
 }
+
+#ifdef THUG_DESKTOP
+// Everything ResetCareer clears, plus the team: what a story keeps between
+// levels. The Pro Skater 4 career swaps it with THUG's story's.
+void CGoalManager::DesktopExport( Script::CStruct* p_out )
+{
+	p_out->AddStructure( CRCD(0x5cad30fe,"desktop_goal_flags"), mp_goalFlags );
+	p_out->AddInteger( CRCD(0x6abb6fcb,"goalPoints"), m_goalPoints );
+	p_out->AddInteger( CRCD(0x79ed60aa,"totalGoalPointsEarned"), m_totalGoalPointsEarned );
+	p_out->AddInteger( CRCD(0xf9461a46,"cash"), m_cash );
+	p_out->AddInteger( CRCD(0x875e89bb,"total_cash"), m_totalCash );
+	p_out->AddInteger( CRCD(0x46f71d38,"numGoalsBeaten"), m_numGoalsBeaten );
+	p_out->AddInteger( CRCD(0x40801d41,"isPro"), m_isPro ? 1 : 0 );
+	p_out->AddInteger( CRCD(0xf884773c,"currentChapter"), m_currentChapter );
+	p_out->AddInteger( CRCD(0xaf1575eb,"currentStage"), m_currentStage );
+	p_out->AddChecksum( CRCD(0x7e73362b,"sponsor"), m_sponsor );
+	p_out->AddStructure( CRCD(0x3b1f59e0,"team"), mp_team );
+	p_out->AddStructure( CRCD(0xb13d98d3,"difficulty_levels"), mp_difficulty_levels );
+}
+
+void CGoalManager::DesktopImport( Script::CStruct* p_in )
+{
+	ResetCareer();
+	mp_team->Clear();
+	if ( !p_in )
+		return;
+	Script::CStruct* p;
+	if ( p_in->GetStructure( CRCD(0x5cad30fe,"desktop_goal_flags"), &p, Script::NO_ASSERT ) )
+		mp_goalFlags->AppendStructure( p );
+	p_in->GetInteger( CRCD(0x6abb6fcb,"goalPoints"), &m_goalPoints, Script::NO_ASSERT );
+	p_in->GetInteger( CRCD(0x79ed60aa,"totalGoalPointsEarned"), &m_totalGoalPointsEarned, Script::NO_ASSERT );
+	p_in->GetInteger( CRCD(0xf9461a46,"cash"), &m_cash, Script::NO_ASSERT );
+	p_in->GetInteger( CRCD(0x875e89bb,"total_cash"), &m_totalCash, Script::NO_ASSERT );
+	p_in->GetInteger( CRCD(0x46f71d38,"numGoalsBeaten"), &m_numGoalsBeaten, Script::NO_ASSERT );
+	int pro = 0;
+	p_in->GetInteger( CRCD(0x40801d41,"isPro"), &pro, Script::NO_ASSERT );
+	m_isPro = pro != 0;
+	p_in->GetInteger( CRCD(0xf884773c,"currentChapter"), &m_currentChapter, Script::NO_ASSERT );
+	p_in->GetInteger( CRCD(0xaf1575eb,"currentStage"), &m_currentStage, Script::NO_ASSERT );
+	p_in->GetChecksum( CRCD(0x7e73362b,"sponsor"), &m_sponsor, Script::NO_ASSERT );
+	if ( p_in->GetStructure( CRCD(0x3b1f59e0,"team"), &p, Script::NO_ASSERT ) )
+		mp_team->AppendStructure( p );
+	if ( p_in->GetStructure( CRCD(0xb13d98d3,"difficulty_levels"), &p, Script::NO_ASSERT ) )
+		mp_difficulty_levels->AppendStructure( p );
+}
+#endif
 
 /******************************************************************/
 /*                                                                */
@@ -3489,6 +3577,11 @@ GOAL_MANAGER_DIFFICULTY_LEVEL CGoalManager::GetDifficultyLevel( bool career )
 			break;
 	}
 
+#ifdef THUG_DESKTOP
+	// THUG Zero: always Sick.
+	if( DesktopThugZero())
+		diff_level = GOAL_MANAGER_DIFFICULTY_HIGH;
+#endif
 	return diff_level;
 }
 
@@ -3838,7 +3931,15 @@ bool ScriptAddGoal(Script::CStruct *pParams, Script::CScript *pScript)
 	Script::CStruct* pSubParams;
 	pParams->GetStructure( CRCD(0x7031f10c,"params"), &pSubParams, Script::ASSERT );
 
+#ifdef THUG_DESKTOP
+	{
+		const bool ok = pGoalManager->AddGoal( goalId, pSubParams );
+		VLOG( "GOAL", "AddGoal %s (%08x) -> %d", Script::FindChecksumName( goalId ), goalId, ok ? 1 : 0 );
+		return ok;
+	}
+#else
 	return pGoalManager->AddGoal( goalId, pSubParams );
+#endif
 }
 
 /******************************************************************/
@@ -3869,6 +3970,9 @@ bool ScriptRemoveGoal(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | name | the goal id
 bool ScriptGetGoal(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 7, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	#if 0
 	CGoalManager* pGoalManager = GetGoalManager();
 	Dbg_Assert( pGoalManager );
@@ -4207,6 +4311,9 @@ bool ScriptHasActiveGoals(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | name | the goal id
 bool ScriptGoalIsActive(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 0, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	CGoalManager* pGoalManager = GetGoalManager();
 	Dbg_Assert( pGoalManager );
 	
@@ -4295,6 +4402,9 @@ bool ScriptUnPauseAllGoals(Script::CStruct *pParams, Script::CScript *pScript)
 // @uparm 1 | value to use 
 bool ScriptSetGoalFlag(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 2, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	CGoalManager* pGoalManager = GetGoalManager();
 	Dbg_Assert( pGoalManager );
 	
@@ -4383,6 +4493,9 @@ bool ScriptCreateGoalFlag(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | name | the goal id
 bool ScriptAllFlagsSet(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 6, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
     CGoalManager* pGoalManager = GetGoalManager();
     Dbg_Assert( pGoalManager );
 
@@ -4403,6 +4516,9 @@ bool ScriptAllFlagsSet(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | flag | the name of the flag to check
 bool ScriptGoalFlagSet(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 3, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	CGoalManager* pGoalManager = GetGoalManager();
 	Dbg_Assert( pGoalManager );
 
@@ -4442,6 +4558,9 @@ bool ScriptCanRetryGoal(Script::CStruct *pParams, Script::CScript *pScript)
 // @parm name | name | the goal id
 bool ScriptGetGoalParams(Script::CStruct *pParams, Script::CScript *pScript)
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 5, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
     CGoalManager* pGoalManager = GetGoalManager();
     Dbg_Assert( pGoalManager );
 
@@ -4648,6 +4767,9 @@ bool ScriptSetGraffitiMode( Script::CStruct* pParams, Script::CScript* pScript )
 // @parm name | name | the goal id
 bool ScriptHasWonGoal( Script::CStruct* pParams, Script::CScript* pScript )
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 4, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
     CGoalManager* pGoalManager = GetGoalManager();
     Dbg_Assert( pGoalManager );
 
@@ -4951,6 +5073,9 @@ bool ScriptLevelLoad(Script::CStruct* pParams, Script::CScript* pScript)
     CGoalManager* pGoalManager = GetGoalManager();
     Dbg_Assert( pGoalManager );
 
+#ifdef THUG_DESKTOP
+    desktop_th4_level_load();
+#endif
     pGoalManager->LevelLoad();
     return true;
 }
@@ -4969,6 +5094,9 @@ bool ScriptLevelUnload(Script::CStruct* pParams, Script::CScript* pScript)
     Dbg_Assert( pGoalManager );
 
     pGoalManager->LevelUnload();
+#ifdef THUG_DESKTOP
+    desktop_th4_level_unload();
+#endif
     return true;
 }
 
@@ -6253,6 +6381,9 @@ bool ScriptGetNumberOfTimesGoalStarted( Script::CStruct* pParams, Script::CScrip
 // @parm name | name | the goal id
 bool ScriptGoalExists( Script::CStruct* pParams, Script::CScript* pScript )
 {
+#ifdef THUG_DESKTOP
+	{ const int h = desktop_th3_goal_hook( 1, pParams, pScript ); if( h >= 0 ) return h != 0; }	// Pro Skater 3 career
+#endif
 	uint32 goalId;
 	pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &goalId, Script::ASSERT );
 
@@ -6550,6 +6681,9 @@ bool ScriptResetCareer( Script::CStruct* pParams, Script::CScript* pScript )
 	CGoalManager* pGoalManager = GetGoalManager();
 	Dbg_Assert( pGoalManager );
 
+#ifdef THUG_DESKTOP
+	desktop_th4_leave();
+#endif
 	pGoalManager->ResetCareer();
 	return true;
 }

@@ -160,7 +160,7 @@ inline void		Manager::service_system( void )
 	{
 		static int s_c = 0;
 		if( ++s_c <= 3 )
-			VLOG( "MLP", ">> service_system (appel %d)", s_c );
+			VLOG( "MLP", ">> service_system (call %d)", s_c );
 	}
 #endif
 	
@@ -191,7 +191,7 @@ inline void		Manager::game_logic( void )
 	{
 		static int s_c = 0;
 		if( ++s_c <= 3 )
-			VLOG( "MLP", ">> game_logic (appel %d)", s_c );
+			VLOG( "MLP", ">> game_logic (call %d)", s_c );
 	}
 #endif
 	
@@ -226,7 +226,7 @@ inline	void		Manager::render_frame( void )
 	{
 		static int s_c = 0;
 		if( ++s_c <= 3 )
-			VLOG( "MLP", ">> render_frame (appel %d)", s_c );
+			VLOG( "MLP", ">> render_frame (call %d)", s_c );
 	}
 #endif
 	
@@ -357,7 +357,7 @@ void		Manager::MainLoop( void )
 #ifdef __PLAT_VITA__
 	// Critere du palier 2 : la mainloop tourne. Un battement par seconde
 	// suffit â€” logger chaque frame noierait tout et fausserait le framerate.
-	VLOG( "MLP", "entree dans la boucle principale" );
+	VLOG( "MLP", "entering the main loop" );
 	{
 		static int s_frames = 0;
 		(void)s_frames;
@@ -634,8 +634,7 @@ void		Manager::MainLoop( void )
 			// Millisecondes moyennes par frame, phase par phase. « reste »
 			// couvre tout ce qui n'est dans aucune des quatre.
 			const double n = (double)s_prof_n;
-			VLOG( "PROF", "ms/frame : total=%.1f | systeme=%.1f logique=%.1f "
-			              "monde=%.1f presentation=%.1f reste=%.1f | pire %.1f, %d > 25 ms",
+			VLOG( "PROF", "ms/frame: total=%.1f | system=%.1f logic=%.1f world=%.1f present=%.1f rest=%.1f | worst %.1f, %d > 25 ms",
 			      s_acc_total / 1000.0 / n, s_acc_sys / 1000.0 / n,
 			      s_acc_logic / 1000.0 / n, s_acc_world / 1000.0 / n,
 			      s_acc_post / 1000.0 / n,

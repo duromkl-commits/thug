@@ -86,6 +86,12 @@ void CCollisionComponent::InitFromStructure( Script::CStruct* pParams )
 			pParams->GetChecksum(CRCD(0xa1dc81f9,"name"), &name, Script::ASSERT);
 			Nx::CSector *p_sector = Nx::CEngine::sGetSector(name);
 			Dbg_MsgAssert( p_sector, ( "WARNING: sGetSector(0x%x) returned NULL (%s)\n", name, Script::FindChecksumName(name) ) );
+			// Imported (ReTHAWed) levels: the sector can be missing or have no
+			// collision. Skip collision instead of crashing.
+			if ( !p_sector || !p_sector->GetCollSector() || !p_sector->GetCollSector()->GetGeometry() )
+			{
+				return;
+			}
 			Nx::CCollObjTriData *p_coll_tri_data = p_sector->GetCollSector()->GetGeometry();
 			InitCollision(col_type, p_coll_tri_data);   
 		}

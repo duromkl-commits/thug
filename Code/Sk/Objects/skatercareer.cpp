@@ -35,6 +35,10 @@
 #include <sk/gamenet/gamenet.h>
 
 
+#ifdef THUG_DESKTOP
+bool desktop_chaos_cheat( uint32 cheat );	// desktop_extras_glue.cpp: chaos mode
+bool desktop_th4_active( void );		// desktop_th4_glue.cpp: the Pro Skater 4 career is on
+#endif
 bool g_CheatsEnabled = false;
 
 /*****************************************************************************
@@ -467,6 +471,9 @@ int CSkaterCareer::GetBestMedal(int Level)
 
 bool	CSkaterCareer::GetCheat(uint32 cheat_checksum)
 {
+#ifdef THUG_DESKTOP
+	if (desktop_chaos_cheat(cheat_checksum)) { g_CheatsEnabled = true; return true; }
+#endif
 	g_CheatsEnabled = GetGlobalFlag(Script::GetInteger(cheat_checksum));
 	// This should be the ONLY way we access the cheat flags, so we can override them in network games
 	//if (GameNet::Manager::Instance()->InNetGame()) return false;
@@ -482,6 +489,8 @@ void	CSkaterCareer::SetGlobalFlag(int flag)
 {
 	
 	Dbg_MsgAssert(flag<512,("Flag %d is over 255",flag));
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=vMAX_GLOBAL_FLAGS*32) return;
 	m_global_flags[flag>>5] |= (1<<(flag&31));
 }
 
@@ -494,6 +503,8 @@ void	CSkaterCareer::UnSetGlobalFlag(int flag)
 {
 	
 	Dbg_MsgAssert(flag<512,("Flag %d is over 255",flag));
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=vMAX_GLOBAL_FLAGS*32) return;
 	m_global_flags[flag>>5] &= ~(1<<(flag&31));
 }
 
@@ -508,6 +519,17 @@ bool	CSkaterCareer::GetGlobalFlag(int flag)
 {
 	
 	Dbg_MsgAssert(flag<512,("Flag %d is over 255",flag));
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=vMAX_GLOBAL_FLAGS*32) return false;
+#ifdef THUG_DESKTOP
+	// Pro Skater 4 career: THPS4 had no walking (Marcus 2026-11-28)
+	if (desktop_th4_active())
+	{
+		static int s_sans_marche = -2;
+		if (s_sans_marche == -2) s_sans_marche = Script::GetInteger(CRCD(0x414c1cf4,"FLAG_EXPERT_MODE_NO_WALKING"), Script::NO_ASSERT);
+		if (flag == s_sans_marche) return true;
+	}
+#endif
 	if (m_global_flags[flag>>5] & (1<<(flag&31)))
 	{
 		return true;
@@ -530,6 +552,8 @@ void	CSkaterCareer::SetFlag(int flag, int level)
 	{
 		level = m_current_level;
 	}
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=256 || level<0 || level>=vMAX_CAREER_LEVELS) return;
 	m_level_flags[level][flag>>5] |= (1<<(flag&31));
 }
 
@@ -546,6 +570,8 @@ void	CSkaterCareer::UnSetFlag(int flag, int level)
 	{
 		level = m_current_level;
 	}
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=256 || level<0 || level>=vMAX_CAREER_LEVELS) return;
 	m_level_flags[level][flag>>5] &= ~(1<<(flag&31));
 	m_start_level_flags[flag>>5]  &= ~(1<<(flag&31));
 }
@@ -565,6 +591,8 @@ bool	CSkaterCareer::GetFlag(int flag, int level)
 	{
 		level = m_current_level;
 	}
+	// Imported THAW scripts can pass checksums as flags; ignore out of range.
+	if ((unsigned)flag>=256 || level<0 || level>=vMAX_CAREER_LEVELS) return false;
 	
 	if (m_level_flags[level][flag>>5] & (1<<(flag&31)))
 	{
@@ -742,7 +770,13 @@ void CSkaterCareer::ReadFromStructure(Script::CScriptStructure *pIn)
 	Dbg_MsgAssert(pLevelFlags,("Missing LevelFlags array in Career structure"));
 	Dbg_MsgAssert(pLevelFlags->GetSize()==8*vMAX_CAREER_LEVELS,("Bad size of %d for level flags array, expected %d",pGoalFlags->GetSize(),vMAX_CAREER_LEVELS));
 
-	for (unsigned int i = 0; i<vMAX_CAREER_LEVELS; ++i)
+	unsigned int saved_levels = vMAX_CAREER_LEVELS;
+#ifdef THUG_DESKTOP
+	// saves from before the level count went up hold fewer levels
+	if (pGoalFlags->GetSize()/8 < saved_levels) saved_levels = pGoalFlags->GetSize()/8;
+	if (pLevelFlags->GetSize()/8 < saved_levels) saved_levels = pLevelFlags->GetSize()/8;
+#endif
+	for (unsigned int i = 0; i<saved_levels; ++i)
 	{
 		uint32 j;
 		for (j = 0;j<8;j++)
@@ -775,6 +809,9 @@ void CSkaterCareer::ReadFromStructure(Script::CScriptStructure *pIn)
 		{
 			CGapChecklist * p_checklist = GetGapChecklist(i);
 			p_checklist->FlushGapChecks();
+#ifdef THUG_DESKTOP
+			if (i >= (unsigned int)pGapChecklists->GetSize()) continue;
+#endif
 			Script::CStruct *p_gap_struct = pGapChecklists->GetStructure(i);
 			int level = 0;
 			int valid = 0;
@@ -824,7 +861,11 @@ void CSkaterCareer::ReadFromStructure(Script::CScriptStructure *pIn)
 		Dbg_MsgAssert( size <= (int)vMAX_CAREER_LEVELS, ( "wrong array size" ) );
 #endif		// __NOPT_ASSERT__
 		for ( int i = 0; i < (int)vMAX_CAREER_LEVELS; i++ )
+#ifdef THUG_DESKTOP
+			m_level_visited[i] = i < pVisitedLevels->GetSize() ? pVisitedLevels->GetInteger( i ) : 0;
+#else
 			m_level_visited[i] = pVisitedLevels->GetInteger( i );
+#endif
 	}
 }
 

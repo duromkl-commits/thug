@@ -44,18 +44,18 @@ DefineSingletonClass(CScreenElementManager, "Screen Element Manager");
 CScreenElementManager::CScreenElementManager()
 {
 #ifdef __PLAT_VITA__
-	VLOG( "SEM", "ctor: entree" );
+	VLOG( "SEM", "ctor: enter" );
 #endif
 	mp_root_element = NULL;
 	mp_resolve_temp = NULL;
 
 	// register event listener
 #ifdef __PLAT_VITA__
-	VLOG( "SEM", "ctor: avant RegisterWithTracker" );
+	VLOG( "SEM", "ctor: before RegisterWithTracker" );
 #endif
 	RegisterWithTracker(NULL);
 #ifdef __PLAT_VITA__
-	VLOG( "SEM", "ctor: apres RegisterWithTracker" );
+	VLOG( "SEM", "ctor: after RegisterWithTracker" );
 #endif
 
 	for (int i = 0; i < NUM_FOCUS_LISTS; i++)
@@ -73,7 +73,7 @@ CScreenElementManager::CScreenElementManager()
 	for (int i = 0; i < MAX_PAD_EVENT_TYPES; i++)
 		m_pad_event_type_tab[i] = 0;
 #ifdef __PLAT_VITA__
-	VLOG( "SEM", "ctor: sortie" );
+	VLOG( "SEM", "ctor: exit" );
 #endif
 }
 
@@ -99,7 +99,7 @@ CScreenElementPtr CScreenElementManager::CreateElement(uint32 type, uint32 id, S
 	// quelqu'un tente de le detruire : voir aussi la trace dans
 	// DestroyElement.
 	if( id == 0x18f173f3 )
-		VLOG( "2D", "rideau : CREE (type 0x%08x)", (unsigned)type );
+		VLOG( "2D", "curtain: CREATED (type 0x%08x)", (unsigned)type );
 #endif
 	CScreenElementPtr p_new_element = NULL;
 	
@@ -226,7 +226,7 @@ void CScreenElementManager::DestroyElement(uint32 id, ERecurse recurse, EPreserv
 {
 #ifdef __PLAT_VITA__
 	if( id == 0x18f173f3 )
-		VLOG( "2D", "rideau : DETRUIT demande" );
+		VLOG( "2D", "curtain: DESTROY requested" );
 #endif
 
 	
@@ -1047,7 +1047,7 @@ bool ScriptDestroyScreenElement(Script::CScriptStructure *pParams, Script::CScri
 	// le traitait en element d'ecran -> data abort (2026-10-05).
 	if( !id )
 	{
-		VLOG( "2D", "DestroyScreenElement sans id (element deja detruit) : ignore" );
+		VLOG( "2D", "DestroyScreenElement without id (element already destroyed): ignored" );
 		return true;
 	}
 #endif

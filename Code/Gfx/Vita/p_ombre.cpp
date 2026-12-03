@@ -58,7 +58,20 @@ float g_vita_ombre_pu = -4.0f;		// XBox render.cpp:2327, ZOFFSET
 // Auto-ombrage du skater (#45, p_ombre.h, "aom"). Coupe tant que non valide
 // a l'ecran. Part d'ombre : XBox instance.cpp:547.
 // "omd X" : decalage du PCF 4 points en texels (#69), 0 = echantillon unique.
+#ifdef THUG_DESKTOP
+// Desktop: soft edge (s_src_rec_f), shadow_softness in thug_desktop.ini.
+extern "C" float desktop_shadow_softness( void );
+float g_vita_ombre_douce = -1.0f;	// < 0 : read from the ini on first use
+static inline float douceur( void )
+{
+	if( g_vita_ombre_douce < 0.0f )
+		g_vita_ombre_douce = desktop_shadow_softness();
+	return g_vita_ombre_douce;
+}
+#else
 float g_vita_ombre_douce = 0.0f;	// xemu : bords NETS (creneles), pas plus doux -- laisse a 0
+static inline float douceur( void ) { return g_vita_ombre_douce; }
+#endif
 // "omc 0/1" (#70) : decoupe de la reception aux 4 bords lateraux de la boite
 // de lumiere par plans de decoupe materiels (sorties CLP du programme de
 // sommets). Sans elle, chaque maillage recepteur -- des sols entiers a
@@ -82,7 +95,13 @@ int   g_vita_ombre_region = 1;
 static bool s_region_posee = false;
 static int  s_region_w = 0, s_region_h = 0;
 static unsigned int s_region_n = 0, s_region_plein = 0, s_region_pix = 0;
+#ifdef THUG_DESKTOP
+// Off on desktop: from a 256x256 map over 96 inches, hard-edged, it laid
+// faceted dark stripes along the skater's limbs at full screen resolution.
+int   g_vita_auto_ombre = 0;
+#else
 int   g_vita_auto_ombre = 1;	// valide sur console le 2026-10-05 (Manhattan, aom 2 sans acne, cout nul)
+#endif
 float g_vita_aom_b0 = 1.5f;
 float g_vita_aom_b1 = 1.0f;
 float g_vita_aom_k  = 0.25f;
@@ -272,7 +291,7 @@ Nx::CTexture *OmbreCreerCible( int largeur, int hauteur )
 
 	Nx::CVitaTexture *p_tex = new Nx::CVitaTexture();
 	p_tex->SetGLTexture( t, OMB_TAILLE, OMB_TAILLE, false, 0 );
-	VLOG( "OMB", "cible d'ombre creee : texture GL %u, %dx%d (demande %dx%d)",
+	VLOG( "OMB", "shadow target created: GL texture %u, %dx%d (asked %dx%d)",
 	      (unsigned)t, OMB_TAILLE, OMB_TAILLE, largeur, hauteur );
 	return p_tex;
 }
@@ -291,14 +310,14 @@ void OmbreProjeter( Nx::CTexture *p_tex, Nx::CModel *p_modele )
 			}
 	if( !p )
 	{
-		VLOG( "OMB", "!! table des projections pleine (%d) : ombre ignoree", OMB_MAX_PROJ );
+		VLOG( "OMB", "!! projection table full (%d): shadow ignored", OMB_MAX_PROJ );
 		return;
 	}
 	memset( p, 0, sizeof( *p ));
 	p->p_tex    = p_tex;
 	p->gl_tex   = static_cast<Nx::CVitaTexture *>( p_tex )->GetGLTexture();
 	p->p_modele = p_modele;
-	VLOG( "OMB", "projection : texture GL %u -> modele %p (%d geoms)",
+	VLOG( "OMB", "projection: GL texture %u -> model %p (%d geoms)",
 	      (unsigned)p->gl_tex, (void *)p_modele, p_modele ? p_modele->GetNumGeoms() : 0 );
 }
 
@@ -349,8 +368,8 @@ void OmbreCamera( Nx::CTexture *p_tex, Gfx::Camera *p_cam )
 	memcpy( p->r, r, sizeof( r ));
 	memcpy( p->u, u, sizeof( u ));
 	if( !p->cam_ok )
-		VLOG( "OMB", "camera de lumiere : P (%.0f %.0f %.0f) f (%.2f %.2f %.2f)%s",
-		      p->P[0], p->P[1], p->P[2], f[0], f[1], f[2], verticale ? " verticale" : "" );
+		VLOG( "OMB", "light camera: P (%.0f %.0f %.0f) f (%.2f %.2f %.2f)%s",
+		      p->P[0], p->P[1], p->P[2], f[0], f[1], f[2], verticale ? " vertical" : "" );
 	p->cam_ok = true;
 }
 
@@ -364,7 +383,7 @@ void OmbreArreter( Nx::CTexture *p_tex )
 	// le detruit juste apres). vitaGL differe les liberations GPU.
 	if( p->fbo )
 		glDeleteFramebuffers( 1, &p->fbo );
-	VLOG( "OMB", "projection arretee : texture GL %u", (unsigned)p->gl_tex );
+	VLOG( "OMB", "projection stopped: GL texture %u", (unsigned)p->gl_tex );
 	memset( p, 0, sizeof( *p ));
 }
 
@@ -472,9 +491,29 @@ static const char *s_src_rec_f =
 	"	uniform float uDoux)\n"
 	"{\n"
 	"	float z = saturate(vS.z);\n"
+#ifdef THUG_DESKTOP
+	// Desktop: 12-tap Poisson disk of radius uDoux texels -- a soft penumbra
+	// instead of the console's 4-tap edge.
+	"	float2 d = float2(uDoux / 256.f, uDoux / 256.f);\n"
+	"	float s = (1.f / 12.f) * (\n"
+	"		  ombre_tap(uOmbre, vS.xy + d * float2(-0.326f, -0.406f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(-0.840f, -0.074f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(-0.696f, 0.457f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(-0.203f, 0.621f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(0.962f, -0.195f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(0.473f, -0.480f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(0.519f, 0.767f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(0.185f, -0.893f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(0.507f, 0.064f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(0.896f, 0.412f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(-0.322f, -0.933f), z)\n"
+	"		+ ombre_tap(uOmbre, vS.xy + d * float2(-0.792f, -0.598f), z)\n"
+	"		);\n"
+#else
 	"	float2 d = float2(uDoux / 256.f, uDoux / 256.f);\n"
 	"	float s = 0.25f * (ombre_tap(uOmbre, vS.xy + float2(-d.x, -d.y), z) + ombre_tap(uOmbre, vS.xy + float2(d.x, -d.y), z)\n"
 	"	                 + ombre_tap(uOmbre, vS.xy + float2(-d.x, d.y), z) + ombre_tap(uOmbre, vS.xy + float2(d.x, d.y), z));\n"
+#endif
 	"	float2 hors = step(float2(1.f, 1.f), vS.xy) + step(vS.xy, float2(0.f, 0.f));\n"
 	"	s = s * (1.f - saturate(hors.x + hors.y));\n"
 	"	float k = min(1.f, 1.6f - s);\n"
@@ -513,13 +552,13 @@ static GLuint lier( const char *p_vs, const char *p_fs, const char *p_nom,
                     const char **pp_attr, const int *p_loc, int n_attr )
 {
 	char nom[64];
-	snprintf( nom, sizeof( nom ), "%s sommets", p_nom );
+	snprintf( nom, sizeof( nom ), "%s vertices", p_nom );
 	GLuint vs = CompilerShaderCache( GL_CG_VERTEX_SHADER_EXT, p_vs, nom );
 	snprintf( nom, sizeof( nom ), "%s pixels", p_nom );
 	GLuint fs = CompilerShaderCache( GL_CG_FRAGMENT_SHADER_EXT, p_fs, nom );
 	if( !vs || !fs )
 	{
-		VLOG( "OMB", "!! shaders '%s' refuses", p_nom );
+		VLOG( "OMB", "!! shaders '%s' rejected", p_nom );
 		return 0;
 	}
 	GLuint prog = glCreateProgram();
@@ -532,7 +571,7 @@ static GLuint lier( const char *p_vs, const char *p_fs, const char *p_nom,
 	glGetProgramiv( prog, GL_LINK_STATUS, &ok );
 	if( !ok )
 	{
-		VLOG( "OMB", "!! edition de liens '%s' refusee", p_nom );
+		VLOG( "OMB", "!! link of '%s' rejected", p_nom );
 		return 0;
 	}
 	return prog;
@@ -565,7 +604,7 @@ static bool carte_prete( void )
 	for( int k = 0; k < 4; ++k )
 		s_ca_l[k] = glGetUniformLocation( s_prog_carte, s_noms_l[k] );
 	s_ca_b = glGetUniformLocation( s_prog_carte, "uB" );
-	VLOG( "OMB", "programme de la carte pret" );
+	VLOG( "OMB", "map program ready" );
 	s_etat_carte = 1;
 	return true;
 }
@@ -594,7 +633,7 @@ static bool reception_prete( void )
 	glUniform1i( glGetUniformLocation( s_prog_rec, "uTex" ), 0 );
 	glUniform1i( glGetUniformLocation( s_prog_rec, "uOmbre" ), 1 );
 	glUseProgram( prog_avant );
-	VLOG( "OMB", "programme de reception pret (decoupe CLP : uniforme %d)", (int)s_re_decoupe );
+	VLOG( "OMB", "receiver program ready (CLP clip: uniform %d)", (int)s_re_decoupe );
 	s_etat_rec = 1;
 	return true;
 }
@@ -648,12 +687,12 @@ static bool fbo_pret( SProjection *p )
 	glBindFramebuffer( GL_FRAMEBUFFER, fb_avant );
 	if( statut != GL_FRAMEBUFFER_COMPLETE )
 	{
-		VLOG( "OMB", "!! FBO d'ombre incomplet (0x%x) : pas d'ombre", (unsigned)statut );
+		VLOG( "OMB", "!! shadow FBO incomplete (0x%x): no shadow", (unsigned)statut );
 		glDeleteFramebuffers( 1, &p->fbo );
 		p->fbo = 0;
 		return false;
 	}
-	VLOG( "OMB", "FBO d'ombre pret (texture GL %u)", (unsigned)p->gl_tex );
+	VLOG( "OMB", "shadow FBO ready (GL texture %u)", (unsigned)p->gl_tex );
 	p->fbo_etat = 1;
 	return true;
 }
@@ -881,19 +920,17 @@ void OmbreCarteRendu( void )
 			const SProjection *p = &s_proj[i];
 			if( !p->p_tex )
 				continue;
-			VLOG( "OMB", "ombre %d : P (%.0f %.0f %.0f) f (%.2f %.2f %.2f) cible (%.0f %.0f %.0f), "
-			             "carte %s (%d geoms)",
+			VLOG( "OMB", "shadow %d: P (%.0f %.0f %.0f) f (%.2f %.2f %.2f) target (%.0f %.0f %.0f), map %s (%d geoms)",
 			      i, p->P[0], p->P[1], p->P[2], p->f[0], p->f[1], p->f[2],
 			      p->P[0] + p->f[0] * 72.0f, p->P[1] + p->f[1] * 72.0f, p->P[2] + p->f[2] * 72.0f,
-			      ( p->carte_img == s_image ) ? "rendue" : "ABSENTE", p->n_geoms );
+			      ( p->carte_img == s_image ) ? "rendered" : "MISSING", p->n_geoms );
 		}
 	if(( s_n % 600 ) == 0 )
 	{
-		VLOG( "OMB", "cout processeur : carte %.3f ms/image, reception %.3f ms/image (%d maillages/image), "
-		             "translucides %.3f ms/image (%d.%02d maillages/image), decoupe CLP %s",
+		VLOG( "OMB", "CPU cost: map %.3f ms/frame, receiver %.3f ms/frame (%d meshes/frame), translucents %.3f ms/frame (%d.%02d meshes/frame), CLP clip %s",
 		      (float)s_us_carte / 600000.0f, (float)s_us_rec / 600000.0f, s_n_rec / 600,
 		      (float)s_us_rec_t / 600000.0f, s_n_rec_t / 600, ( s_n_rec_t % 600 ) / 6,
-		      g_vita_ombre_decoupe ? "MARCHE" : "ARRET" );
+		      g_vita_ombre_decoupe ? "ON" : "OFF" );
 		s_us_carte = s_us_rec = s_us_rec_t = 0;
 		s_n_rec = s_n_rec_t = 0;
 	}
@@ -995,7 +1032,7 @@ bool OmbreReceptionDebut( int i, const float *pv )
 	// carte ; hors de [0,1] le pixel vaut k = 1, la marge n'est que prudence.
 	if( s_re_decoupe >= 0 )
 		glUniform1f( s_re_decoupe, g_vita_ombre_decoupe
-		             ? ( 1.0f + fabsf( g_vita_ombre_douce )) / (float)OMB_TAILLE : 1e4f );
+		             ? ( 1.0f + fabsf( douceur() )) / (float)OMB_TAILLE : 1e4f );
 
 	// Carte sur l'unite 1, texture du materiau sur l'unite 0.
 	glActiveTexture( GL_TEXTURE1 );
@@ -1097,7 +1134,7 @@ void OmbreReceptionMaillage( unsigned int vbo, unsigned int uvbo, unsigned int i
 	// Toujours une texture valide sur l'unite 0 : la carte elle-meme a defaut.
 	glBindTexture( GL_TEXTURE_2D, m ? texture : s_rec_tex_ombre );
 	glUniform1f( s_re_masque, m ? 1.0f : 0.0f );
-	if( s_re_doux >= 0 ) glUniform1f( s_re_doux, g_vita_ombre_douce );
+	if( s_re_doux >= 0 ) glUniform1f( s_re_doux, douceur() );
 	glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, ibo );
 	glDrawElements( GL_TRIANGLE_STRIP, num_indices, GL_UNSIGNED_SHORT, NULL );
 }
@@ -1113,7 +1150,7 @@ void OmbreReceptionFin( void )
 	}
 	if( s_region_n + s_region_plein >= 1200 )
 	{
-		VLOG( "OMB", "region de tuiles (omr %d) : %u receptions, %u plein ecran, %u pixels en moyenne",
+		VLOG( "OMB", "tile region (omr %d): %u receivers, %u full screen, %u pixels on average",
 		      g_vita_ombre_region, s_region_n, s_region_plein,
 		      s_region_n ? s_region_pix / s_region_n : 0 );
 		s_region_n = s_region_plein = s_region_pix = 0;

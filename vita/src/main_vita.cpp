@@ -35,7 +35,7 @@ int main(int argc, char *argv[])
 {
     vita_log_init();
 
-    VLOG("SYS", "THUG-Vita — palier 0 (squelette)");
+    VLOG("SYS", "THUG desktop, stage 0 (skeleton)");
     VLOG("SYS", "build %s %s", __DATE__, __TIME__);
 
     // 444 MHz = le maximum accessible par l'API officielle (au-delà il faut un
@@ -45,7 +45,7 @@ int main(int argc, char *argv[])
     scePowerSetBusClockFrequency(222);
     scePowerSetGpuClockFrequency(222);
     scePowerSetGpuXbarClockFrequency(166);
-    VLOG("SYS", "horloges: ARM=%d BUS=%d GPU=%d",
+    VLOG("SYS", "clocks: ARM=%d BUS=%d GPU=%d",
          scePowerGetArmClockFrequency(),
          scePowerGetBusClockFrequency(),
          scePowerGetGpuClockFrequency());
@@ -58,11 +58,11 @@ int main(int argc, char *argv[])
     SceKernelFreeMemorySizeInfo mem;
     mem.size = sizeof(mem);
     if (sceKernelGetFreeMemorySize(&mem) == 0) {
-        VLOG("SYS", "RAM libre — MAIN=%d Ko CDRAM=%d Ko PHYCONT=%d Ko",
+        VLOG("SYS", "free RAM: MAIN=%d KB CDRAM=%d KB PHYCONT=%d KB",
              mem.size_user / 1024, mem.size_cdram / 1024,
              mem.size_phycont / 1024);
     } else {
-        VLOG("SYS", "sceKernelGetFreeMemorySize a echoue");
+        VLOG("SYS", "sceKernelGetFreeMemorySize failed");
     }
 
     // libshacccg.suprx : requis par vitaGL pour compiler du GLSL au runtime.
@@ -81,16 +81,16 @@ int main(int argc, char *argv[])
         if (f >= 0) {
             SceOff sz = sceIoLseek(f, 0, SCE_SEEK_END);
             sceIoClose(f);
-            VLOG("SYS", "libshacccg TROUVE: %s (%lld o)", kShaccPaths[i],
+            VLOG("SYS", "libshacccg FOUND: %s (%lld bytes)", kShaccPaths[i],
                  (long long)sz);
             shacc_found = 1;
         } else {
-            VLOG("SYS", "libshacccg absent: %s (0x%08X)", kShaccPaths[i],
+            VLOG("SYS", "libshacccg missing: %s (0x%08X)", kShaccPaths[i],
                  (unsigned)f);
         }
     }
     if (!shacc_found)
-        VLOG("SYS", "AUCUN libshacccg — la compilation GLSL runtime echouera");
+        VLOG("SYS", "NO libshacccg -- runtime GLSL compilation will fail");
 
     // vglInitExtended plutôt que vglInit : c'est la forme utilisée par les
     // ports qui tournent sur cette console. legacy_pool_size=0 — le pipeline
@@ -111,8 +111,8 @@ int main(int argc, char *argv[])
     VLOG("GFX", "vglInitExtended(0, 960x544, 6 Mo, no MSAA)...");
     GLboolean res_fallback = vglInitExtended(0, 960, 544, 6 * 1024 * 1024,
                                              SCE_GXM_MULTISAMPLE_NONE);
-    VLOG("GFX", "vglInit rendu -> %d (%s)", (int)res_fallback,
-         res_fallback ? "resolution RABAISSEE" : "resolution demandee accordee");
+    VLOG("GFX", "vglInit returned -> %d (%s)", (int)res_fallback,
+         res_fallback ? "resolution LOWERED" : "requested resolution granted");
 
     VLOG("GFX", "GL_VERSION=%s", (const char *)glGetString(GL_VERSION));
     VLOG("GFX", "GL_RENDERER=%s", (const char *)glGetString(GL_RENDERER));
@@ -123,7 +123,7 @@ int main(int argc, char *argv[])
     // avec le fond de LiveArea.
     glClearColor(0.45f, 0.05f, 0.65f, 1.0f);
 
-    VLOG("GFX", "boucle de rendu — START pour quitter");
+    VLOG("GFX", "render loop -- START to quit");
 
     SceCtrlData pad;
     unsigned int frame = 0;
@@ -131,7 +131,7 @@ int main(int argc, char *argv[])
     while (1) {
         sceCtrlPeekBufferPositive(0, &pad, 1);
         if (pad.buttons & SCE_CTRL_START) {
-            VLOG("SYS", "START pressé — sortie propre");
+            VLOG("SYS", "START pressed -- clean exit");
             break;
         }
 
@@ -147,7 +147,7 @@ int main(int argc, char *argv[])
     // Pas de vglEnd()/vglTerm() : cette version de vitaGL n'expose aucune
     // fonction de terminaison (vérifié au nm sur libvitaGL.a). On sort du
     // process, le kernel récupère tout.
-    VLOG("SYS", "au revoir");
+    VLOG("SYS", "goodbye");
     vita_log_shutdown();
 
     sceKernelExitProcess(0);

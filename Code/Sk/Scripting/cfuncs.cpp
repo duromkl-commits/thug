@@ -70,6 +70,9 @@
 #include <gfx/NxModel.h>
 #include <gfx/NxTexMan.h>
 #include <gfx/NxLoadScreen.h>
+#ifdef THUG_DESKTOP
+#include <gfx/2D/ScreenElemMan.h>
+#endif
 #include <gfx/NxLightMan.h>
 #include <gfx/NxViewMan.h>
 #include <gfx/NxMiscFX.h>
@@ -162,6 +165,11 @@
 #endif
 
 #include <sk/language.h>
+#ifdef THUG_DESKTOP
+#include "custom_music.h"
+#ifdef THUG_DESKTOP
+#endif
+#endif
 
 bool DumpFunctionTimesTrigger=false;
 
@@ -480,6 +488,15 @@ static	void	s_second_controller_check_code( const Tsk::Task< int > &task )
 		s_last_link_test = Tmr::GetTime();
 	}
 #endif
+#ifdef THUG_DESKTOP
+	// No network play on desktop: drop the Xbox main menu's System Link item
+	// (its enable/disable scripts already check that it exists).
+	{
+		Front::CScreenElementManager* p_man = Front::CScreenElementManager::Instance();
+		if( p_man && p_man->GetElement( CRCD( 0x0fd408e1, "mm_multi_play" )))
+			p_man->DestroyElement( CRCD( 0x0fd408e1, "mm_multi_play" ));
+	}
+#endif
 }
 
 /******************************************************************/
@@ -556,8 +573,8 @@ bool SetActiveCamera(uint32 id, int viewport, bool move_to_current)
 	// alors qu'il lui faut la sienne, fixe. Cette fonction est le seul endroit
 	// qui installe une camera dans un viewport, et elle abandonne en silence
 	// dans deux cas : objet introuvable, ou objet sans composant camera.
-	VLOG( "CAM", "SetActiveCamera(id 0x%08x, viewport %d) : composant %s",
-	      (unsigned)id, viewport, p_cam_comp ? "TROUVE" : "ABSENT" );
+	VLOG( "CAM", "SetActiveCamera(id 0x%08x, viewport %d): component %s",
+	      (unsigned)id, viewport, p_cam_comp ? "FOUND" : "MISSING" );
 #endif
 
 	if (p_cam_comp)
@@ -3083,6 +3100,11 @@ bool ScriptTrackEnabled(Script::CStruct *pParams, Script::CScript *pScript)
 	
 	Dbg_MsgAssert( track_num>=0 && track_num < Pcm::GetNumTracks(Pcm::TRACKLIST_PERM),( "\n%s\nBad track number of %d sent to TrackEnabled, num tracks = %d", pScript->GetScriptInfo(), track_num, Pcm::GetNumTracks(Pcm::TRACKLIST_PERM) ));
 	
+#ifdef THUG_DESKTOP
+	// Up to 512 tracks on the desktop: the two 64-bit words below only cover
+	// 128 (and shifting by 64 or more reads some other track's bit).
+	return !Pcm::GetTrackForbiddenStatus(track_num, Pcm::TRACKLIST_PERM);
+#endif
 	uint64 list1,list2;
     Pcm::GetPlaylist(&list1, &list2);
     
@@ -3561,6 +3583,56 @@ bool ScriptPlayStream( Script::CStruct *pParams, Script::CScript *pScript )
 			volR = volume;
 		}
 		pParams->GetFloat( CHECKSUM_PITCH, &pitch );
+#ifdef THUG_DESKTOP
+		// An extra skater's bail vocals at its own pitch; with a voice bank
+		// (data/voices/<skater>.txt) one of its own WAV clips replaces THUG's
+		// create-a-skater bail stream.
+		if ( pScript && pScript->mpObject && pScript->mpObject->GetType() == SKATE_TYPE_SKATER )
+		{
+			const uint32 nom = ((Obj::CSkater *)pScript->mpObject.Convert())->m_skaterNameChecksum;
+			const int p = custom_skater_voice_pitch( nom );
+			if ( p > 0 && !pParams->ContainsComponentNamed( CHECKSUM_PITCH ))
+				pitch = (float)p;
+			static uint32 s_bails[36];
+			if ( !s_bails[0] )
+			{
+				static const char *genres = "mf";
+				static const char *coups[3] = { "knee", "ankle", "kick" };
+				int k = 0;
+				for ( int g = 0; g < 2; ++g )
+					for ( int c = 0; c < 3; ++c )
+						for ( int n = 1; n <= 6; ++n )
+						{
+							char b[32];
+							sprintf( b, "custom%c_%s%02d", genres[g], coups[c], n );
+							s_bails[k++] = Crc::GenerateCRCFromString( b );
+						}
+			}
+			bool bail = false;
+			for ( int k = 0; k < 36 && !bail; ++k )
+				bail = ( s_bails[k] == streamNameChecksum );
+			char clip[256];
+			const bool a_clip = bail && p > 0 && custom_skater_voice_clip( nom, clip, sizeof( clip ));
+			static int n_log;
+			if ( bail && n_log < 40 )
+			{
+				++n_log;
+				VLOG( "PCM", "bail stream for skater %08x: pitch %d, %s", nom, p, a_clip ? clip : "no clip (stock voice)" );
+			}
+			if ( a_clip )
+			{
+				// one vocal per bail: the bail itself asks for one
+				// (trickcomponent.cpp), and its anim event may ask again
+				static Tmr::Time s_derniere = 0;
+				const Tmr::Time maintenant = Tmr::GetTime();
+				if ( s_derniere && maintenant - s_derniere < 1500 )
+					return true;
+				s_derniere = maintenant;
+				streamNameChecksum = Crc::GenerateCRCFromString( clip );
+				desktop_voice_wav( streamNameChecksum, clip );
+			}
+		}
+#endif
 		pParams->GetInteger( 0x9d5923d8, &priority ); // priority
 		pParams->GetChecksum( 0x40c698af, &id ); // id
 		pParams->GetInteger( CRCD(0xf5c3922b,"lipsync") , &lipsync );
@@ -3809,6 +3881,12 @@ bool ScriptFreeStreamFrameAmp( Script::CStruct *pParams, Script::CScript *pScrip
 // @parmopt float | volR | 100.0 | volume of right channel
 // @parmopt float | pitch | 100.0 | 
 // @parmopt name | id | 0 | control ID (used instead of sound name for script control purposes)
+} // namespace CFuncs
+#ifdef THUG_DESKTOP
+extern "C" int desktop_son_brut;	// soundfx.cpp
+#endif
+namespace CFuncs
+{
 bool ScriptPlaySound(Script::CStruct *pParams, Script::CScript *pScript)
 {
 	uint32 SoundChecksum = 0;
@@ -3837,12 +3915,21 @@ bool ScriptPlaySound(Script::CStruct *pParams, Script::CScript *pScript)
 	vol.SetChannelVolume( 1, VolR );
 	
 	Sfx::CSfxManager * sfx_manager =  Sfx::CSfxManager::Instance();
+#ifdef THUG_DESKTOP
+	// Sounds the skater's own scripts play (Hidden Combo, special trick,
+	// boneless...) stay out of Sound Salad, like its board sounds (Marcus)
+	const int desktop_brut0 = desktop_son_brut;
+	if( pScript && pScript->mpObject && pScript->mpObject->GetType() == SKATE_TYPE_SKATER ) desktop_son_brut = 1;
+#endif
 	if( !sfx_manager->PlaySound( SoundChecksum, &vol, Pitch, id ))
 	{
 #ifdef __NOPT_ASSERT__
 		printf( "failed to play sound %s", Script::FindChecksumName( SoundChecksum ) );
 #endif	
 	}
+#ifdef THUG_DESKTOP
+	desktop_son_brut = desktop_brut0;
+#endif
 	return true;
 }
 
@@ -5224,6 +5311,7 @@ bool ScriptUnloadAllLevelGeometry(Script::CStruct *pParams, Script::CScript *pSc
 
 bool ScriptLoadScene(Script::CStruct *pParams, Script::CScript *pScript)
 {
+	VLOG( "LVL", "LoadScene" );
 	bool is_dictionary = pParams->ContainsFlag(CRCD(0x3d559e7d,"is_dictionary"));  		// piece dictionary, like the park editor
 	bool is_sky = pParams->ContainsFlag(CRCD(0xb5bd28d8,"is_sky"));						// a sky dome
 	bool is_net = pParams->ContainsFlag(CRCD(0x417149c8,"is_net"));						// the _net version
@@ -5346,7 +5434,7 @@ bool ScriptLoadCollision(Script::CStruct *pParams, Script::CScript *pScript)
 		      p_scene_name ? p_scene_name : "?", (void *)p_scene );
 		if( !p_scene )
 		{
-			VLOG( "COL", "  scene INTROUVABLE -- collision ignoree" );
+			VLOG( "COL", "  scene NOT FOUND -- collision ignored" );
 			return true;
 		}
 #endif
@@ -5649,6 +5737,11 @@ static void MaybeKillObject( Obj::CObject *pOb, void *pVoidData )
 	if ( pOb->GetID() == nodeName )
 	{
 		Dbg_MsgAssert( pOb != pInfo->forbiddenObject,( "Can't issue a kill command from within the script of the object you're killing:  Use Die command." ));
+#ifdef THUG_DESKTOP
+		// THPS3 scripts (Kill prefix = "TRG_Ped_...") can name the caller:
+		// destroying it would free the running script. Die instead.
+		if( pOb == pInfo->forbiddenObject ) { pOb->MarkAsDead(); return; }
+#endif
 		pOb->DestroyIfUnlocked( );
 //		pOb->MarkAsDead();
 	}
@@ -5722,8 +5815,7 @@ bool ScriptKillFromNodeIndex( int nodeIndex, Script::CScript *pScript )
 				// We only want to get sectors from the main scene, as that is what the node array applies to															
 				Nx::CScene * p_main_scene = Nx::CEngine::sGetMainScene();
 				Nx::CSector *p_sector = p_main_scene->GetSector(checksumName);
-				Dbg_MsgAssert(p_sector,("sGetSector(0x%x) returned NULL (%s)",checksumName,Script::FindChecksumName(checksumName)));
-				p_sector->SetActive(false);
+				if (p_sector) p_sector->SetActive(false);
 				//Bsp::SetWorldSectorFlag(  checksumName, mSD_KILLED );
 
 				// If this node is an occluder, let the occlusion code know that this occluder is no longer enabled.
@@ -5766,6 +5858,16 @@ bool DoNodeActionFromNodeNum( int nodeNum, int action, Script::CScript *pScript,
     GameNet::Manager * gamenet_man =  GameNet::Manager::Instance();
 	Mdl::Skate * skate_mod =  Mdl::Skate::Instance();
 
+#ifdef THUG_DESKTOP
+	// A name with no node (FindNamedNode gives -1): THPS4 goals name objects
+	// the converter left out. The original read past the node array.
+	{
+		Script::CArray *p_nodes = Script::GetArray( CRCD(0xc472ecc5,"NodeArray"), Script::NO_ASSERT );
+		if( !p_nodes || nodeNum < 0 || nodeNum >= (int)p_nodes->GetSize())
+			return false;
+	}
+#endif
+
 // In net games, check if the node is flagged to be absent
 // and just ignore the command it fo	
 	if( gamenet_man->InNetMode())
@@ -5793,6 +5895,33 @@ bool DoNodeActionFromNodeNum( int nodeNum, int action, Script::CScript *pScript,
 	}
 	
 	
+#ifdef THUG_DESKTOP
+	// Create on a node whose object is still alive. THUG's scripts never do
+	// it (debug builds assert), but THPS3's do: the Foundry bucket operator's
+	// rant creates TRG_Ped_BucketOp_Norm, then Dies, and the second rant runs
+	// ON TRG_Ped_BucketOp_Norm. A second object under the same ID left a
+	// stale tracker entry once one of them died; the next SkaterInRadius
+	// event on the survivor jumped through the freed object (crash).
+	// Alive object: skip. The caller's own object: create it again once
+	// its Die has gone through (desktop_create_later).
+	if( action == NODE_ACTION_CREATE )
+	{
+		const uint32 nm = SkateScript::GetNodeNameChecksum( nodeNum );
+		Obj::CObject *p_old = nm ? Obj::CTracker::Instance()->GetObject( nm ) : NULL;
+		if( p_old && p_old->GetID() == nm && !p_old->IsDead())
+		{
+			if( pScript && pScript->mpObject.Convert() == p_old )
+			{
+				Script::CStruct later;
+				later.AddChecksum( CRCD(0xa1dc81f9,"Name"), nm );
+				Script::SpawnScript( Script::GenerateCRC( "desktop_create_later" ), &later );
+				VLOG( "LVL", "Create %s from its own script: again after it dies", Script::FindChecksumName( nm ));
+			}
+			return true;
+		}
+	}
+#endif
+
     switch ( action )
 	{
 		case ( NODE_ACTION_CREATE ):
@@ -5905,8 +6034,25 @@ bool DoNodeAction( Script::CStruct *pParams, Script::CScript *pScript, int actio
 		uint16 numNodes = 0;
 	  //  const uint16 *pMatchingNodes = SkateScript::GetPrefixedNodes( pPrefix, &numNodes );
 		const uint16 *pMatchingNodes = SkateScript::GetPrefixedNodes( prefixChecksum, &numNodes );
+#ifdef THUG_DESKTOP
+		// diagnostic for invisible goal pickups (Speak Hawaiian letters)
+		if( action == NODE_ACTION_CREATE || action == NODE_ACTION_KILL )
+			VLOG( "LVL", "%s prefix %s (%08x): %d nodes (%s)", action == NODE_ACTION_CREATE ? "Create" : "Kill",
+				Script::FindChecksumName( prefixChecksum ), prefixChecksum, numNodes, pScript ? Script::FindChecksumName( pScript->mScriptChecksum ) : "?" );
+#endif
 		for ( i = 0; i < numNodes; i++ )
 		{
+#ifdef THUG_DESKTOP
+			if( action == NODE_ACTION_CREATE )
+			{
+				const bool ok = DoNodeActionFromNodeNum( pMatchingNodes[ i ], action, pScript, pParams );
+				uint32 nm = 0;
+				Script::CStruct *pn = SkateScript::GetNode( pMatchingNodes[ i ] );
+				if( pn ) pn->GetChecksum( CRCD(0xa1dc81f9,"Name"), &nm );
+				VLOG( "LVL", "  create node %d %s -> %d", pMatchingNodes[ i ], Script::FindChecksumName( nm ), ok );
+				continue;
+			}
+#endif
 			if ( DoNodeActionFromNodeNum( pMatchingNodes[ i ], action, pScript, pParams ) )
 			{
 				if ( action == NODE_ACTION_CHECK_IF_ALIVE )
@@ -6173,6 +6319,7 @@ void	CleanupBeforeParseNodeArray()
 // @script | ParseNodeArray | Parses the loaded node array 
 bool ScriptParseNodeArray( Script::CStruct *pParams, Script::CScript *pScript )
 {
+	VLOG( "LVL", "ParseNodeArray: start" );
 	Mem::PushMemProfile("ParseNodeArray");
 
 	CleanupBeforeParseNodeArray();	
@@ -6188,6 +6335,7 @@ bool ScriptParseNodeArray( Script::CStruct *pParams, Script::CScript *pScript )
 	Obj::CRailManager *p_rail_man = skate_mod->GetRailManager();
 	Dbg_MsgAssert(p_rail_man,("Missing rail manager"));					 
 	p_rail_man->AddRailsFromNodeArray(pNodeArray );					 									  
+	VLOG( "LVL", "ParseNodeArray: rails added, %d nodes", (int)pNodeArray->GetSize() );
 	Mem::PopMemProfile();
 	
 	// Nav nodes are added separately.
@@ -6435,11 +6583,15 @@ bool ScriptParseNodeArray( Script::CStruct *pParams, Script::CScript *pScript )
 		}				
 	}	
 	
+	VLOG( "LVL", "ParseNodeArray: nodes created" );
 	Dbg_MsgAssert(!fail, ("ParseNodeArray FAILED, see above for reasons labled FAILED BECAUSE \n"));
 	
 	Obj::Proxim_AddedAll();
+	VLOG( "LVL", "ParseNodeArray: proxim done" );
 	p_rail_man->AddedAll();
+	VLOG( "LVL", "ParseNodeArray: rails done" );
 	Mdl::Skate::Instance()->GetGapChecklist()->FindGaps();
+	VLOG( "LVL", "ParseNodeArray: gaps found" );
 
 	/*
 	// STUPID HACK
@@ -6545,6 +6697,7 @@ static char LastNodeArrayLoaded[128];
 // @uparm "string" | File name to load
 bool ScriptLoadNodeArray(Script::CStruct *pParams, Script::CScript *pScript)
 {
+	VLOG( "LVL", "LoadNodeArray: start" );
 	Mem::PushMemProfile("LoadNodeArray");
 	
 	// Remove any spawned scripts that might have been left over from the previous level.
@@ -6961,7 +7114,7 @@ bool ScriptSetUVWibbleParams(Script::CStruct *pParams, Script::CScript *pScript)
 
 	// Find sector
 	Nx::CSector *p_sector = Nx::CEngine::sGetSector(checksum);
-	Dbg_MsgAssert(p_sector, ("Can't find sector %x in world", checksum));
+	if (!p_sector) return true;	// desktop: missing sector in a converted level
 
 	// Extract all the parameters
     float u_velocity;
@@ -7004,7 +7157,7 @@ bool ScriptEnableExplicitUVWibble(Script::CStruct *pParams, Script::CScript *pSc
 
 	// Find sector
 	Nx::CSector *p_sector = Nx::CEngine::sGetSector(checksum);
-	Dbg_MsgAssert(p_sector, ("Can't find sector %x in world", checksum));
+	if (!p_sector) return true;	// desktop: missing sector in a converted level
 
 	p_sector->UseExplicitUVWibble(true);
 
@@ -7024,7 +7177,7 @@ bool ScriptDisableExplicitUVWibble(Script::CStruct *pParams, Script::CScript *pS
 
 	// Find sector
 	Nx::CSector *p_sector = Nx::CEngine::sGetSector(checksum);
-	Dbg_MsgAssert(p_sector, ("Can't find sector %x in world", checksum));
+	if (!p_sector) return true;	// desktop: missing sector in a converted level
 
 	p_sector->UseExplicitUVWibble(false);
 
@@ -7046,7 +7199,7 @@ bool ScriptSetUVWibbleOffsets(Script::CStruct *pParams, Script::CScript *pScript
 
 	// Find sector
 	Nx::CSector *p_sector = Nx::CEngine::sGetSector(checksum);
-	Dbg_MsgAssert(p_sector, ("Can't find sector %x in world", checksum));
+	if (!p_sector) return true;	// desktop: missing sector in a converted level
 
 	// Extract all the parameters
     float u_offset;
@@ -7967,7 +8120,7 @@ bool ScriptCleanup(Script::CStruct *pParams, Script::CScript *pScript)
 	// decompression. Sur Xbox ce va-et-vient etait indolore, ici c'est un gel
 	// visible. On mesure d'abord A QUELLE FREQUENCE ce chemin est emprunte
 	// avant de decider s'il faut garder le fichier en memoire.
-	VLOG( "PRE", "dechargement de skaterparts.pre (10,3 Mo)" );
+	VLOG( "PRE", "unloading skaterparts.pre (10.3 MB)" );
 #endif
 
 	pre_mgr->UnloadPre( "skaterparts.pre", true );
@@ -8789,8 +8942,7 @@ bool ScriptSetVisibilityFromNodeIndex( int nodeIndex, bool invisible, int viewpo
 				// We only want to get sectors from the main scene, as that is what the node array applies to															
 				Nx::CScene * p_main_scene = Nx::CEngine::sGetMainScene();
 				Nx::CSector *p_sector = p_main_scene->GetSector(checksumName);
-				Dbg_MsgAssert(p_sector,("sGetSector(0x%x) returned NULL (%s)",checksumName,Script::FindChecksumName(checksumName)));
-
+				if (!p_sector) break;
 				uint32 orig_flag = p_sector->GetVisibility();
 				uint32 flag = 0x1; 
 				if (viewport_number == 1)
@@ -8873,8 +9025,7 @@ bool ScriptCheckExistenceFromNodeIndex( int nodeIndex )
 				// We only want to get sectors from the main scene, as that is what the node array applies to															
 				Nx::CScene * p_main_scene = Nx::CEngine::sGetMainScene();
 				Nx::CSector *p_sector = p_main_scene->GetSector(checksumName);
-				Dbg_MsgAssert(p_sector,("sGetSector(0x%x) returned NULL (%s)",checksumName,Script::FindChecksumName(checksumName)));
-				return (p_sector->IsActive());
+				return (p_sector && p_sector->IsActive());
 				//return ( Bsp::WorldSectorIsAlive( checksumName ) );
 			}
 			break;
@@ -9158,7 +9309,7 @@ bool ScriptSpawnScript(Script::CStruct *pParams, Script::CScript *pScript)
 		if( !s_dit )
 		{
 			s_dit = true;
-			VLOG( "FMV", "attract_mode_timer ignore : pas de video de demo (#74)" );
+			VLOG( "FMV", "attract_mode_timer ignored: no demo video (#74)" );
 		}
 		return true;
 	}
@@ -10258,7 +10409,7 @@ bool ScriptSkatersAreReady(Script::CStruct *pParams, Script::CScript *pScript)
 	{
 		static int s_n = 0;
 		if(( ++s_n % 120 ) == 1 )
-			VLOG( "RDY", "SkatersAreReady : pret=%d skaters=%d observe=%d netgame=%d",
+			VLOG( "RDY", "SkatersAreReady: ready=%d skaters=%d observer=%d netgame=%d",
 			      (int)gamenet_man->ReadyToPlay(),
 			      (int)skate_mod->GetNumSkaters(),
 			      (int)ScriptIsObserving( NULL, NULL ),
@@ -10508,13 +10659,125 @@ bool ScriptNotifyBailDone( Script::CStruct *pParams, Script::CScript *pScript )
 // @uparmopt time | the amount of time to display loading bar (default is 0, meaning no loading bar)
 // @flag Freeze | just freeze current screen
 // @flag Blank | clear screen to black
+#ifdef THUG_DESKTOP
+bool ScriptDesktopFirstSaveCheck(Script::CStruct *, Script::CScript *)
+{
+	static bool checked = false;
+	if (checked)
+		return false;
+	checked = true;
+	return true;
+}
+
+// @script | DesktopControlOpt | desktop: controls option i (0 No Air Shuffles, 1 No Flips/Rolls, 2 No Wallplants) is on; with toggle, flips it first
+extern "C" int desktop_control_opt( int i );
+extern "C" int desktop_control_opt_toggle( int i );
+extern "C" int desktop_control_opt_forced( int i );
+bool ScriptDesktopControlOpt(Script::CStruct *pParams, Script::CScript *)
+{
+	int i = 0;
+	pParams->GetInteger(CRCD(0x1993c98e,"i"), &i, Script::NO_ASSERT);
+	if (pParams->ContainsFlag(Script::GenerateCRC("forced")))	// the mode forces it: hide the item
+		return desktop_control_opt_forced(i) != 0;
+	if (pParams->ContainsFlag(Script::GenerateCRC("toggle")))
+		return desktop_control_opt_toggle(i) != 0;
+	return desktop_control_opt(i) != 0;
+}
+
+// @script | DesktopViewGoalsChapter | desktop: the chapter View Goals opens at
+// (desktop_chapter, 1-based): the one picked last in this level, else the
+// level's first chapter (LEVEL_CHAPTER_MAP), else story + 1 (unmapped levels:
+// Hotter Than Hell, the classic levels). Marcus 2026-11-14.
+static uint32 s_vg_level = 0;
+static int s_vg_chapter = 0;
+static bool s_vg_open = false;
+bool ScriptDesktopViewGoalsChapter(Script::CStruct *pParams, Script::CScript *pScript)
+{
+	int story = 0;
+	pParams->GetInteger(Script::GenerateCRC("story"), &story, Script::NO_ASSERT);
+	const uint32 level = Mdl::Skate::Instance()->m_cur_level;
+	if (level != s_vg_level) { s_vg_level = level; s_vg_chapter = 0; }
+	int first = -1;
+	Script::CStruct *p_map = Script::GetStructure(Script::GenerateCRC("LEVEL_CHAPTER_MAP"), Script::NO_ASSERT);
+	if (p_map) p_map->GetInteger(level, &first, Script::NO_ASSERT);
+	int c = story + 1;
+	s_vg_open = first >= 0;
+	if (first >= 0) c = s_vg_chapter > 0 ? s_vg_chapter : first + 1;
+	pScript->GetParams()->AddInteger(Script::GenerateCRC("desktop_chapter"), c);
+	return true;
+}
+
+// @script | DesktopViewGoalsRemember | desktop: View Goals closing; keeps current_chapter for this level
+bool ScriptDesktopViewGoalsRemember(Script::CStruct *, Script::CScript *)
+{
+	if (!s_vg_open) return true;
+	s_vg_open = false;
+	if (Mdl::Skate::Instance()->m_cur_level != s_vg_level) return true;
+	s_vg_chapter = Script::GetInteger(Script::GenerateCRC("current_chapter"), Script::NO_ASSERT);
+	return true;
+}
+
+// @script | DesktopJumpSlotText | desktop: text with "Boneless" swapped for the
+// skater's Up + X X trick (Fastplant, Beanplant...), into param 'out'
+extern "C" const char *desktop_jump_slot_name( void );
+bool ScriptDesktopJumpSlotText(Script::CStruct *pParams, Script::CScript *pScript)
+{
+	const char *text = "";
+	uint32 out = 0;
+	pParams->GetText(Script::GenerateCRC("text"), &text);
+	pParams->GetChecksum(Script::GenerateCRC("out"), &out, Script::NO_ASSERT);
+	if (!out) return false;
+	const char *nom = desktop_jump_slot_name();
+	static char r[1024];
+	if (!text) text = "";
+	if (nom && *nom && !strstr(nom, "oneless"))
+	{
+		char bas[64];
+		size_t nl = strlen(nom); if (nl > 60) nl = 60;
+		for (size_t k = 0; k < nl; ++k) bas[k] = (char)tolower((unsigned char)nom[k]);
+		bas[nl] = 0;
+		size_t o = 0;
+		for (const char *q = text; *q && o + 70 < sizeof(r); )
+		{
+			const char *ajout = NULL; size_t saut = 0;
+			if (!strncmp(q, "Bonelesses", 10)) { ajout = nom; saut = 10; }
+			else if (!strncmp(q, "Boneless", 8)) { ajout = nom; saut = 8; }
+			else if (!strncmp(q, "boneless", 8)) { ajout = bas; saut = 8; }
+			if (ajout)
+			{
+				memcpy(r + o, ajout, nl); o += nl;
+				if (saut == 10) r[o++] = 's';
+				q += saut;
+			}
+			else r[o++] = *q++;
+		}
+		r[o] = 0;
+	}
+	else snprintf(r, sizeof(r), "%s", text);
+	pScript->GetParams()->AddString(out, r);
+	return true;
+}
+#endif
+
 bool ScriptDisplayLoadingScreen( Script::CStruct *pParams, Script::CScript *pScript )
 {
 	
 	const char	*pScreen = "images\\xxxxx";	
 	pParams->GetText(NONAME,&pScreen);
 	
-	Nx::CLoadScreen::sDisplay( (char*) pScreen, pParams->ContainsFlag(CRCD(0xb96e0be5,"Freeze")),pParams->ContainsFlag(CRCD(0xc3d43b9a,"blank")));
+	const bool freeze = pParams->ContainsFlag(CRCD(0xb96e0be5,"Freeze"));
+	const bool blank = pParams->ContainsFlag(CRCD(0xc3d43b9a,"blank"));
+#ifdef THUG_DESKTOP
+	if (!freeze && !blank && !Config::Bootstrap())
+	{
+		const bool level_change = pScript && pScript->RefersToScript(Script::GenerateCRC("load_level"));
+		const bool frontend = level_change && Mdl::Skate::Instance()->m_requested_level ==
+			Script::GenerateCRC("load_skateshop");
+		Nx::CLoadScreen::sDesktopDisplay(pScreen, level_change, frontend);
+		return true;
+	}
+#endif
+	Nx::CLoadScreen::sDisplay(pScreen, freeze, blank);
 
 	float duration;
 	if (pParams->GetFloat(NONAME,&duration))
@@ -12918,6 +13181,13 @@ bool ScriptRotateVector( Script::CStruct* pParams, Script::CScript* pScript )
 // @script | IsPS2 | Returns true if the current hardware is PS2 (proview/devkit/regular).
 bool ScriptIsPS2( Script::CStruct* pParams, Script::CScript* pScript )
 {
+#ifdef THUG_DESKTOP
+	// PS2-only feature the desktop build plays with: R2 during a grind drops
+	// you off the rail (the Grind script only adds its GrindRelease trick when
+	// IsPS2 is true). Everywhere else (memory card, menus...) stays non-PS2.
+	if( pScript && pScript->mScriptChecksum == Script::GenerateCRC( "Grind" ))
+		return true;
+#endif
 	// lwss add
 #ifdef __PLAT_WN32__
 	return false;

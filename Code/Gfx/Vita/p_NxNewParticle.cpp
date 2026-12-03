@@ -185,7 +185,7 @@ static bool assurer_tampons( void )
 		free( sp_indices );
 		sp_sommets = NULL;
 		sp_indices = NULL;
-		VLOG( "PRT", "tampons de particules : allocation impossible" );
+		VLOG( "PRT", "particle buffers: allocation failed" );
 		return false;
 	}
 	for( int q = 0; q < PRT_LOT; ++q )
@@ -281,8 +281,14 @@ static SceUInt64 s_boucle_us = 0;
 // coute au CPU que les tirages et 64 octets ecrits par particule : plafond
 // releve a 6000 (Vancouver en demandait 4575 ; le chemin CPU les a dessinees
 // sans incident avant le plafond, avec des sommets plus gros).
+#ifdef THUG_DESKTOP
+// Desktop: no per-frame cap, like the Xbox/PS2 (the cap was for the Vita's CPU)
+int g_vita_prt_budget = 1 << 30;
+int g_vita_prt_budget_shd = 1 << 30;
+#else
 int g_vita_prt_budget = 2000;
 int g_vita_prt_budget_shd = 6000;
+#endif
 static int s_budget_restant = 0;
 static inline unsigned char couleur_x2( float c )
 {
@@ -389,11 +395,11 @@ static bool shader_prt_pret( void )
 		return ( s_etat_shd > 0 );
 	s_etat_shd = -1;
 
-	GLuint vs = NxVita::CompilerShaderCache( GL_CG_VERTEX_SHADER_EXT, s_src_prt_v, "particules sommets" );
-	GLuint fs = NxVita::CompilerShaderCache( GL_CG_FRAGMENT_SHADER_EXT, s_src_prt_f, "particules pixels" );
+	GLuint vs = NxVita::CompilerShaderCache( GL_CG_VERTEX_SHADER_EXT, s_src_prt_v, "particle vertices" );
+	GLuint fs = NxVita::CompilerShaderCache( GL_CG_FRAGMENT_SHADER_EXT, s_src_prt_f, "particle pixels" );
 	if( !vs || !fs )
 	{
-		VLOG( "PRT", "!! shaders refuses : prt 4 retombe sur le calcul CPU" );
+		VLOG( "PRT", "!! shaders rejected: prt 4 falls back to CPU" );
 		return false;
 	}
 	s_prog_shd = glCreateProgram();
@@ -407,7 +413,7 @@ static bool shader_prt_pret( void )
 	glGetProgramiv( s_prog_shd, GL_LINK_STATUS, &ok );
 	if( !ok )
 	{
-		VLOG( "PRT", "!! edition de liens refusee : prt 4 retombe sur le calcul CPU" );
+		VLOG( "PRT", "!! link rejected: prt 4 falls back to CPU" );
 		return false;
 	}
 	static const char *noms_l[4] = { "uL0", "uL1", "uL2", "uL3" };
@@ -432,7 +438,7 @@ static bool shader_prt_pret( void )
 	glUseProgram( s_prog_shd );
 	glUniform1i( glGetUniformLocation( s_prog_shd, "uTex" ), 0 );
 	glUseProgram( prog_avant );
-	VLOG( "PRT", "programme particules pret (prt 4 : calcul par vertex shader)" );
+	VLOG( "PRT", "particle program ready (prt 4: vertex shader path)" );
 	s_etat_shd = 1;
 	return true;
 }
@@ -445,7 +451,7 @@ static bool assurer_tampons_shd( void )
 	sp_sommets_shd = (SPrtSommetShd *)malloc( sizeof( SPrtSommetShd ) * 4 * PRT_LOT );
 	if( !sp_sommets_shd )
 	{
-		VLOG( "PRT", "tampon shader de particules : allocation impossible" );
+		VLOG( "PRT", "particle shader buffer: allocation failed" );
 		return false;
 	}
 	memset( sp_sommets_shd, 0, sizeof( SPrtSommetShd ) * 4 * PRT_LOT );
@@ -589,8 +595,7 @@ void CVitaNewParticle::plat_build( void )
 
 	{
 		Mth::Vector c = m_bsphere;
-		VLOG( "PRT", "systeme %s : tex %s, melange %08x, %.1f/s (XBox /2), vie %.2f s, "
-		             "rayons %.0f %.0f %.0f, sphere (%.0f %.0f %.0f) r %.0f%s",
+		VLOG( "PRT", "system %s: tex %s, blend %08x, %.1f/s (Xbox /2), life %.2f s, radii %.0f %.0f %.0f, sphere (%.0f %.0f %.0f) r %.0f%s",
 		      Script::FindChecksumName( m_params.m_Name ),
 		      Script::FindChecksumName( m_params.m_Texture ),
 		      (unsigned)m_params.m_BlendMode, m_params.m_EmitRate, m_params.m_Lifetime,
@@ -1170,16 +1175,14 @@ void CVitaNewParticleManager::RenderVita( void )
 	s_cout_us += sceKernelGetProcessTimeWide() - t0;
 	if(( ++s_images % 600 ) == 0 )
 	{
-		VLOG( "PRT", "prt %d (%s, plafond %d) : systemes vivants %d (crees %d, detruits %d) ; "
-		             "par image : %.1f dessines, %.1f hors champ, %.1f sans texture, "
-		             "%.1f particules, %.1f appels ; %.3f ms/image",
+		VLOG( "PRT", "prt %d (%s, cap %d): live systems %d (created %d, destroyed %d); per frame: %.1f drawn, %.1f off screen, %.1f without texture, %.1f particles, %.1f calls; %.3f ms/frame",
 		      NxVita::g_vita_particules,
-		      !NxVita::g_vita_particules ? "arret" : ( s_shader_image ? "shader" : "cpu" ),
+		      !NxVita::g_vita_particules ? "off" : ( s_shader_image ? "shader" : "cpu" ),
 		      s_shader_image ? g_vita_prt_budget_shd : g_vita_prt_budget,
 		      s_vivants, s_crees, s_detruits,
 		      s_sys_dessines / 600.0f, s_sys_hors_champ / 600.0f, s_sans_tex / 600.0f,
 		      s_particules / 600.0f, s_appels / 600.0f, s_cout_us / 600000.0f );
-		VLOG( "PRT", "  dont boucles de particules %.3f ms/image", s_boucle_us / 600000.0f );
+		VLOG( "PRT", "  of which particle loops %.3f ms/frame", s_boucle_us / 600000.0f );
 		s_boucle_us = 0;
 		s_sys_dessines = s_sys_hors_champ = s_sans_tex = s_particules = s_appels = 0;
 		s_cout_us = 0;

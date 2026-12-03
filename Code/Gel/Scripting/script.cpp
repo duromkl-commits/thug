@@ -29,7 +29,7 @@ static bool g_vita_qb_cfunc = false;
 void VitaSetCfuncTrace( bool on )
 {
 	g_vita_qb_cfunc = on;
-	VLOG( "QB", "trace des c-functions : %s", on ? "ARMEE" : "desarmee" );
+	VLOG( "QB", "c-function trace: %s", on ? "ARMED" : "disarmed" );
 }
 // Repere d'adressage : le module est charge a une adresse variable. En
 // journalisant l'adresse de ce symbole a l'execution et en la comparant a
@@ -1713,7 +1713,7 @@ bool CScript::execute_command()
 			if( !s_ref_done )
 			{
 				s_ref_done = true;
-				VLOG( "QB", "  REPERE vita_qb_ref_marker = %p", (void *)&vita_qb_ref_marker );
+				VLOG( "QB", "  MARKER vita_qb_ref_marker = %p", (void *)&vita_qb_ref_marker );
 			}
 			/* trace d'enquete retiree : voir PORTING_NOTES */
 
@@ -1733,7 +1733,7 @@ bool CScript::execute_command()
 				s_budget       = 0;
 				g_vita_qb_cfunc = false;
 				g_vita_qb_trace = false;
-				VLOG( "QB", "trace des c-functions : desarmee (budget epuise)" );
+				VLOG( "QB", "c-function trace: disarmed (budget used up)" );
 			}
 		}
 		{
@@ -1791,7 +1791,7 @@ bool CScript::execute_command()
 			{
 				static int s_warned = 0;
 				if( s_warned++ < 20 )
-					VLOG( "QB", "objet 0x%08x introuvable : ligne ignoree",
+					VLOG( "QB", "object 0x%08x not found: line ignored",
 					      (unsigned)name );
 			}
 			while( mp_pc
@@ -3180,7 +3180,7 @@ void RunScript(uint32 scriptChecksum, CStruct *p_params, Obj::CObject *p_object,
 	// blocage DANS le premier Update() est indiscernable d'un blocage avant.
 	// On jalonne donc chaque etape, entree et sortie.
 	if( g_vita_qb_trace )
-		VLOG( "QB", "RunScript ENTREE: '%s' (crc %08x)",
+		VLOG( "QB", "RunScript ENTER: '%s' (crc %08x)",
 		      p_scriptName ? p_scriptName : "?", (unsigned)scriptChecksum );
 	// 738ab3d8 = crc de 'default_system_startup', le script qui ne rend
 	// jamais la main. A partir d'ici on trace chaque instruction.
@@ -3269,7 +3269,7 @@ void RunScript(uint32 scriptChecksum, CStruct *p_params, Obj::CObject *p_object,
 			Mem::Manager::sHandle().PopContext();
 #ifdef __PLAT_VITA__
 			if( g_vita_qb_trace )
-	VLOG( "QB", "RunScript  etape 3: entree boucle Update" );
+	VLOG( "QB", "RunScript  step 3: entering Update loop" );
 #endif
 
 			while (true)
@@ -3322,7 +3322,7 @@ void RunScript(uint32 scriptChecksum, CStruct *p_params, Obj::CObject *p_object,
 	}
 #ifdef __PLAT_VITA__
 	if( g_vita_qb_trace )
-		VLOG( "QB", "RunScript SORTIE: (crc %08x)", (unsigned)scriptChecksum );
+		VLOG( "QB", "RunScript EXIT: (crc %08x)", (unsigned)scriptChecksum );
 #endif
 }
 

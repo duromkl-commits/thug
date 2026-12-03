@@ -45,7 +45,7 @@ static int lire_image( unsigned char *dst )
 	SceUID fd = sceIoOpen( CHEMIN, SCE_O_RDONLY, 0 );
 	if( fd < 0 )
 	{
-		VLOG( "BOOT", "%s absent : pas d'ecran de lancement", CHEMIN );
+		VLOG( "BOOT", "%s missing: no splash screen", CHEMIN );
 		return 0;
 	}
 	unsigned char ent[12];
@@ -62,7 +62,7 @@ static int lire_image( unsigned char *dst )
 		ok = ( nz == TAILLE ) && ( sceIoRead( fd, dst, TAILLE ) == TAILLE );
 		sceIoClose( fd );
 		if( !ok )
-			VLOG( "BOOT", "!! %s illisible", CHEMIN );
+			VLOG( "BOOT", "!! %s unreadable", CHEMIN );
 		return ok;
 	}
 	unsigned char *z = ok ? (unsigned char *)malloc( nz ) : NULL;
@@ -76,7 +76,7 @@ static int lire_image( unsigned char *dst )
 	sceIoClose( fd );
 	free( z );
 	if( !ok )
-		VLOG( "BOOT", "!! %s illisible", CHEMIN );
+		VLOG( "BOOT", "!! %s unreadable", CHEMIN );
 	return ok;
 }
 
@@ -86,7 +86,7 @@ void vita_ecran_boot_tot( void )
 	                                 TAILLE_BLOC, NULL );
 	if( s_bloc < 0 )
 	{
-		VLOG( "BOOT", "!! bloc d'affichage refuse (0x%08x)", (unsigned)s_bloc );
+		VLOG( "BOOT", "!! display block refused (0x%08x)", (unsigned)s_bloc );
 		return;
 	}
 	void *base = NULL;
@@ -109,7 +109,7 @@ void vita_ecran_boot_tot( void )
 	fb.width       = L_ECRAN;
 	fb.height      = H_ECRAN;
 	const int r = sceDisplaySetFrameBuf( &fb, SCE_DISPLAY_SETBUF_NEXTFRAME );
-	VLOG( "BOOT", "ecran de lancement affiche avant vglInit (sceDisplaySetFrameBuf -> 0x%08x)", (unsigned)r );
+	VLOG( "BOOT", "splash screen shown before vglInit (sceDisplaySetFrameBuf -> 0x%08x)", (unsigned)r );
 }
 
 static void quad_plein_ecran( GLuint tex )
@@ -194,6 +194,6 @@ int vita_ecran_boot( void )
 		s_bloc   = -1;
 		s_pixels = NULL;
 	}
-	VLOG( "BOOT", "ecran de lancement repris par vitaGL" );
+	VLOG( "BOOT", "splash screen taken over by vitaGL" );
 	return 1;
 }

@@ -288,7 +288,7 @@ void CTriggerComponent::TripTrigger ( TriggerEventType type, uint32 node_checksu
 			s_debut	= t;
 		}
 		if( ++s_count == 4 )
-			VLOG( "TRG", "noeud %s (0x%08x) declenche %d fois en 2 s : script %s, type %d",
+			VLOG( "TRG", "node %s (0x%08x) triggered %d times in 2 s: script %s, type %d",
 				  Script::FindChecksumName( node_checksum ), (unsigned)node_checksum, s_count,
 				  Script::FindChecksumName( script_checksum ), (int)type );
 	}

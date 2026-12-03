@@ -285,7 +285,7 @@ int main ( sint argc, char** argv )
 #ifndef THUG_RELEASE
 	vita_dbgsrv_start();
 #endif
-	VLOG( "SYS", "=== THUG-Vita — palier 2, entree dans main() ===" );
+	VLOG( "SYS", "=== THUG desktop, entering main() ===" );
 	// HORLOGES. Elles etaient reglees dans main_vita.cpp, le point d'entree
 	// du palier 0, sorti du build depuis que ce main-ci le remplace : le jeu
 	// tournait depuis aux frequences PAR DEFAUT de Sony -- CPU a 333 MHz, GPU
@@ -296,7 +296,7 @@ int main ( sint argc, char** argv )
 	scePowerSetBusClockFrequency( 222 );
 	scePowerSetGpuClockFrequency( 222 );
 	scePowerSetGpuXbarClockFrequency( 166 );
-	VLOG( "SYS", "horloges : ARM=%d BUS=%d GPU=%d XBAR=%d",
+	VLOG( "SYS", "clocks: ARM=%d BUS=%d GPU=%d XBAR=%d",
 	      scePowerGetArmClockFrequency(), scePowerGetBusClockFrequency(),
 	      scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
 	VLOG( "SYS", "build %s %s", __DATE__, __TIME__ );
@@ -435,11 +435,11 @@ int main ( sint argc, char** argv )
 	// main() sans crasher ni rien dire : les stubs de p_link_stubs.S sont
 	// muets, donc une init qui échoue ou boucle y est invisible.
 	// Ces VLOG disparaîtront quand le boot sera stable.
-	VLOG( "SYS", "avant Config::Init" );
+	VLOG( "SYS", "before Config::Init" );
 #endif
 	Config::Init(argc,argv);
 #ifdef __PLAT_VITA__
-	VLOG( "SYS", "apres Config::Init" );
+	VLOG( "SYS", "after Config::Init" );
 #endif
 
 #ifdef __PLAT_NGPS__
@@ -450,11 +450,11 @@ int main ( sint argc, char** argv )
 	DEBUG_FLASH(0x00007f00);
 					  
 #ifdef __PLAT_VITA__
-	VLOG( "SYS", "avant InitOtherHeaps" );
+	VLOG( "SYS", "before InitOtherHeaps" );
 #endif
 	Mem::Manager::sHandle().InitOtherHeaps();
 #ifdef __PLAT_VITA__
-	VLOG( "SYS", "apres InitOtherHeaps" );
+	VLOG( "SYS", "after InitOtherHeaps" );
 #endif
 
 	DEBUG_FLASH(0x0000007f);
@@ -519,7 +519,7 @@ int main ( sint argc, char** argv )
 	}	
 
 #ifdef __PLAT_VITA__
-	VLOG( "SYS", "debut phase Initialization" );
+	VLOG( "SYS", "start of Initialization phase" );
 #endif
 	Mem::PushMemProfile("Everything");
 	Mem::PushMemProfile("Initialization");
@@ -577,11 +577,11 @@ int main ( sint argc, char** argv )
 #endif
 // lwss end
 #ifdef __PLAT_VITA__
-	VLOG( "SYS", "avant Mth::InitialRand" );
+	VLOG( "SYS", "before Mth::InitialRand" );
 #endif
 	Mth::InitialRand(107482099);
 #ifdef __PLAT_VITA__
-	VLOG( "SYS", "apres Mth::InitialRand" );
+	VLOG( "SYS", "after Mth::InitialRand" );
 #endif
 
 #if 0
@@ -654,11 +654,11 @@ int main ( sint argc, char** argv )
 			// We create the symbol hash table early, as it's kind of used my Music::Init, which I think
 			// is called both at startup (when the scripts are invalid), and later (when they are valid)
 #ifdef __PLAT_VITA__
-			VLOG( "SYS", "avant CreateSymbolHashTable" );
+			VLOG( "SYS", "before CreateSymbolHashTable" );
 #endif
 			Script::CreateSymbolHashTable();
 #ifdef __PLAT_VITA__
-			VLOG( "SYS", "apres CreateSymbolHashTable" );
+			VLOG( "SYS", "after CreateSymbolHashTable" );
 #endif
 								
 			
@@ -844,7 +844,7 @@ extern uint8 * RES_gamecube;
 	// Jalon posé APRÈS le bloc des singletons. Celui de Replay::Manager est
 	// dans un « #if __USE_REPLAYS__ » qui vaut 0 : il n'est pas compilé, donc
 	// son absence du log ne disait rien. Quatrième occurrence de ce piège.
-	VLOG( "SYS", "tous les singletons construits" );
+	VLOG( "SYS", "all singletons built" );
 #endif
 			Mem::PopMemProfile(/*"Game Singletons"*/);
 
@@ -872,7 +872,7 @@ extern uint8 * RES_gamecube;
 			// n'est jamais appele et aucune touche n'est lue.
 			mlp_manager->AddSystemTask ( sio_manager->GetProcessDevicesTask() );
 #ifdef __PLAT_VITA__
-	VLOG( "SYS", "ok: tache manette enregistree" );
+	VLOG( "SYS", "ok: controller task registered" );
 #endif
 			mlp_manager->AddLogicTask  ( inp_manager->GetProcessHandlersTask() );
 		

@@ -363,7 +363,13 @@ void			CText::SetString(const char *p_string)
 		m_string = new char[vMAX_TEXT_CHARS];
 		Mem::Manager::sHandle().PopContext();
 	}
+	#ifdef THUG_DESKTOP
+	// longer strings ran over the buffer (heap corruption): cut them
+	strncpy(m_string, p_string, vMAX_TEXT_CHARS - 1);
+	m_string[vMAX_TEXT_CHARS - 1] = 0;
+	#else
 	strcpy(m_string, p_string);
+	#endif
 	#endif
 
 	plat_update_engine();

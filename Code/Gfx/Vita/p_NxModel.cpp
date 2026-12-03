@@ -24,7 +24,8 @@
 namespace NxVita { extern int g_vita_gp_reutil[2]; }
 namespace Nx { class CVitaGeom; }
 namespace NxVita { extern bool g_vita_sprite_dump; }
-namespace NxVita { extern bool g_vita_uvw; }	// "uvw" (#43), p_world_render.cpp
+namespace NxVita { extern bool g_vita_uvw; }
+namespace NxVita { extern bool g_desktop_portrait_cam; }	// p_world_render.cpp	// "uvw" (#43), p_world_render.cpp
 namespace NxVita { void EnregistrerInstance( Nx::CVitaGeom * ); void OublierInstance( Nx::CVitaGeom * ); }
 #include "p_world_render.h"		// sommets de rendu des secteurs (#5)
 #include "p_NxTexture.h"
@@ -69,9 +70,14 @@ bool g_vita_trace_reset_inactifs = false;
 struct SMorceauReporte
 {
 	const SGpuMesh *p_piece;
+	unsigned int    tex;		// its texture when deferred (a goal star's may be swapped back since)
 	float           mv[16];
 	float           rgba[4];
 	bool            a_rgba;
+#ifdef THUG_DESKTOP
+	GLuint          cbo;		// lit colours of this instance (0 = p->cbo)
+	bool            lit;		// cbo is at half scale: draw with RGB_SCALE 2
+#endif
 };
 
 #define MAX_REPORTES 256
@@ -345,7 +351,7 @@ void VitaLibererMeshDifferes( void )
 	const SceUInt64 t = sceKernelGetProcessTimeWide();
 	if(( t - s_t > 5000000 ) && s_nb_finish_evites )
 	{
-		VLOG( "CHUTE", "glFinish evites en cours d'image (5 s) : %d", s_nb_finish_evites );
+		VLOG( "CHUTE", "glFinish calls avoided mid-frame (5 s): %d", s_nb_finish_evites );
 		s_nb_finish_evites = 0; s_t = t;
 	}
 }
@@ -370,10 +376,10 @@ void VitaBilanMeshes( void )
 		}
 		++t[k].n; t[k].refs += m->m_vita_refs; t[k].orph += m->m_vita_orphelin;
 	}
-	VLOG( "FUITE", "%d maillages vivants, %d noms differents", s_nb_meshes, nt );
+	VLOG( "FUITE", "%d live meshes, %d distinct names", s_nb_meshes, nt );
 	for( int k = 0; k < nt; ++k )
 		if( t[k].n > 1 )
-			VLOG( "FUITE", "  %3d x %s (refs %d, orphelins %d)", t[k].n, t[k].nom, t[k].refs, t[k].orph );
+			VLOG( "FUITE", "  %3d x %s (refs %d, orphans %d)", t[k].n, t[k].nom, t[k].refs, t[k].orph );
 }
 
 void CVitaMesh::Lacher()
@@ -425,7 +431,11 @@ CVitaMesh::~CVitaMesh()
 			if( !deja )
 				glDeleteBuffers( 1, &mp_pieces[i].vbo_normales );
 		}
+#ifdef THUG_DESKTOP
+		if( mp_pieces[i].vbo && !mp_pieces[i].vbo_partage )
+#else
 		if( mp_pieces[i].vbo )		// 0 pour une passe 1 (#55)
+#endif
 			glDeleteBuffers( 1, &mp_pieces[i].vbo );
 		if( mp_pieces[i].uvbo )
 			glDeleteBuffers( 1, &mp_pieces[i].uvbo );
@@ -517,8 +527,15 @@ static bool passe_decal( const NxVita::SVitaMesh *p_src, int k, SPasseDecal *d )
 
 static bool passe_k_dessinable( const NxVita::SVitaMesh *p_src, int k, CTexDict *p_tex_dict )
 {
+#ifdef THUG_DESKTOP
+	// Rigid models too (vehicles: their decals, drawn with the base's
+	// vertices, see vbo_partage).
+	if( !p_tex_dict )
+		return false;
+#else
 	if( !p_tex_dict || !p_src->p_weights || !p_src->p_bones )
 		return false;
+#endif
 	if( p_src->num_passes < (unsigned int)( k + 1 ))
 		return false;
 	SPasseDecal d;
@@ -529,8 +546,15 @@ static bool passe_k_dessinable( const NxVita::SVitaMesh *p_src, int k, CTexDict 
 		return false;
 	// Passe 2 : seulement par-dessus une passe 1 BLEND dessinee, le cas du
 	// CAS (tatouages, logos, calques) -- pas de saut de passe a interpreter.
+#ifdef THUG_DESKTOP
+	// ...or over a passe 1 reflection (environment map): the car bodies are
+	// paint, chrome reflection, then the decal (veh_custom, police cars).
+	if(( k == 2 ) && !passe_k_dessinable( p_src, 1, p_tex_dict ) && !( p_src->mat_flags2 & ( 1 << 3 )))
+		return false;
+#else
 	if(( k == 2 ) && !passe_k_dessinable( p_src, 1, p_tex_dict ))
 		return false;
+#endif
 	if( !p_src->p_indices || ( p_src->num_indices <= 0 ))
 		return false;
 	CTexture *p_tex = p_tex_dict->GetTexture( d.tex );
@@ -776,7 +800,7 @@ void CVitaMesh::build_pieces( NxVita::SVitaSceneGeom *p_geom, CTexDict *p_tex_di
 		static int s_dits = 0;
 		if( s_dits < 60 )
 		{
-			VLOG( "TEX", "modele : texture GL %u",
+			VLOG( "TEX", "model: GL texture %u",
 			      (unsigned)p_dst->texture );
 			++s_dits;
 		}
@@ -789,6 +813,10 @@ void CVitaMesh::build_pieces( NxVita::SVitaSceneGeom *p_geom, CTexDict *p_tex_di
 		// blanc opaque -- le meme defaut deja corrige pour le decor-monde.
 		p_dst->cbo   = 0;
 		p_dst->blend = p_src->blend_mode;
+#ifdef THUG_DESKTOP
+		p_dst->alpha_cutoff = p_src->alpha_cutoff;
+		p_dst->vbo_partage  = 0;
+#endif
 		p_dst->color_locked = ( p_src->mat_flags0 & 0x80 ) ? 1 : 0;
 		p_dst->no_bfc       = p_src->no_bfc;
 		// UV wibble de la passe 0 (#77), bit 0 du masque du chargeur.
@@ -825,7 +853,7 @@ void CVitaMesh::build_pieces( NxVita::SVitaSceneGeom *p_geom, CTexDict *p_tex_di
 					              p_src->p_uvs_couche1, GL_STATIC_DRAW );
 					p_dst->gloss_tex   = tex_gloss;
 					p_dst->gloss_clamp = ( p_src->addr2_u ? 1 : 0 ) | ( p_src->addr2_v ? 2 : 0 );
-					VLOG( "SHD", "GLOSS_MAP : texture GL %u, %d sommets", (unsigned)tex_gloss,
+					VLOG( "SHD", "GLOSS_MAP: GL texture %u, %d vertices", (unsigned)tex_gloss,
 					      p_src->num_vertices );
 				}
 			}
@@ -935,7 +963,7 @@ void CVitaMesh::build_pieces( NxVita::SVitaSceneGeom *p_geom, CTexDict *p_tex_di
 				if( s_add_traces < 24 )
 				{
 					++s_add_traces;
-					VLOG( "GYR", "passe 1 ADD : materiau %08x, texture GL %u, uvw %u/%u, %d sommets",
+					VLOG( "GYR", "pass 1 ADD: material %08x, GL texture %u, uvw %u/%u, %d vertices",
 					      (unsigned)p_src->mat_checksum, (unsigned)t1, (unsigned)p_dst->uvw0,
 					      (unsigned)p_dst->add_uvw, p_src->num_vertices );
 				}
@@ -1004,6 +1032,16 @@ void CVitaMesh::build_pieces( NxVita::SVitaSceneGeom *p_geom, CTexDict *p_tex_di
 			// passe 1 n'a pas a suivre la couleur CAS du vetement.
 			p_dst->mat_checksum = 0;
 			p_dst->decal        = 1;
+#ifdef THUG_DESKTOP
+			// Rigid models (vehicles: Phat Rimz car decals, cop car) draw their
+			// passe 1 on the rigid path with the base's vertices.
+			p_dst->alpha_cutoff = 0;
+			if( !p_base->p_bones && p_base->vbo )
+			{
+				p_dst->vbo = p_base->vbo;
+				p_dst->vbo_partage = 1;
+			}
+#endif
 			p_dst->decal_au     = dk.au;
 			p_dst->decal_av     = dk.av;
 			// #77 : ni UV wibble ni passe ADD heritees de la base (tampons
@@ -1070,7 +1108,7 @@ void CVitaMesh::build_pieces( NxVita::SVitaSceneGeom *p_geom, CTexDict *p_tex_di
 			++m_num;
 			if( kp == 1 ) ++faites; else ++faites2;
 		}
-		VLOG( "CAS", "passe 1 (logos/decalques, #55) : %d pieces ajoutees, passe 2 (#16) : %d", faites, faites2 );
+		VLOG( "CAS", "pass 1 (logos/decals, #55): %d pieces added, pass 2 (#16): %d", faites, faites2 );
 	}
 
 	{
@@ -1081,7 +1119,7 @@ void CVitaMesh::build_pieces( NxVita::SVitaSceneGeom *p_geom, CTexDict *p_tex_di
 			else if( !p_geom->p_meshes[i].p_normals ) ++nn;
 			if( p_geom->p_meshes[i].unlit ) ++nu;
 		}
-		VLOG( "LUM", "maillage %d pieces : eclairable=%d (sans normales %d, unlit %d, skinnes %d)",
+		VLOG( "LUM", "mesh with %d pieces: lightable=%d (no normals %d, unlit %d, skinned %d)",
 		      p_geom->num_meshes, (int)m_vita_eclairable, nn, nu, ns );
 	}
 	glBindBuffer( GL_ARRAY_BUFFER, 0 );
@@ -1104,7 +1142,7 @@ void CVitaMesh::Build( const char *p_filename, CTexDict *p_tex_dict )
 
 	build_pieces( &geom, p_tex_dict );
 	if( m_vita_eclairable )
-		VLOG( "LUM", "eclairable : %s", p_filename );
+		VLOG( "LUM", "lightable: %s", p_filename );
 
 	// HIERARCHIE : on la reprend AVANT de liberer la scene. Le moteur y accede
 	// par CMesh::GetHierarchy(), qui rend simplement mp_hierarchyObjects --
@@ -1126,8 +1164,7 @@ void CVitaMesh::Build( const char *p_filename, CTexDict *p_tex_dict )
 			const int b = mp_pieces[k].sector_bone;
 			if(( b >= 0 ) && ( b < 16 )) ++par_os[b];
 		}
-		VLOG( "BONE", "'%s' : %d morceaux, %d objets  os0=%d os1=%d os2=%d "
-		              "os3=%d os4=%d os5=%d",
+		VLOG( "BONE", "'%s': %d chunks, %d objects  bone0=%d bone1=%d bone2=%d bone3=%d bone4=%d bone5=%d",
 		      p_filename, m_num, geom.num_hierarchy,
 		      par_os[0], par_os[1], par_os[2], par_os[3], par_os[4], par_os[5] );
 
@@ -1137,8 +1174,7 @@ void CVitaMesh::Build( const char *p_filename, CTexDict *p_tex_dict )
 		{
 			const SGpuMesh *q = &mp_pieces[k];
 			if( q->sector_bone < 2 ) continue;
-			VLOG( "BONE", "   roue os=%d : %d indices, tex=%u, blend=%u, "
-			              "%d sommets",
+			VLOG( "BONE", "   wheel bone=%d: %d indices, tex=%u, blend=%u, %d vertices",
 			      q->sector_bone, q->num_indices, (unsigned)q->texture,
 			      (unsigned)q->blend, q->num_vertices );
 		}
@@ -1188,7 +1224,7 @@ void CVitaMesh::Build( const char *p_filename, CTexDict *p_tex_dict )
 	if( s_traced < 20 )
 	{
 		++s_traced;
-		VLOG( "MDL", "'%s' : %d morceaux", p_filename, m_num );
+		VLOG( "MDL", "'%s': %d chunks", p_filename, m_num );
 	}
 }
 
@@ -1233,7 +1269,7 @@ void CVitaMesh::BuildFromMemory( const void *p_data, int size,
 
 	load_cas_from_memory( p_cas_data );
 
-	VLOG( "MDL", "'%s' (memoire) : %d morceaux, %d entrees CAS, masque=0x%08x",
+	VLOG( "MDL", "'%s' (memory): %d chunks, %d CAS entries, mask=0x%08x",
 	      m_vita_name, m_num, m_num_cas, (unsigned)m_CASRemovalMask );
 }
 
@@ -1332,7 +1368,7 @@ void CVitaMesh::load_cas_table( const char *p_skin_filename )
 	}
 	File::Close( p_file );
 
-	VLOG( "CAS", "'%s' : %d entrees, masque=0x%08x",
+	VLOG( "CAS", "'%s': %d entries, mask=0x%08x",
 	      name, m_num_cas, (unsigned)m_CASRemovalMask );
 }
 
@@ -1471,7 +1507,7 @@ void CVitaMesh::HidePolys( unsigned int mask )
 		free( p_work );
 
 		if( marked )
-			VLOG( "CAS", "  morceau %d (lo=%d) : %d triangles retires",
+			VLOG( "CAS", "  chunk %d (lo=%d): %d triangles removed",
 			      p, p_piece->load_order, marked );
 	}
 	glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, 0 );
@@ -1509,7 +1545,7 @@ void CVitaMesh::DrawSkinned( Mth::Matrix *p_bone_mats, int num_bones,
 		if( !s_d ) s_d = tn;
 		if( tn - s_d > 2000000 )
 		{
-			VLOG( "PROF", "peau : direct %d (tampon os reutilise %d, ecrit %d), vitaGL %d, cpu %d (dont %d par os/eclairage) par 2 s",
+			VLOG( "PROF", "skin: direct %d (bone buffer reused %d, written %d), vitaGL %d, cpu %d (of which %d per bone/lighting) per 2 s",
 			      s_chemin[0], NxVita::g_vita_gp_reutil[0], NxVita::g_vita_gp_reutil[1], s_chemin[1], s_chemin[2], s_chemin[3] );
 			NxVita::g_vita_gp_reutil[0] = NxVita::g_vita_gp_reutil[1] = 0;
 			s_chemin[0] = s_chemin[1] = s_chemin[2] = s_chemin[3] = 0;
@@ -2001,8 +2037,7 @@ cpu:
 			{
 				++s_t;
 				unsigned int pk = p->p_weights[0];
-				VLOG( "SKIN", "repos(%.1f %.1f %.1f) -> peau(%.1f %.1f %.1f) "
-				              "poids %.2f/%.2f/%.2f os %d/%d/%d",
+				VLOG( "SKIN", "rest(%.1f %.1f %.1f) -> skin(%.1f %.1f %.1f) weights %.2f/%.2f/%.2f bones %d/%d/%d",
 				      p->p_positions[0], p->p_positions[1], p->p_positions[2],
 				      p->p_skinned[0], p->p_skinned[1], p->p_skinned[2],
 				      (double)(( pk & 0x7FF ) / 1023.0f),
@@ -2132,7 +2167,7 @@ cpu:
 		{
 			static int s_nn = 0;
 			if(( s_nn++ % 900 ) < 2 )
-				VLOG( "LUM", "'%s' piece %d : AUCUNE normale (%d sommets)",
+				VLOG( "LUM", "'%s' piece %d: NO normals (%d vertices)",
 				      m_vita_name, i, p->num_vertices );
 		}
 
@@ -2330,8 +2365,7 @@ cpu:
 				}
 				r = sqrtf( r );
 			}
-			VLOG( "DRAW", "'%s' skinne : %d dessines, %d sautes | "
-			              "centre (%.1f %.1f %.1f) rayon %.1f | teinte %.2f %.2f %.2f %.2f",
+			VLOG( "DRAW", "'%s' skinned: %d drawn, %d skipped | centre (%.1f %.1f %.1f) radius %.1f | tint %.2f %.2f %.2f %.2f",
 			      m_vita_name, drawn, skipped, cx, cy, cz, r,
 			      p_rgba ? p_rgba[0] : -1.0f, p_rgba ? p_rgba[1] : -1.0f,
 			      p_rgba ? p_rgba[2] : -1.0f, p_rgba ? p_rgba[3] : -1.0f );
@@ -2347,6 +2381,13 @@ cpu:
 // l'etat de melange du morceau, et on dessine.
 // Morceaux translucides SKINNES reportes (#46) : rejoues apres le decor avec
 // leurs propres matrices d'os, comme ils l'auraient ete pendant game_logic.
+// Building portraits: glasses, hair cards and the like must be in the
+// depth, it's what tells the skater from the backdrop.
+#ifdef THUG_DESKTOP
+static inline bool desktop_profondeur_portrait( void ) { return ::NxVita::g_desktop_portrait_cam; }
+#else
+static inline bool desktop_profondeur_portrait( void ) { return false; }
+#endif
 static void dessiner_peau_reportee( void )
 {
 	if( s_num_peau_reportees <= 0 )
@@ -2411,7 +2452,7 @@ static void dessiner_peau_reportee( void )
 		if( s_num_peau_reportees > s_max ) s_max = s_num_peau_reportees;
 		if(( ++s_img % 300 ) == 0 )
 		{
-			VLOG( "PEAU", "translucides skinnes reportes : max %d par image (file %d)", s_max, MAX_PEAU_REPORTEES );
+			VLOG( "PEAU", "deferred skinned translucents: max %d per frame (queue %d)", s_max, MAX_PEAU_REPORTEES );
 			s_max = 0;
 		}
 	}
@@ -2450,7 +2491,7 @@ void CVitaGeom::VitaRetenirPose( const Mth::Matrix *pRoot, Mth::Matrix *pOs, int
 	if( s_en_rejeu )
 		return;
 	if( g_vita_rejeu == 2 && mp_mesh )
-		VLOG( "MDL", "vivant %s pos (%.0f %.0f %.0f)", mp_mesh->Name() ? mp_mesh->Name() : "?",
+		VLOG( "MDL", "live %s pos (%.0f %.0f %.0f)", mp_mesh->Name() ? mp_mesh->Name() : "?",
 		      (*pRoot)[3][0], (*pRoot)[3][1], (*pRoot)[3][2] );
 	m_vita_pose_racine = *pRoot;
 	mp_vita_pose_os    = pOs;
@@ -2467,7 +2508,7 @@ void CVitaGeom::VitaRetenirPose( const Mth::Matrix *pRoot, Mth::Matrix *pOs, int
 		else
 		{
 			static bool s_dit = false;
-			if( !s_dit ) { s_dit = true; VLOG( "MDL", "!! plus de place pour les poses (%d)", s_num_poses ); }
+			if( !s_dit ) { s_dit = true; VLOG( "MDL", "!! no room left for poses (%d)", s_num_poses ); }
 		}
 	}
 }
@@ -2509,7 +2550,7 @@ bool CVitaGeom::VitaRejouerPose( unsigned image, unsigned fenetre )
 	m_vita_rejeu_image = s_image_modeles;
 	Mth::Matrix racine = m_vita_pose_racine;	// plat_render peut la modifier
 	if( g_vita_rejeu == 2 )		// "rej 2" : nomme les geoms rejoues, une image
-		VLOG( "MDL", "rejeu %s pos (%.0f %.0f %.0f) os %d", mp_mesh->Name() ? mp_mesh->Name() : "?",
+		VLOG( "MDL", "replay %s pos (%.0f %.0f %.0f) bone %d", mp_mesh->Name() ? mp_mesh->Name() : "?",
 		      m_vita_pose_racine[3][0], m_vita_pose_racine[3][1], m_vita_pose_racine[3][2], m_vita_pose_nos );
 	plat_render( &racine, mp_vita_pose_os, m_vita_pose_nos );
 	return true;
@@ -2572,7 +2613,10 @@ static void rejouer_poses( void )
 	// nom, cumules sur 5 s. Dit QUI clignote, rejeu actif ou non.
 	if( !pause )
 	{
-		static const char *s_nom[32];
+		// Copies, not pointers: a geom's name dies with its model, and a
+		// model freed within the 5 s left a dangling pointer for snprintf
+		// (crash on the desktop build, front end, 2026-10-09).
+		static char s_nom[32][48];
 		static int s_trous[32];
 		static int s_nn = 0;
 		static SceUInt64 s_tt = 0;
@@ -2582,13 +2626,15 @@ static void rejouer_poses( void )
 			if( !nm )
 				continue;
 			int k = 0;
-			while(( k < s_nn ) && ( s_nom[k] != nm ))
+			while(( k < s_nn ) && strncmp( s_nom[k], nm, sizeof( s_nom[k] ) - 1 ))
 				++k;
 			if( k == s_nn )
 			{
 				if( s_nn == 32 )
 					continue;
-				s_nom[s_nn] = nm; s_trous[s_nn] = 0; ++s_nn;
+				strncpy( s_nom[s_nn], nm, sizeof( s_nom[s_nn] ) - 1 );
+				s_nom[s_nn][sizeof( s_nom[s_nn] ) - 1] = 0;
+				s_trous[s_nn] = 0; ++s_nn;
 			}
 			++s_trous[k];
 		}
@@ -2599,7 +2645,7 @@ static void rejouer_poses( void )
 			for( int k = 0; k < s_nn && o < 260; ++k )
 				o += snprintf( b + o, sizeof( b ) - o, " %s:%d", s_nom[k], s_trous[k] );
 			if( s_nn )
-				VLOG( "MDL", "trous (5 s) :%s", b );
+				VLOG( "MDL", "holes (5 s):%s", b );
 			s_nn = 0; s_tt = tn;
 		}
 	}
@@ -2612,7 +2658,7 @@ static void rejouer_poses( void )
 		if(( s_prec >= 6 ) && ( d * 10 < s_prec * 7 ) && ( s_nchutes < 400 ))
 		{
 			++s_nchutes;
-			VLOG( "CHUTE", "image %u : %d dessines (avant %d) | direct %d rejeu %d inactifs %d sans_cam %d culles %d | pause %d",
+			VLOG( "CHUTE", "frame %u: %d drawn (before %d) | direct %d replay %d inactive %d no_cam %d culled %d | paused %d",
 			      s_image_modeles, d, s_prec, g_cpt_dessin[0], g_cpt_dessin[4], g_cpt_dessin[1],
 			      g_cpt_dessin[2], g_cpt_dessin[3], (int)pause );
 		}
@@ -2629,7 +2675,7 @@ static void rejouer_poses( void )
 	if( t - s_t > 5000000 )
 	{
 		if( s_cumul )
-			VLOG( "MDL", "rejeu des poses : %.1f geoms/image (max %d) sur %d inscrits",
+			VLOG( "MDL", "pose replay: %.1f geoms/frame (max %d) of %d registered",
 			      (float)s_cumul / (float)s_images, s_max, s_num_poses );
 		s_t = t; s_cumul = 0; s_images = 0; s_max = 0;
 	}
@@ -2674,7 +2720,7 @@ void VitaDessinerModelesReportes( void )
 	if( mro )
 	{
 		glEnable( GL_BLEND );
-		glDepthMask( GL_FALSE );
+		glDepthMask( desktop_profondeur_portrait() ? GL_TRUE : GL_FALSE );
 	}
 
 	for( int i = 0; i < s_num_reportes; ++i )
@@ -2709,12 +2755,17 @@ void VitaDessinerModelesReportes( void )
 		// masquer, et ne doit pas ecrire la profondeur -- c'est tout l'interet
 		// de l'avoir reporte. Il se compose simplement par-dessus.
 		if( !mro )
-			glDepthMask( GL_FALSE );
+			glDepthMask( desktop_profondeur_portrait() ? GL_TRUE : GL_FALSE );
 
-		if( p->cbo )
+#ifdef THUG_DESKTOP
+		const GLuint cbo_r = r->cbo ? r->cbo : p->cbo;
+#else
+		const GLuint cbo_r = p->cbo;
+#endif
+		if( cbo_r )
 		{
 			glEnableClientState( GL_COLOR_ARRAY );
-			glBindBuffer( GL_ARRAY_BUFFER, p->cbo );
+			glBindBuffer( GL_ARRAY_BUFFER, cbo_r );
 			glColorPointer( 4, GL_UNSIGNED_BYTE, 0, NULL );
 		}
 		else
@@ -2724,10 +2775,10 @@ void VitaDessinerModelesReportes( void )
 		glVertexPointer( 3, GL_FLOAT, 0, NULL );
 
 		float coul[4];
-		if( p->texture && p->uvbo )
+		if( r->tex && p->uvbo )
 		{
 			glEnable( GL_TEXTURE_2D );
-			glBindTexture( GL_TEXTURE_2D, p->texture );
+			glBindTexture( GL_TEXTURE_2D, r->tex );
 			glEnableClientState( GL_TEXTURE_COORD_ARRAY );
 			glBindBuffer( GL_ARRAY_BUFFER, p->uvbo );
 			glTexCoordPointer( 2, GL_FLOAT, 0, NULL );
@@ -2755,8 +2806,31 @@ void VitaDessinerModelesReportes( void )
 		// Halos de la rampe et des phares (#77) : UV wibble.
 		const bool uvw_pose = p->texture && p->uvbo
 		                      && uvw_modele_poser( p->uvw0, p->uvw_par0 );
+#ifdef THUG_DESKTOP
+		const bool echelle = r->lit && r->tex && p->uvbo;
+		if( echelle )
+		{
+			glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE );
+			glTexEnvi( GL_TEXTURE_ENV, GL_COMBINE_RGB, GL_MODULATE );
+			glTexEnvi( GL_TEXTURE_ENV, GL_COMBINE_ALPHA, GL_MODULATE );
+			glTexEnvi( GL_TEXTURE_ENV, GL_SRC0_RGB, GL_TEXTURE );
+			glTexEnvi( GL_TEXTURE_ENV, GL_SRC1_RGB, GL_PRIMARY_COLOR );
+			glTexEnvi( GL_TEXTURE_ENV, GL_SRC0_ALPHA, GL_TEXTURE );
+			glTexEnvi( GL_TEXTURE_ENV, GL_SRC1_ALPHA, GL_PRIMARY_COLOR );
+			const GLfloat deux = 2.0f;
+			glTexEnvfv( GL_TEXTURE_ENV, GL_RGB_SCALE, &deux );
+		}
+#endif
 		glDrawElements( GL_TRIANGLE_STRIP, p->num_indices,
 		                GL_UNSIGNED_SHORT, NULL );
+#ifdef THUG_DESKTOP
+		if( echelle )
+		{
+			const GLfloat un = 1.0f;
+			glTexEnvfv( GL_TEXTURE_ENV, GL_RGB_SCALE, &un );
+			glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+		}
+#endif
 		if( uvw_pose )
 			uvw_modele_lever();
 	}
@@ -2777,8 +2851,7 @@ void VitaDessinerModelesReportes( void )
 	s_num_reportes = 0;
 	if(( ++s_mro_img % 300 ) == 0 )
 	{
-		VLOG( "MDL", "translucides rigides reportes : %.1f morceaux/image, matrice reprise "
-		             "pour %.1f (mro %d)",
+		VLOG( "MDL", "deferred rigid translucents: %.1f chunks/frame, matrix reused for %.1f (mro %d)",
 		      s_mro_n / 300.0f, s_mro_mat / 300.0f, g_vita_mro ? 1 : 0 );
 		s_mro_n = s_mro_mat = 0;
 	}
@@ -2847,9 +2920,9 @@ static void lumieres_rigides( CVitaModelLights *p_lights, float lum[21] )
 	}
 	static int s_n = 0;
 	if(( s_n++ % 3600 ) == 0 )
-		VLOG( "LUM", "rigide : ambiante %.2f %.2f %.2f, diffuse0 %.2f %.2f %.2f, diffuse1 %.2f %.2f %.2f%s",
+		VLOG( "LUM", "rigid: ambient %.2f %.2f %.2f, diffuse0 %.2f %.2f %.2f, diffuse1 %.2f %.2f %.2f%s",
 		      lum[0], lum[1], lum[2], lum[6], lum[7], lum[8], lum[12], lum[13], lum[14],
-		      p_lights ? " (modele)" : "" );
+		      p_lights ? " (model)" : "" );
 }
 
 // Couleurs eclairees d'une piece : brut x ( ambiante + somme diffuse x N.L ),
@@ -2859,6 +2932,11 @@ static void lumieres_rigides( CVitaModelLights *p_lights, float lum[21] )
 // Televerse seulement si les lumieres ont bouge depuis le dernier calcul.
 static SceUInt64 g_pic_max = 0; static int g_pic_idx = -1;
 static SceUInt64 g_pic_calc = 0, g_pic_tele = 0; static int g_pic_n = 0, g_pic_v = 0;	// pics de dessin (#69)
+#ifdef THUG_DESKTOP
+#define RELIGHT_BUDGET 100000
+#else
+#define RELIGHT_BUDGET 60
+#endif
 static int s_budget_image = 0;	// pieces reeclairees dans l'image (#67)
 void VitaBudgetEclairageImage( void ) { s_budget_image = 0; }
 
@@ -2916,7 +2994,11 @@ static void eclairer_piece( SGpuMesh *p, const float lum[21], bool texture,
 		// Budget par image (#67) : au-dela de 60 pieces deja reeclairees dans
 		// l'image, une piece DEJA eclairee garde ses couleurs (une image de
 		// retard au plus) -- Manhattan, 30 voitures qui tournent : 240 ms/s.
+#ifdef THUG_DESKTOP
+		if( s_budget_image >= 100000 )	// desktop: relight every moving piece every frame
+#else
 		if( s_budget_image >= 60 )
+#endif
 			return;
 	}
 	++s_budget_image;
@@ -2931,7 +3013,7 @@ static void eclairer_piece( SGpuMesh *p, const float lum[21], bool texture,
 		{
 			s_td = tn;
 			if( s_partage )
-			VLOG( "LUM", "diag chemins : %d pieces par instance, %d par cache PARTAGE (ex. '%s')",
+			VLOG( "LUM", "path diag: %d pieces per instance, %d via SHARED cache (e.g. '%s')",
 			      s_par_inst, s_partage, s_ex_partage ? s_ex_partage : "-" );
 			s_par_inst = s_partage = 0; s_ex_partage = NULL;
 		}
@@ -2986,7 +3068,7 @@ static void eclairer_piece( SGpuMesh *p, const float lum[21], bool texture,
 	if( !s_t0 ) s_t0 = t2;
 	if( t2 - s_t0 > 2000000 )
 	{
-		VLOG( "LUM", "rigides reeclaires : %d pieces/2 s, %d sommets, calcul %.1f ms, televersement %.1f ms",
+		VLOG( "LUM", "relit rigids: %d pieces/2 s, %d vertices, compute %.1f ms, upload %.1f ms",
 		      s_np, s_nv, s_tc / 1000.0, s_tu / 1000.0 );
 		s_tc = s_tu = 0; s_np = s_nv = 0; s_t0 = t2;
 	}
@@ -3012,7 +3094,7 @@ void CVitaMesh::Draw( const float *p_rgba,
 	// voiture garee n'est calcule qu'une fois.
 	const bool eclaire = g_vita_lighting && g_vita_rigide_lum && m_vita_eclairable;
 	if( NxVita::g_vita_sprite_dump && sp_racine_courante )
-		VLOG( "SPR", "modele %s : %d pieces, eclairable %d, pos (%.0f %.0f %.0f) ech %.2f",
+		VLOG( "SPR", "model %s: %d pieces, lightable %d, pos (%.0f %.0f %.0f) scale %.2f",
 		      m_vita_name, m_num, (int)m_vita_eclairable, (*sp_racine_courante)[3][0],
 		      (*sp_racine_courante)[3][1], (*sp_racine_courante)[3][2], (*sp_racine_courante)[0][0] );
 	float lum[21];
@@ -3036,7 +3118,7 @@ void CVitaMesh::Draw( const float *p_rgba,
 				if( e > ecart )
 					ecart = e;
 			}
-			if(( ecart <= 0.02f ) || ( recent && ( ecart <= 0.15f )) || ( s_budget_image >= 60 ))
+			if(( ecart <= 0.02f ) || ( recent && ( ecart <= 0.15f )) || ( s_budget_image >= RELIGHT_BUDGET ))
 				s_lum_decision = 0;
 			// Diagnostic #78 : quel terme de l'eclairage fait reeclairer ?
 			// 0-2 ambiante, 3-8 lumiere 0 (dir, couleur), 9-14 lumiere 1,
@@ -3056,7 +3138,7 @@ void CVitaMesh::Draw( const float *p_rgba,
 				if( maintenant - s_t_diag > 2000000 )
 				{
 					s_t_diag = maintenant;
-					VLOG( "LUM", "diag reeclairage : termes changes ambiante %d (max %.2f), lum0 %d (%.2f), lum1 %d (%.2f), scene %d (%.2f) | ex. '%s' ecart %.2f, budget %d",
+					VLOG( "LUM", "relight diag: terms changed ambient %d (max %.2f), light0 %d (%.2f), light1 %d (%.2f), scene %d (%.2f) | e.g. '%s' offset %.2f, budget %d",
 					      s_n_terme[0], s_max_terme[0], s_n_terme[1], s_max_terme[1],
 					      s_n_terme[2], s_max_terme[2], s_n_terme[3], s_max_terme[3],
 					      m_vita_name, ecart, s_budget_image );
@@ -3099,7 +3181,7 @@ void CVitaMesh::Draw( const float *p_rgba,
 		static int s_n = 0;
 		if(( s_n++ % 1800 ) < 3 )
 			for( int i = 0; i < m_num; ++i )
-				VLOG( "DRAW", "  '%s' morceau %d : tex=%u blend=%u cbo=%u %d indices",
+				VLOG( "DRAW", "  '%s' chunk %d: tex=%u blend=%u cbo=%u %d indices",
 				      m_vita_name, i, (unsigned)mp_pieces[i].texture,
 				      (unsigned)mp_pieces[i].blend, (unsigned)mp_pieces[i].cbo,
 				      mp_pieces[i].num_indices );
@@ -3116,8 +3198,13 @@ void CVitaMesh::Draw( const float *p_rgba,
 			pic_tp = n;
 		}
 		const SGpuMesh *p = &mp_pieces[i];
+#ifdef THUG_DESKTOP
+		if( p->decal && !p->vbo_partage )	// skinned passe 1: its own path
+			continue;
+#else
 		if( p->decal )		// passe 1 (#55) : pas de vbo, chemin skinne seulement
 			continue;
+#endif
 
 		// Blend du materiau : les panneaux d'interface (voiles, degrades)
 		// en dependent -- opaques, ils sortent en rectangles blancs.
@@ -3198,7 +3285,7 @@ void CVitaMesh::Draw( const float *p_rgba,
 		}
 		rig_p = rig_p && ( p->nbo_rig != 0 );
 		// #78 : couleurs eclairees de CETTE instance, pas du maillage partage.
-		SLumInstance *li = ( lit_p && !rig_p && sp_lum_inst && ( i < s_lum_inst_n ))
+		SLumInstance *li = ( lit_p && sp_lum_inst && ( i < s_lum_inst_n ))
 		                 ? &sp_lum_inst[i] : NULL;
 		if( lit_p && !rig_p )
 			eclairer_piece( &mp_pieces[i], lum, tex_p, li );
@@ -3326,15 +3413,51 @@ void CVitaMesh::Draw( const float *p_rgba,
 		// ici. La matrice modelview courante porte deja la vue, la pose du
 		// modele et l'os -- on la capture telle quelle, rien a recalculer.
 		const bool reporter = ( g_vita_differer_modeles && ( p->blend != 0 )
-		                        && ( s_num_reportes < MAX_REPORTES ));
+		                        && ( s_num_reportes < MAX_REPORTES )
+#ifdef THUG_DESKTOP
+		                        && !p->decal
+#endif
+		                        );
+#ifdef THUG_DESKTOP
+		// rigid passe 1: coplanar with its base, drawn right after it
+		if( p->decal )
+		{
+			if( p->texture ) poser_passe1( p );
+			glEnable( GL_POLYGON_OFFSET_FILL );
+			glPolygonOffset( -1.0f, -2.0f );
+			if( p->blend ) glDepthMask( GL_FALSE );
+		}
+		// opaque cut-out (rims, grilles): Xbox alpha test at the cutoff
+		const bool coupe = !p->blend && p->alpha_cutoff;
+		if( coupe )
+		{
+			glEnable( GL_ALPHA_TEST );
+			glAlphaFunc( GL_GEQUAL, p->alpha_cutoff / 255.0f );
+		}
+#endif
 		if( reporter )
 		{
 			SMorceauReporte *r = &s_reportes[s_num_reportes++];
 			r->p_piece = p;
+			r->tex = p->texture;
 			glGetFloatv( GL_MODELVIEW_MATRIX, r->mv );
 			r->a_rgba = ( p_rgba != NULL );
 			if( p_rgba )
 				for( int k = 0; k < 4; ++k ) r->rgba[k] = p_rgba[k];
+#ifdef THUG_DESKTOP
+			// Translucent pieces of lit models (car rims, aa16ecb5 on the
+			// Muska SUV) were drawn with their raw baked colours, which are
+			// near black on the shaded side (0x06): black wheel discs. Xbox
+			// lights them like the opaque pieces (instance.cpp).
+			r->cbo = 0; r->lit = false;
+			if( lit_p && tex_p )
+			{
+				if( rig_p )
+					eclairer_piece( &mp_pieces[i], lum, tex_p, li );
+				r->cbo = ( li && li->cbo ) ? li->cbo : p->cbo_rig;
+				r->lit = ( r->cbo != 0 );
+			}
+#endif
 		}
 		else if( rig_p )
 		{
@@ -3358,7 +3481,11 @@ void CVitaMesh::Draw( const float *p_rgba,
 				rig_actif = true;
 			}
 			NxVita::ShaderRigideEclairePiece( mvp, p->vbo, p->nbo_rig, p->cbo, p->uvbo, tex_p,
+#ifdef THUG_DESKTOP
+			                                  p->blend ? 0.35f : p->alpha_cutoff ? ( p->alpha_cutoff - 1 ) / 255.0f : -1.0f,
+#else
 			                                  p->blend ? 0.35f : -1.0f,
+#endif
 			                                  ( p->blend >= 1 ) && ( p->blend <= 4 ));
 			glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, p->ibo );
 			++g_vita_n_draws;
@@ -3450,6 +3577,16 @@ void CVitaMesh::Draw( const float *p_rgba,
 		if( os_pose )
 			glPopMatrix();
 
+#ifdef THUG_DESKTOP
+		if( coupe )
+			glDisable( GL_ALPHA_TEST );
+		if( p->decal )
+		{
+			glDisable( GL_POLYGON_OFFSET_FILL );
+			glDepthFunc( GL_LESS );
+			glDepthMask( GL_TRUE );
+		}
+#endif
 		if( p->blend )
 		{
 			glDisable( GL_ALPHA_TEST );
@@ -3478,7 +3615,7 @@ void CVitaMesh::Draw( const float *p_rgba,
 		if( !s_rig_t0 ) s_rig_t0 = t;
 		if( t - s_rig_t0 > 2000000 )
 		{
-			VLOG( "LUM", "rigides eclaires par le GPU (rgp 1) : %d pieces/2 s", s_rig_np );
+			VLOG( "LUM", "rigids lit on the GPU (rgp 1): %d pieces/2 s", s_rig_np );
 			s_rig_np = 0; s_rig_t0 = t;
 		}
 	}
@@ -3492,7 +3629,7 @@ void CVitaMesh::Draw( const float *p_rgba,
 	{
 		static int s_n = 0;
 		if(( s_n++ % 1800 ) < 6 )
-			VLOG( "DRAW", "'%s' statique : %d morceaux", m_vita_name, m_num );
+			VLOG( "DRAW", "'%s' static: %d chunks", m_vita_name, m_num );
 	}
 }
 
@@ -3648,11 +3785,92 @@ bool CVitaGeom::plat_set_material_color( uint32 mat_name_checksum, int pass, Ima
 	{
 		static int s_n = 0;
 		if( s_n++ < 40 )
-			VLOG( "CAS", "couleur de materiau %08x passe %d -> %d %d %d : %s (%s)",
-			      (unsigned)mat_name_checksum, pass, rgba.r, rgba.g, rgba.b, change ? "appliquee" : "aucune piece", mp_mesh->Name());
+			VLOG( "CAS", "material colour %08x pass %d -> %d %d %d: %s (%s)",
+			      (unsigned)mat_name_checksum, pass, rgba.r, rgba.g, rgba.b, change ? "applied" : "no pieces", mp_mesh->Name());
 	}
 	return change;
 }
+
+#ifdef THUG_DESKTOP
+// Element3d's goal star: its vertex colours replace glColor and its texture
+// is pure red, so the colour comes from a recoloured copy of the texture
+// (p_NxTexture.cpp DesktopTextureEtoile). Applied at the geom's next render,
+// when its pieces surely exist; f = NULL puts the star's own texture back.
+unsigned int DesktopTextureEtoile( unsigned int gl, const float *f );	// p_NxTexture.cpp
+struct SDesktopTeinteGeom { const CVitaGeom *g; float f[3]; };
+static SDesktopTeinteGeom s_desktop_teintes[64];
+static int s_desktop_nteintes = 0;
+
+// The goal star's mesh is shared (one asset for every star), so a colour is
+// per geom: its pieces get the recoloured texture just for its own draw.
+void CVitaGeom::DesktopTeinte( const float *f )
+{
+	for( int i = 0; i < s_desktop_nteintes; ++i )
+		if( s_desktop_teintes[i].g == this )
+		{
+			if( f ) { s_desktop_teintes[i].f[0] = f[0]; s_desktop_teintes[i].f[1] = f[1]; s_desktop_teintes[i].f[2] = f[2]; }
+			else s_desktop_teintes[i] = s_desktop_teintes[--s_desktop_nteintes];
+			return;
+		}
+	if( !f || s_desktop_nteintes >= 64 ) return;
+	SDesktopTeinteGeom e; e.g = this; e.f[0] = f[0]; e.f[1] = f[1]; e.f[2] = f[2];
+	s_desktop_teintes[s_desktop_nteintes++] = e;
+}
+
+void CVitaGeom::desktop_teinte_oublier()
+{
+	DesktopTeinte( NULL );
+}
+
+// pose = true: swap in the copies (old textures into p_garde); false: put back
+bool CVitaGeom::desktop_teinte_poser( bool pose, unsigned int *p_garde, int n_garde )
+{
+	if( !s_desktop_nteintes || !mp_mesh ) return false;
+	const int n = mp_mesh->NumPieces() < n_garde ? mp_mesh->NumPieces() : n_garde;
+	if( !pose )
+	{
+		for( int k = 0; k < n; ++k )
+			const_cast< SGpuMesh * >( &mp_mesh->Pieces()[k] )->texture = p_garde[k];
+		return true;
+	}
+	for( int i = 0; i < s_desktop_nteintes; ++i )
+	{
+		if( s_desktop_teintes[i].g != this )
+			continue;
+		for( int k = 0; k < n; ++k )
+		{
+			SGpuMesh *p = const_cast< SGpuMesh * >( &mp_mesh->Pieces()[k] );
+			p_garde[k] = p->texture;
+			if( p->texture )
+				p->texture = DesktopTextureEtoile( p->texture, s_desktop_teintes[i].f );
+		}
+		static int n_log;
+		if( n_log < 6 )
+		{
+			++n_log;
+			VLOG( "DSK", "star tint: geom %p, %d pieces, tex %u -> %u (%.2f %.2f %.2f)", (void *)this, n,
+			      n > 0 ? p_garde[0] : 0u, n > 0 ? (unsigned)mp_mesh->Pieces()[0].texture : 0u,
+			      s_desktop_teintes[i].f[0], s_desktop_teintes[i].f[1], s_desktop_teintes[i].f[2] );
+		}
+		return true;
+	}
+	return false;
+}
+
+void DesktopTeinterModele( Nx::CModel *p_model, unsigned char r, unsigned char g, unsigned char b )
+{
+	if( !p_model )
+		return;
+	float f[3] = { r / 128.0f > 1.0f ? 1.0f : r / 128.0f, g / 128.0f > 1.0f ? 1.0f : g / 128.0f, b / 128.0f > 1.0f ? 1.0f : b / 128.0f };
+	const bool orig = ( r == 0 ) && ( g == 0 ) && ( b == 0 );	// 0,0,0 = the star's own red
+	for( int i = 0; i < p_model->GetNumGeoms(); ++i )
+	{
+		CVitaGeom *p_geom = static_cast< CVitaGeom * >( p_model->GetGeomByIndex( i ));
+		if( p_geom )
+			p_geom->DesktopTeinte( orig ? NULL : f );
+	}
+}
+#endif
 
 // Issue #16. [SOURCE] XBox/p_NxGeom.cpp:1131 : meme recherche du materiau par
 // nom (materiaux scindes a la conversion : bits 0-2 = passe isolee, bits 3-6 =
@@ -3727,9 +3945,8 @@ bool CVitaGeom::plat_set_uv_matrix( uint32 mat_name_checksum, int pass, const Mt
 		// Une ligne par CHANGEMENT de matrice d'une piece, sans plafond. Les
 		// UV transformees (u0..u1, v0..v1) disent ou tombe le decalque : la
 		// texture n'est lue que dans [0,1] (bloquee au bord si adr=1).
-		VLOG( "CAS", "matrice d'UV materiau %08x passe %d -> piece %d (%s passe %d, adr %d/%d, %d sommets) "
-		      "m00 %.3f m01 %.3f m30 %.3f m31 %.3f : UV u %.2f..%.2f v %.2f..%.2f (%s)",
-		      (unsigned)mat_name_checksum, pass, i, p->decal ? "decalque" : "base", (int)p->uvm_passe,
+		VLOG( "CAS", "material UV matrix %08x pass %d -> piece %d (%s pass %d, addr %d/%d, %d vertices) m00 %.3f m01 %.3f m30 %.3f m31 %.3f: UV u %.2f..%.2f v %.2f..%.2f (%s)",
+		      (unsigned)mat_name_checksum, pass, i, p->decal ? "decal" : "base", (int)p->uvm_passe,
 		      (int)p->decal_au, (int)p->decal_av, nv, m00, m01, m30, m31, b[0], b[2], b[1], b[3],
 		      mp_mesh->Name());
 	}
@@ -3757,7 +3974,7 @@ void CVitaGeom::restaurer_uv_cas()
 		++n;
 	}
 	if( n )
-		VLOG( "CAS", "UV d'origine restaurees : %d piece(s) (%s, modele reconstruit)", n, mp_mesh->Name());
+		VLOG( "CAS", "original UVs restored: %d piece(s) (%s, model rebuilt)", n, mp_mesh->Name());
 }
 
 CGeom *	CVitaGeom::plat_clone( bool instance, CScene *pDestScene )
@@ -3797,6 +4014,9 @@ CVitaGeom::~CVitaGeom()
 {
 	if( m_vita_clone )
 		NxVita::OublierInstance( this );
+#ifdef THUG_DESKTOP
+	desktop_teinte_oublier();
+#endif
 	NxVita::OmbreOublierGeom( this );	// sa pose ne doit plus aller a la carte d'ombre
 	VitaOublierPose();
 	liberer_lum();
@@ -3964,9 +4184,9 @@ void CVitaGeom::VitaTraceActif( bool active ) const
 {
 	static int s_n = 0;
 	if( s_n++ < 40 )
-		VLOG( "SCN", "secteur/geom %s ('%s')",
-		      active ? "RALLUME" : "eteint",
-		      ( mp_mesh && mp_mesh->Name()) ? mp_mesh->Name() : "sans nom" );
+		VLOG( "SCN", "sector/geom %s ('%s')",
+		      active ? "BACK ON" : "off",
+		      ( mp_mesh && mp_mesh->Name()) ? mp_mesh->Name() : "no name" );
 }
 
 // « mdl 0/1 » : saute le dessin des modeles (mesure, issue #18).
@@ -4013,7 +4233,7 @@ static void pdt_journal( const CVitaMesh *m, const Mth::Matrix &R,
 {
 	static const char *noms[5] = { "Draw", "GXM direct", "vitaGL lum", "vitaGL", "CPU" };
 	const char *chemin = skin ? noms[( s_pdt_chemin >= 0 && s_pdt_chemin < 5 ) ? s_pdt_chemin : 0]
-	                          : "Draw (sans os)";
+	                          : "Draw (no bones)";
 	double rx = 0.0, ry = 0.0, rz = 0.0;		// repos, espace modele
 	double lx = 0.0, ly = 0.0, lz = 0.0;		// skinne, espace modele
 	float  ymin = 1e30f, ymax = -1e30f;		// Y monde des sommets skinnes
@@ -4078,7 +4298,7 @@ static void pdt_journal( const CVitaMesh *m, const Mth::Matrix &R,
 	++s_pdt_lignes;
 	if( !n )
 	{
-		VLOG( "PDT", "%s/%s : %s, os=%d, aucun sommet CPU (piece non skinnee)",
+		VLOG( "PDT", "%s/%s: %s, bone=%d, no CPU vertices (unskinned piece)",
 		      m->Dossier(), m->Name(), chemin, n_os );
 		return;
 	}
@@ -4095,9 +4315,7 @@ static void pdt_journal( const CVitaMesh *m, const Mth::Matrix &R,
 			if( dom[b] && (( top[t] < 0 ) || ( dom[b] > dom[top[t]] ))
 			    && ( b != top[0] ) && ( b != top[1] ))
 				top[t] = b;
-	VLOG( "PDT", "%s/%s : %s os=%d racine(%.1f %.1f %.1f) repos(%.1f %.1f %.1f) "
-	             "local(%.1f %.1f %.1f) MONDE(%.1f %.1f %.1f) Y[%.1f..%.1f] n=%d "
-	             "dom %d:%d %d:%d %d:%d",
+	VLOG( "PDT", "%s/%s: %s bone=%d root(%.1f %.1f %.1f) rest(%.1f %.1f %.1f) local(%.1f %.1f %.1f) WORLD(%.1f %.1f %.1f) Y[%.1f..%.1f] n=%d dom %d:%d %d:%d %d:%d",
 	      m->Dossier(), m->Name(), chemin, n_os,
 	      R[3][0], R[3][1], R[3][2], rx, ry, rz, lx, ly, lz, wx, wy, wz,
 	      ymin, ymax, n,
@@ -4116,8 +4334,7 @@ static void pdt_journal( const CVitaMesh *m, const Mth::Matrix &R,
 			for( int c = 0; c < 3; ++c )
 				t[k][c] = ( liste[k] < n_os ) ? os[liste[k]][3][c] : 0.0f;
 		++s_pdt_lignes;
-		VLOG( "PDT", "   os 4(%.1f %.1f %.1f) 29(%.1f %.1f %.1f) 30(%.1f %.1f %.1f) "
-		             "31(%.1f %.1f %.1f) 33(%.1f %.1f %.1f)",
+		VLOG( "PDT", "   bone 4(%.1f %.1f %.1f) 29(%.1f %.1f %.1f) 30(%.1f %.1f %.1f) 31(%.1f %.1f %.1f) 33(%.1f %.1f %.1f)",
 		      t[0][0], t[0][1], t[0][2], t[1][0], t[1][1], t[1][2],
 		      t[2][0], t[2][1], t[2][2], t[3][0], t[3][1], t[3][2],
 		      t[4][0], t[4][1], t[4][2] );
@@ -4144,7 +4361,7 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 			s_pdt_t0      = sceKernelGetProcessTimeWide();
 			s_pdt_lignes  = 0;
 			s_pdt_appels  = 0;
-			VLOG( "PDT", "--- sonde : une image (lignes max %d) ---", PDT_MAX_LIGNES );
+			VLOG( "PDT", "--- probe: one frame (max %d lines) ---", PDT_MAX_LIGNES );
 		}
 		// Fin par le TEMPS (une image, 16 ms) et non au retour du premier geom :
 		// un modele dessine deux fois dans l'image arretait la sonde avant
@@ -4153,7 +4370,7 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 		        || ( s_pdt_lignes >= PDT_MAX_LIGNES ) || ( ++s_pdt_appels > 4000 ))
 		{
 			g_vita_pdt = 0;
-			VLOG( "PDT", "--- fin de sonde : %d lignes ---", s_pdt_lignes );
+			VLOG( "PDT", "--- end of probe: %d lines ---", s_pdt_lignes );
 		}
 		pdt_ici = ( g_vita_pdt == 2 ) && mp_mesh && pdt_cible( mp_mesh );
 	}
@@ -4210,7 +4427,7 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 				if( !deja && ( s_ni < 128 ))
 				{
 					s_vus[s_ni++] = nom;
-					VLOG( "DRAW", "geom INACTIF #%d : '%s'", s_ni, nom );
+					VLOG( "DRAW", "INACTIVE geom #%d: '%s'", s_ni, nom );
 				}
 			}
 		}
@@ -4253,7 +4470,7 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 				// « visible ». Un objet soumis au rendu mais pose a l'origine
 				// du monde, ou a mille metres, ne se voit pas davantage qu'un
 				// objet absent -- et les deux se ressemblent a l'ecran.
-				VLOG( "DRAW", "modele dessine #%d : '%s'  en (%.0f %.0f %.0f)",
+				VLOG( "DRAW", "model drawn #%d: '%s'  at (%.0f %.0f %.0f)",
 				      s_n, nom,
 				      (*pRootMatrix)[3][0], (*pRootMatrix)[3][1],
 				      (*pRootMatrix)[3][2] );
@@ -4382,7 +4599,7 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 				++s_culled;
 			if( ++s_frames >= 4000 )
 			{
-				VLOG( "PROF", "modeles : %d appels, %d culles (%d%%)",
+				VLOG( "PROF", "models: %d calls, %d culled (%d%%)",
 				      s_calls, s_culled,
 				      s_calls ? ( s_culled * 100 / s_calls ) : 0 );
 				s_calls = s_culled = s_frames = 0;
@@ -4453,8 +4670,7 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 		if(( s_m++ % 600 ) < 3 )
 		{
 			const float *m = (const float *)pRootMatrix;
-			VLOG( "MAT", "modele #%d : X(%.2f %.2f %.2f) Y(%.2f %.2f %.2f) "
-			             "Z(%.2f %.2f %.2f) T(%.0f %.0f %.0f)",
+			VLOG( "MAT", "model #%d: X(%.2f %.2f %.2f) Y(%.2f %.2f %.2f) Z(%.2f %.2f %.2f) T(%.0f %.0f %.0f)",
 			      s_m,
 			      m[0], m[1], m[2],
 			      m[4], m[5], m[6],
@@ -4541,7 +4757,7 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 			const SceUInt64 tn = sceKernelGetProcessTimeWide();
 			if( tn - s_t_refait > 2000000 )
 			{
-				VLOG( "LUM", "diag : etat d'eclairage d'instance refait %d fois / 2 s (ex. '%s')",
+				VLOG( "LUM", "diag: instance lighting state rebuilt %d times / 2 s (e.g. '%s')",
 				      s_n_refait, sp_lum_nom );
 				s_t_refait = tn; s_n_refait = 0;
 			}
@@ -4559,12 +4775,19 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 		}
 		sp_lum_inst  = g_vita_lum_instance ? mp_vita_lum : NULL;
 		s_lum_inst_n = m_vita_lum_n;
+#ifdef THUG_DESKTOP
+		unsigned int garde_tex[16];
+		const bool teinte = desktop_teinte_poser( true, garde_tex, 16 );
+#endif
 		if( skin )
 			mp_mesh->DrawSkinned( ppBoneMatrices, numBones, m_vita_rgba,
 			                      (CVitaModelLights *)mp_vita_lights );
 		else
 			mp_mesh->Draw( m_vita_rgba, ppBoneMatrices, numBones,
 			               (CVitaModelLights *)mp_vita_lights );
+#ifdef THUG_DESKTOP
+		if( teinte ) desktop_teinte_poser( false, garde_tex, 16 );
+#endif
 		sp_lum_inst  = NULL;
 		s_lum_inst_n = 0;
 		s_lum_decision = -1;
@@ -4587,13 +4810,13 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 			{
 				static int s_pics = 0;
 				if( s_pics++ < 60 )
-					VLOG( "PIC", "%s/%d : %.2f ms dont eclairage CPU %d pieces %d sommets calcul %.2f televersement %.2f ms",
+					VLOG( "PIC", "%s/%d: %.2f ms of which CPU lighting %d pieces %d vertices compute %.2f upload %.2f ms",
 					      mp_mesh->Name(), mp_mesh->NumPieces(), ( t_d1 - t_d0 ) / 1000.0, g_pic_n, g_pic_v,
 					      g_pic_calc / 1000.0, g_pic_tele / 1000.0 );
 				if(( g_pic_idx >= 0 ) && ( s_pics < 60 ))
 				{
 					const SGpuMesh *q = &mp_mesh->Pieces()[g_pic_idx];
-					VLOG( "PIC", "  piece %d la plus lente : %.2f ms (tex %u blend %u %d indices cbo_rig %u nbo %u)",
+					VLOG( "PIC", "  slowest piece %d: %.2f ms (tex %u blend %u %d indices cbo_rig %u nbo %u)",
 					      g_pic_idx, g_pic_max / 1000.0, (unsigned)q->texture, (unsigned)q->blend, q->num_indices,
 					      (unsigned)q->cbo_rig, (unsigned)q->vbo );
 				}
@@ -4610,9 +4833,9 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 				s_debut = t_d1;
 			if( t_d1 - s_debut > 2000000 )
 			{
-				VLOG( "PROF", "geoms/s : statiques %d (%d pieces) %.1f ms/s | skinnes %d (%d pieces) %.1f ms/s",
+				VLOG( "PROF", "geoms/s: static %d (%d pieces) %.1f ms/s | skinned %d (%d pieces) %.1f ms/s",
 				      s_n[0] / 2, s_p[0] / 2, s_t[0] / 2000.0, s_n[1] / 2, s_p[1] / 2, s_t[1] / 2000.0 );
-				VLOG( "PROF", "  dessin le plus lent %.2f ms (%s), %d dessins > 2 ms", s_pire / 1000.0, s_pire_nom, s_lents );
+				VLOG( "PROF", "  slowest draw %.2f ms (%s), %d draws > 2 ms", s_pire / 1000.0, s_pire_nom, s_lents );
 				s_pire = 0; s_lents = 0;
 				s_t[0] = s_t[1] = 0; s_n[0] = s_n[1] = 0; s_p[0] = s_p[1] = 0; s_debut = t_d1;
 			}
@@ -4631,14 +4854,13 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 		++s_calls;
 		if( ++s_n >= 600 )
 		{
-			VLOG( "PROF", "modeles %.1f ms/frame = calcul %.1f + dessin %.1f "
-			              "| %d modeles, %d draws (eclairage %s)",
+			VLOG( "PROF", "models %.1f ms/frame = compute %.1f + draw %.1f | %d models, %d draws (lighting %s)",
 			      (double)s_acc / 1000.0 / 60.0,
 			      (double)g_vita_t_skin / 1000.0 / 60.0,
 			      (double)g_vita_t_draw / 1000.0 / 60.0,
 			      s_calls / 60, g_vita_n_draws / 60,
 			      g_vita_lighting ? "on" : "off" );
-			VLOG( "PROF", "  sommets skinnes : %d par frame",
+			VLOG( "PROF", "  skinned vertices: %d per frame",
 			      g_vita_n_verts / 60 );
 			g_vita_n_verts = 0;
 			s_acc = 0; s_n = 0; s_calls = 0;
@@ -4665,18 +4887,17 @@ bool CVitaGeom::plat_render( Mth::Matrix *pRootMatrix,
 			float ex = view[0] * m[12] + view[4] * m[13] + view[8]  * m[14] + view[12];
 			float ey = view[1] * m[12] + view[5] * m[13] + view[9]  * m[14] + view[13];
 			float ez = view[2] * m[12] + view[6] * m[13] + view[10] * m[14] + view[14];
-			VLOG( "POS", "modele monde(%.0f %.0f %.0f) camera(%.0f %.0f %.0f) "
-			             "-> oeil(%.0f %.0f %.0f) %s",
+			VLOG( "POS", "model world(%.0f %.0f %.0f) camera(%.0f %.0f %.0f) -> eye(%.0f %.0f %.0f) %s",
 			      m[12], m[13], m[14], cx, cy, cz, ex, ey, ez,
-			      ( ez < 0.0f ) ? "DEVANT" : "DERRIERE" );
+			      ( ez < 0.0f ) ? "IN FRONT" : "BEHIND" );
 		}
 	}
 
 	static int s_f = 0;
 	if( ++s_f <= 3 )
-		VLOG( "MDL", "rendu de geom : %d morceaux, %s, %d os",
+		VLOG( "MDL", "geom render: %d chunks, %s, %d bones",
 		      mp_mesh ? mp_mesh->NumPieces() : 0,
-		      ( mp_mesh && mp_mesh->IsSkinned()) ? "skinne" : "statique",
+		      ( mp_mesh && mp_mesh->IsSkinned()) ? "skinned" : "static",
 		      numBones );
 
 	return true;

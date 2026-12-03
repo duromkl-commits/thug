@@ -24,5 +24,5 @@ extern "C" void Vita_StubHit(const char *name, int *p_already_seen)
 
 	// Garde sur name : __PRETTY_FUNCTION__ ne devrait jamais être nul, mais un
 	// log qui affiche « ? » sans dire lequel ne sert à rien.
-	VLOG( "GFX", "stub #%d: %s", s_distinct_stubs, name ? name : "(nom absent)" );
+	VLOG( "GFX", "stub #%d: %s", s_distinct_stubs, name ? name : "(no name)" );
 }
