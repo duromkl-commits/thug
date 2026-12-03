@@ -725,6 +725,8 @@ def convert_level(pak, L, dst):
         q = q[:-1] + th3.level_code + b'\x00'		# before the end-of-file token
     scn_raw = next(b for t, n, b in files if t == T_SCN)
     names = light_dark_names(sector_geometry(scn_raw), prefix_strings(qbs.values()))
+    if th3:
+        names = {**th3.lv.names, **(names or {})}	# THPS3's node names: its prefix scripts
     if names:
         # THUG reads node names from checksum-name entries in the node qb.
         q = q[:-1] + b''.join(b'\x2b' + struct.pack('<I', c) + nm.encode() + b'\x00'

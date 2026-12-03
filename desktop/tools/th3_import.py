@@ -104,6 +104,20 @@ def ped_nodes(d):
     return out
 
 
+def name_strings(d):
+    """THPS3's checksum-name entries ({checksum: name}): ReTHAWed's qbs have
+    none, so Kill/Create prefix = "TRG_Ped_BucketOp" found no nodes."""
+    i, out = 0, {}
+    while i < len(d) and d[i]:
+        if d[i] == 0x2b:
+            e = d.index(b'\0', i + 5)
+            out[struct.unpack_from('<I', d, i + 1)[0]] = d[i + 5:e].decode('latin1')
+            i = e + 1
+            continue
+        i = skip(d, i, 4)
+    return out
+
+
 def refs(b):
     i, out = 0, set()
     while i < len(b):
@@ -126,6 +140,7 @@ class Level:
         lq = open(os.path.join(th3_data, 'Levels', lv, lv.lower() + '.qb'), 'rb').read()
         pool.update(top_items(lq))
         self.peds = ped_nodes(lq)
+        self.names = name_strings(lq)
         thug = defined_names(thug_scripts) | cfunc_names()
         todo = [s for _, s, _ in self.peds.values() if s in pool]
         self.items = {}

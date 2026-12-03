@@ -1652,6 +1652,12 @@ static const char *s_demented_scripts =
 	"DoMorph alpha = 0 time = 0.3\n"
 	"Die\n"
 	"endscript\n"
+	// cfuncs.cpp: an object's script Created its own node, then Died
+	// (THPS3 Foundry bucket operator): create it again once it is gone
+	"script desktop_create_later\n"
+	"wait 2 frames\n"
+	"Create Name = <Name>\n"
+	"endscript\n"
 	// THPS3's Obj_CycleAnim (its ped scripts, th3_import.py): play the
 	// animation NumCycles times and wait for it
 	"script Obj_CycleAnim\n"
@@ -2463,6 +2469,10 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			// headless test only (THUG_PS3_TEST): a scripted goal through
 			// ReTHAWed's hook, five valves through THUG's collect script,
 			// then the skater onto the letter S
+			"script desktop_th3_selfcreate_test\n"
+			"Create Name = TRG_Ped_BucketOp_Norm\n"
+			"Die\n"
+			"endscript\n"
 			"script desktop_th3_selftest\n"
 			"wait 3 seconds\n"
 			"if ObjectExists id = TRG_Ped_Soaker\n"
@@ -2492,6 +2502,27 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			"else\n"
 			"printf \"PS3 TEST soak cam 1 playing\"\n"
 			"endif\n"
+			"endif\n"
+			// Foundry DJ rant twice (Marcus's crash, 2026-12-03)
+			"if ScriptExists CJR_Foun_Create_DJ_Talker\n"
+			"wait 8 seconds\n"
+			"begin\n"
+			"if ObjectExists id = TRG_Ped_BucketOp_Norm\n"
+			"TRG_Ped_BucketOp_Norm : Obj_GetPosition\n"
+			"skater : Obj_SetPosition position = ( <pos> + (40,0,0) )\n"
+			"endif\n"
+			"printf \"PS3 TEST DJ rant\"\n"
+			"CJR_Foun_Create_DJ_Talker\n"
+			"wait 1 second\n"
+			"TRG_Ped_BucketOp_Rant : Obj_GetPosition\n"
+			"skater : Obj_SetPosition position = ( <pos> + (40,0,0) )\n"
+			"wait 12 seconds\n"
+			"Create Name = TRG_Ped_BucketOp_Norm\n"
+			"repeat 3\n"
+			"Create Name = TRG_Ped_BucketOp_Norm\n"
+			"wait 3 seconds\n"
+			"TRG_Ped_BucketOp_Norm : Obj_SpawnScript desktop_th3_selfcreate_test\n"
+			"printf \"PS3 TEST DJ rant done\"\n"
 			"endif\n"
 			"endscript\n"
 			"script desktop_th3_autolevel\n"

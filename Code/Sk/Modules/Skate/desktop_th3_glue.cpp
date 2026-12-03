@@ -666,6 +666,38 @@ void DesktopTH3Update( Skate &mdl )
 			if( o ) VLOG( "PS3", "test: %s at %.0f %.0f %.0f anim %s", n, o->GetPos()[X], o->GetPos()[Y], o->GetPos()[Z],
 			              a ? Script::FindChecksumName( a->GetCurrentSequence()) : "-" );
 		  } }
+		{	// Foundry booth operator: how many live objects per name (2 = the crash)
+			static Tmr::Time ct = 0;
+			if( Tmr::GetTime() - ct > 1000 )
+			{
+				ct = Tmr::GetTime();
+				struct N { uint32 id; int n, dead; } ns[] = { { crc( "TRG_Ped_BucketOp_Norm" ), 0, 0 }, { crc( "TRG_Ped_BucketOp_Rant" ), 0, 0 } };
+				Mdl::Skate::Instance()->GetObjectManager()->ProcessAllObjects( []( Obj::CObject *o, void *d )
+				{
+					N *a = (N *)d;
+					for( int i = 0; i < 2; ++i ) if( o->GetID() == a[i].id ) { a[i].n++; if( o->IsDead()) a[i].dead++; }
+				}, ns );
+				VLOG( "PS3", "test: BucketOp_Norm %d (%d dead), BucketOp_Rant %d (%d dead)", ns[0].n, ns[0].dead, ns[1].n, ns[1].dead );
+			}
+		}
+		// THUG_PS3_WALK: visit each object that watches the skater's distance (peds), one every 2 s
+		static Tmr::Time wt = 0; static int wi = 0;
+		if( getenv( "THUG_PS3_WALK" ) && Tmr::GetTime() - wt > 2000 && mdl.GetLocalSkater())
+		{
+			wt = Tmr::GetTime();
+			Obj::CBaseComponent *c = Obj::CCompositeObjectManager::Instance()->GetFirstComponentByType( CRCD( 0x27457739, "SkaterProximity" ));
+			int n = 0;
+			while( c && n < wi ) { c = c->GetNextSameType(); ++n; }
+			if( !c ) { wi = 0; VLOG( "PS3", "walk: wrapped" ); }
+			else
+			{
+				++wi;
+				Obj::CCompositeObject *o = c->GetObject();
+				Mth::Vector q = o->GetPos(); q[X] += 40.0f;
+				VLOG( "PS3", "walk %d: %s at %.0f %.0f %.0f", wi, Script::FindChecksumName( o->GetID()), q[X], q[Y], q[Z] );
+				mdl.GetLocalSkater()->VitaTeleport( q, 0.0f );
+			}
+		}
 	}
 	if( actif && !s_course ) debut_course();
 	else if( !actif && s_course ) fin_course();

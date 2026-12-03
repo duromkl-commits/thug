@@ -5737,6 +5737,11 @@ static void MaybeKillObject( Obj::CObject *pOb, void *pVoidData )
 	if ( pOb->GetID() == nodeName )
 	{
 		Dbg_MsgAssert( pOb != pInfo->forbiddenObject,( "Can't issue a kill command from within the script of the object you're killing:  Use Die command." ));
+#ifdef THUG_DESKTOP
+		// THPS3 scripts (Kill prefix = "TRG_Ped_...") can name the caller:
+		// destroying it would free the running script. Die instead.
+		if( pOb == pInfo->forbiddenObject ) { pOb->MarkAsDead(); return; }
+#endif
 		pOb->DestroyIfUnlocked( );
 //		pOb->MarkAsDead();
 	}
@@ -5890,6 +5895,33 @@ bool DoNodeActionFromNodeNum( int nodeNum, int action, Script::CScript *pScript,
 	}
 	
 	
+#ifdef THUG_DESKTOP
+	// Create on a node whose object is still alive. THUG's scripts never do
+	// it (debug builds assert), but THPS3's do: the Foundry bucket operator's
+	// rant creates TRG_Ped_BucketOp_Norm, then Dies, and the second rant runs
+	// ON TRG_Ped_BucketOp_Norm. A second object under the same ID left a
+	// stale tracker entry once one of them died; the next SkaterInRadius
+	// event on the survivor jumped through the freed object (crash).
+	// Alive object: skip. The caller's own object: create it again once
+	// its Die has gone through (desktop_create_later).
+	if( action == NODE_ACTION_CREATE )
+	{
+		const uint32 nm = SkateScript::GetNodeNameChecksum( nodeNum );
+		Obj::CObject *p_old = nm ? Obj::CTracker::Instance()->GetObject( nm ) : NULL;
+		if( p_old && p_old->GetID() == nm && !p_old->IsDead())
+		{
+			if( pScript && pScript->mpObject.Convert() == p_old )
+			{
+				Script::CStruct later;
+				later.AddChecksum( CRCD(0xa1dc81f9,"Name"), nm );
+				Script::SpawnScript( Script::GenerateCRC( "desktop_create_later" ), &later );
+				VLOG( "LVL", "Create %s from its own script: again after it dies", Script::FindChecksumName( nm ));
+			}
+			return true;
+		}
+	}
+#endif
+
     switch ( action )
 	{
 		case ( NODE_ACTION_CREATE ):
