@@ -27,6 +27,13 @@
 **  minute run whose score gives the medal at THPS3's Bronze/Silver/Gold    **
 **  scores for that level (<Level>ScoreParams). No judges or heats yet.     **
 **                                                                          **
+**  The pause menu is THPS3's career one (Continue, Retry, Edit Tricks,     **
+**  View Goals List, Sound Options, End Run / End Competition, Skip to     **
+**  Restart; custom_music.cpp desktop_th3_pause_items). A run ends at time  **
+**  up or End Run once the skater lands, then the high scores and the      **
+**  end-of-run menu (Continue / Retry start a new run): no skating with no **
+**  clock (DesktopTH3Run).                                                  **
+**                                                                          **
 **  Each skater has a career of their own (like the PS4 one), all kept in   **
 **  thug_ps3_career.dat next to the game and saved as soon as a goal falls. **
 **  Global flags 480-488 mark the open levels while the career is picked.   **
@@ -270,6 +277,7 @@ static bool  s_drap[NB_NIV];		// the global flags as they were before
 static bool  s_drap_mis = false;
 static int   s_niv = -1;			// THPS3 level loaded
 static bool  s_course = false;		// a run is on
+static bool  s_fini = false;		// a run is over: the end-of-run menu is up until the next run starts
 static int   s_flags[NB_G];		// ReTHAWed goal flags this run (bit per got_N)
 static bool  s_pris[6];			// S K A T E, tape: picked up this run
 static bool  s_place[6];
@@ -437,6 +445,7 @@ static int nb_bits( int v ) { int n = 0; for( ; v; v &= v - 1 ) ++n; return n; }
 static void debut_course( void )
 {
 	s_course = true;
+	s_fini = false;
 	s_meilleur = 0;
 	memset( s_flags, 0, sizeof( s_flags ));
 	memset( s_pris, 0, sizeof( s_pris ));
@@ -501,6 +510,7 @@ static void fin_course( void )
 {
 	if( !s_course ) return;
 	s_course = false;
+	s_fini = true;		// THPS3: a run ends in its end-of-run menu, never in free skating
 	VLOG( "PS3", "run over (best score %d)", s_meilleur );
 	for( int i = 0; i < 6; ++i ) obj_tue( i );
 	if( !comp()) return;
@@ -522,9 +532,50 @@ static void fin_course( void )
 	VLOG( "PS3", "%s competition: %d points, medal %d (best %d)", s_tab[s_niv].nom, s_meilleur, m, c.medaille[s_niv] );
 }
 
+// A run dropped for a fresh one (Retry, Restart Comp): no medal, its
+// letters and tape taken away (debut_course puts back what is still to get).
+static void abandon_course( void )
+{
+	if( s_course ) VLOG( "PS3", "run dropped for a new one (best score %d)", s_meilleur );
+	s_course = false;
+	s_fini = false;
+	for( int i = 0; i < 6; ++i ) obj_tue( i );
+}
+
+// View Goals List: this level's goals, those already won marked, or a
+// competition's medal scores and the medal won so far.
+static std::string liste_buts( void )
+{
+	std::string t;
+	char b[160];
+	const Niveau3 &l = s_tab[s_niv];
+	if( comp())
+	{
+		for( int m = 0; m < 3; ++m )
+		{
+			snprintf( b, sizeof( b ), "%s%s: %d,%03d", m ? "\\n" : "", s_medailles[m + 1], l.s[m] / 1000, l.s[m] % 1000 );
+			t += b;
+		}
+		const int md = car().medaille[s_niv];
+		snprintf( b, sizeof( b ), "\\n\\nMEDAL WON: %s", md ? s_medailles[md] : "NONE YET" );
+		t += b;
+		return t;
+	}
+	for( int g = 0; g < NB_G; ++g )
+	{
+		char x[96];
+		const char *n = texte_but( s_niv, g, x, sizeof( x ));
+		if( !n ) continue;
+		snprintf( b, sizeof( b ), "%s%s%s", t.empty() ? "" : "\\n", n, gagne_deja( g ) ? "  - DONE" : "" );
+		t += b;
+	}
+	return t;
+}
+
 static void quitte( void )
 {
 	fin_course();
+	s_fini = false;
 	if( s_choix ) VLOG( "PS3", "Pro Skater 3 career left" );
 	s_choix = false;
 	s_niv = -1;
@@ -625,6 +676,7 @@ void DesktopTH3Update( Skate &mdl )
 	if( n != s_niv )
 	{
 		fin_course();
+		s_fini = false;
 		if( n < 0 && l != crc( "load_skateshop" ) && l != 0 )
 		{
 			quitte();	// some other level: the career is over
@@ -767,6 +819,77 @@ static bool th3_career( Script::CStruct *pParams, Script::CScript *pScript )
 	return true;
 }
 bool ScriptDesktopTH3Career( Script::CStruct *pParams, Script::CScript *pScript ) { return th3_career( pParams, pScript ); }
+
+// @script | DesktopTH3Run | desktop: the Pro Skater 3 career's runs, as
+// THPS3 ran them (desktop_th3_* pause menu scripts, custom_music.cpp).
+// over: true once a run has ended (its end-of-run menu is up, no skating
+// until the next run). comp: true in a competition level. end: End Run /
+// End Competition: the clock goes to 0:00, so the run ends once the skater
+// lands, as at time-up (true); with no run on, the run is just over (false).
+// retry: a fresh run from the level's start (the one on is dropped).
+// unload: a level is about to load. goals: adds title and text, the View Goals List text.
+bool ScriptDesktopTH3Run( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	if( !s_choix || s_niv < 0 ) return false;
+	const uint32 ta = crc( "trickattack" );
+	Game::CGoalManager *gm = Game::GetGoalManager();
+	Game::CGoal *g = gm ? gm->GetGoal( ta, false ) : NULL;
+	// a run that has just ended (the goal went off this frame, or while
+	// paused): closed as DesktopTH3Update would, medal and all
+	if( s_course && !( g && g->IsActive())) fin_course();
+	if( pParams->ContainsFlag( crc( "over" ))) return s_fini;
+	if( pParams->ContainsFlag( crc( "unload" )))
+	{
+		// a level load (cleanup_before_loading_level): Change Level from the
+		// end-of-run menu may load this same level again, which the level
+		// check in DesktopTH3Update doesn't see: start afresh
+		abandon_course();
+		s_auto = true;
+		s_images = 0;
+		return true;
+	}
+	if( pParams->ContainsFlag( crc( "comp" ))) return comp();
+	if( pParams->ContainsFlag( crc( "end" )))
+	{
+		s_auto = false;
+		if( g && g->IsActive())
+		{
+			g->SetTimer( 0 );
+			VLOG( "PS3", "End Run: the run ends when the skater lands" );
+			return true;
+		}
+		fin_course();
+		s_fini = true;
+		VLOG( "PS3", "End Run with no run on: end-of-run menu" );
+		return false;
+	}
+	if( pParams->ContainsFlag( crc( "retry" )))
+	{
+		abandon_course();
+		s_auto = false;
+		if( !g ) return false;
+		// as GoalManager_RestartLastGoal does
+		Script::KillSpawnedScriptsThatReferTo( crc( "SK3_KillSkater" ));
+		Script::KillSpawnedScriptsThatReferTo( crc( "SK3_Killskater_Finish" ));
+		g->SetQuickStartFlag();
+		// quick_start: the deactivate script puts the skater back at the
+		// start instead of showing the high scores
+		if( g->IsActive()) gm->DeactivateGoal( ta );
+		else Mdl::Skate::Instance()->ResetSkaters();
+		const bool ok = gm->ActivateGoal( ta, true );
+		g->UnsetQuickStartFlag();
+		if( ok ) debut_course();
+		VLOG( "PS3", "new run (%s)", ok ? "started" : "could not start" );
+		return ok;
+	}
+	if( pParams->ContainsFlag( crc( "goals" )))
+	{
+		pScript->GetParams()->AddString( "title", comp() ? "COMPETITION" : "GOALS" );
+		pScript->GetParams()->AddString( "text", liste_buts().c_str());
+		return true;
+	}
+	return false;
+}
 
 // @script | DesktopTH3Level | desktop: true when level (a load script) is a
 // Pro Skater 3 career level; adds th3_flag (set while it is open) and

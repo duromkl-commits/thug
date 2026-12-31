@@ -1674,6 +1674,33 @@ static const char *s_demented_scripts =
 	"repeat\n"
 	"endif\n"
 	"endscript\n"
+	// THPS3 ped dodge (desktop_th3_peds.cpp): dive out of the skater's way,
+	// then LandedEscapeJump, which THPS3's Ped_AvoidSkaterScript waits for
+	"script Ped_AvoidSkater\n"
+	"Obj_StopAlongPath\n"
+	"if DesktopTH3AvoidDir <...>\n"
+	"Obj_PlayAnim Anim = <desktop_anim> BlendPeriod = 0.1\n"
+	"Obj_Jump heading = <desktop_dir> speed = 150 gravity = -360 land_height = <desktop_y>\n"
+	"Obj_SpawnScript desktop_th3_dodge_land\n"
+	"else\n"
+	"Obj_SpawnScript desktop_th3_dodge_land\n"
+	"endif\n"
+	"endscript\n"
+	"script desktop_th3_dodge_land\n"
+	"Obj_WaitJumpFinished\n"
+	"Obj_WaitAnimFinished\n"
+	"LaunchEvent type = LandedEscapeJump\n"
+	"endscript\n"
+	"script Obj_StopMovingAndRotating\n"
+	"Obj_StopMoving\n"
+	"Obj_StopRotating\n"
+	"endscript\n"
+	// THPS3's skater side of a ped knocking the skater down / being shoved
+	"script PedKnockDown\n"
+	"goto SkaterCollideBail\n"
+	"endscript\n"
+	"script SkaterPushPed\n"
+	"endscript\n"
 	"script desktop_th3_pickup\n"
 	"PlaySound GapSound vol = 100\n"
 	"endscript\n"
@@ -1690,6 +1717,87 @@ static const char *s_demented_scripts =
 	"if ObjectExists id = <name>\n"
 	"<name> : Die\n"
 	"endif\n"
+	"endscript\n"
+	// The career's pause menu, THPS3's own list (game.qb RefreshGameMenu,
+	// career, in its order): create_pause_menu runs this instead of THUG's
+	// Single Session items (no High Score Run items, no Change Level, Quit...).
+	// Once a run is over (time up or End Run) the menu is THPS3's end-of-run
+	// one (Refresh_EndofRunMenu, the items THUG has a match for), with no
+	// way back to the level but a new run: no skating with no clock.
+	"script desktop_th3_pause_items\n"
+	"if DesktopTH3Run over\n"
+	"desktop_th3_end_items <...>\n"
+	"return\n"
+	"endif\n"
+	"make_sprite_menu_item text = \"Continue\" id = menu_continue pad_choose_script = handle_pause_continue pad_choose_sound = generic_pause_exit_sound\n"
+	"make_text_sprite texture = <continue_icon> parent = menu_continue\n"
+	"make_sprite_menu_item text = \"Retry\" id = menu_desktop_th3_retry pad_choose_script = menu_select pad_choose_params = { stop_streams menu_select_script = desktop_th3_retry }\n"
+	"make_text_sprite texture = <retry_icon> parent = menu_desktop_th3_retry\n"
+	"make_sprite_menu_item text = \"Edit Tricks\" id = menu_desktop_th3_tricks pad_choose_script = create_edit_tricks_menu\n"
+	"make_text_sprite texture = <edit_skater_icon> parent = menu_desktop_th3_tricks\n"
+	"make_sprite_menu_item text = \"View Goals List\" id = menu_desktop_th3_goals pad_choose_script = desktop_th3_goals_list\n"
+	"make_text_sprite texture = <view_icon> parent = menu_desktop_th3_goals\n"
+	"make_sprite_menu_item text = \"Sound Options\" id = menu_desktop_th3_sound pad_choose_script = launch_sound_options_menu pad_choose_params = { from_options }\n"
+	"make_text_sprite texture = <options_icon> parent = menu_desktop_th3_sound\n"
+	"if DesktopTH3Run comp\n"
+	"<end_text> = \"End Competition\"\n"
+	"else\n"
+	"<end_text> = \"End Run\"\n"
+	"endif\n"
+	"make_sprite_menu_item text = <end_text> id = menu_desktop_th3_end pad_choose_script = desktop_th3_end_run\n"
+	"make_text_sprite texture = <end_icon> parent = menu_desktop_th3_end\n"
+	"make_sprite_menu_item text = \"Skip to Restart\" id = menu_desktop_th3_restart pad_choose_script = launch_restart_menu\n"
+	"make_text_sprite texture = <model_icon> parent = menu_desktop_th3_restart\n"
+	"endscript\n"
+	"script desktop_th3_end_items\n"
+	"make_sprite_menu_item text = \"Continue\" id = menu_desktop_th3_next pad_choose_script = desktop_th3_new_run\n"
+	"make_text_sprite texture = <continue_icon> parent = menu_desktop_th3_next\n"
+	"if DesktopTH3Run comp\n"
+	"<retry_text> = \"Restart Comp\"\n"
+	"else\n"
+	"<retry_text> = \"Retry\"\n"
+	"endif\n"
+	"make_sprite_menu_item text = <retry_text> id = menu_desktop_th3_retry pad_choose_script = desktop_th3_new_run\n"
+	"make_text_sprite texture = <retry_icon> parent = menu_desktop_th3_retry\n"
+	"make_sprite_menu_item text = \"Change Level\" id = menu_desktop_th3_level pad_choose_script = launch_level_select_menu\n"
+	"make_text_sprite texture = <level_icon> parent = menu_desktop_th3_level\n"
+	"make_sprite_menu_item text = \"Edit Tricks\" id = menu_desktop_th3_tricks pad_choose_script = create_edit_tricks_menu\n"
+	"make_text_sprite texture = <edit_skater_icon> parent = menu_desktop_th3_tricks\n"
+	"make_sprite_menu_item text = \"Quit\" id = menu_desktop_th3_quit pad_choose_script = generic_menu_pad_choose pad_choose_params = { callback = launch_quit_game_dialog }\n"
+	"make_text_sprite texture = <quit_icon> parent = menu_desktop_th3_quit\n"
+	"endscript\n"
+	// Retry (pause menu, after menu_select has closed it) and the end-of-run
+	// Continue / Retry: a fresh 2:00 run (1:00 in a competition) from the start
+	"script desktop_th3_retry\n"
+	"DesktopTH3Run retry\n"
+	"endscript\n"
+	"script desktop_th3_new_run\n"
+	"exit_pause_menu\n"
+	"DesktopTH3Run retry\n"
+	"endscript\n"
+	// End Run / End Competition (THPS3's EndRun): the clock stops, the run
+	// ends when the skater lands, then the high scores and the end-of-run menu
+	"script desktop_th3_end_run\n"
+	"if DesktopTH3Run end\n"
+	"exit_pause_menu\n"
+	"else\n"
+	"create_pause_menu no_exit\n"
+	"endif\n"
+	"endscript\n"
+	"script desktop_th3_goals_list\n"
+	"DesktopTH3Run goals\n"
+	"if ObjectExists id = current_menu_anchor\n"
+	"DestroyScreenElement id = current_menu_anchor\n"
+	"endif\n"
+	"if ObjectExists id = menu_parts_anchor\n"
+	"DestroyScreenElement id = menu_parts_anchor\n"
+	"endif\n"
+	"create_dialog_box { title = <title> text = <text> pos = (320,240) just = [ center center ] text_rgba = [ 88 105 112 128 ] text_dims = (460,0) text_scale = 0.8 "
+	"pad_back_script = desktop_th3_goals_back buttons = [ { font = small text = \"Back\" pad_choose_script = desktop_th3_goals_back } ] }\n"
+	"endscript\n"
+	"script desktop_th3_goals_back\n"
+	"dialog_box_exit\n"
+	"create_pause_menu\n"
 	"endscript\n"
 	"script Got_TrickSpot\n"
 	"DesktopTH3Got goal = 5\n"
@@ -4259,6 +4367,74 @@ extern "C" unsigned char *custom_music_patch_qb( const char *file_name, const un
 	patch_portraits_select( qb, j, m );
 	patch_pause_extras( qb, j, m );
 	patch_pause_live( qb, j, m );
+	// Pro Skater 3 career (desktop_th3_glue.cpp): THPS3's pause menu and,
+	// once a run is over, its end-of-run menu instead of THUG's Single
+	// Session items (desktop_th3_pause_items). The end-of-run menu has no
+	// way back to the level but a new run (no_exit: Back does nothing).
+	patch_avant( qb, j, m, "create_pause_menu", "kill_start_key_binding",
+		"if DesktopTH3InCareer\n"
+		"if DesktopTH3Run over\n"
+		"if NOT GotParam no_exit\n"
+		"create_pause_menu no_exit\n"
+		"return\n"
+		"endif\n"
+		"endif\n"
+		"kill_start_key_binding\n"
+		"add_music_track_text pos = (900,320)\n"
+		"desktop_th3_pause_items <...>\n"
+		"kill_blur start = 0\n"
+		"build_pause_menu_parts show_deck = show_deck\n"
+		"return\n"
+		"endif\n" );
+	// ...the high scores after a run lead there, never back to the level
+	patch_avant( qb, j, m, "high_scores_menu_exit", "GoalManager_ShowPoints",
+		"if DesktopTH3Run over\n"
+		"RemoveParameter restart_node\n"
+		"endif\n" );
+	// ...and a run's end always shows them (a dialog box up at that moment
+	// would send the skater back to the start, the clock stopped)
+	patch_debut( qb, j, m, "goal_trickattack_deactivate",
+		"if DesktopTH3InCareer\n"
+		"if NOT GotParam quick_start\n"
+		"if ObjectExists id = dialog_bg_anchor\n"
+		"dialog_box_exit\n"
+		"endif\n"
+		"endif\n"
+		"endif\n" );
+	// Edit Tricks and Sound Options come back to that pause menu
+	patch_debut( qb, j, m, "edit_tricks_menu_exit",
+		"if DesktopTH3InCareer\n"
+		"if NOT GotParam just_remove\n"
+		"restore_start_key_binding\n"
+		"create_pause_menu\n"
+		"return\n"
+		"endif\n"
+		"endif\n" );
+	patch_debut( qb, j, m, "sound_options_exit",
+		"if DesktopTH3InCareer\n"
+		"if NOT GotParam just_remove\n"
+		"sound_options_exit just_remove\n"
+		"create_pause_menu\n"
+		"return\n"
+		"endif\n"
+		"endif\n" );
+	patch_debut( qb, j, m, "cleanup_before_loading_level", "DesktopTH3Run unload\n" );
+	// Quit, "No", from the end-of-run menu: back to it, not to the level
+	patch_debut( qb, j, m, "quit_game_dialog_box_exit",
+		"if DesktopTH3Run over\n"
+		"generic_menu_pad_back_sound\n"
+		"dialog_box_exit anchor_id = quit_dialog_anchor\n"
+		"create_pause_menu no_exit\n"
+		"return\n"
+		"endif\n" );
+	// a goal retry (Select) is the career's Retry; none from the end of a run
+	patch_debut( qb, j, m, "RetryCurrentGoal",
+		"if DesktopTH3InCareer\n"
+		"if NOT DesktopTH3Run over\n"
+		"DesktopTH3Run retry\n"
+		"endif\n"
+		"return\n"
+		"endif\n" );
 	patch_view_tricks( qb, j, m );
 	wrap_lignes( qb, j, m, "create_edit_tricks_menu", "PauseMusicAndStreams", NULL );
 	wrap_lignes( qb, j, m, "goal_fail", "create_speech_box", NULL );	// "Press START to retry goal"

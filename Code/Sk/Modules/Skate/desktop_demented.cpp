@@ -2980,10 +2980,15 @@ bool ScriptDesktopDementedStatRows( Script::CStruct *pParams, Script::CScript *p
 	return true;
 }
 
-// @script | DesktopTricksViewOnly | desktop: edit tricks menus are read only (Demented, or a goal running)
+extern "C" bool desktop_th3_classic( void );	// desktop_th3_glue.cpp
+
+// @script | DesktopTricksViewOnly | desktop: edit tricks menus are read only (Demented, or a goal running;
+// not in the Pro Skater 3 career)
 bool ScriptDesktopTricksViewOnly( Script::CStruct *pParams, Script::CScript *pScript )
 {
 	if( s_run.actif ) return true;
+	// Pro Skater 3 career: THPS3 let tricks be edited from the pause menu mid-run
+	if( desktop_th3_classic()) return false;
 	Game::CGoalManager *gm = Game::GetGoalManager();
 	return gm && gm->GetNumActiveGoals() > 0;
 }
