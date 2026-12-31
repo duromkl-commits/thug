@@ -709,6 +709,9 @@ def th3_level(L, dst):
     for d in (os.listdir(mdir) if os.path.isdir(mdir) else []):
         if d.lower().startswith('th3_'):
             r.models[crc(d[4:])] = 'th3peds\\%s\\%s.skin' % (d, d)
+            # THPS3 names some ped types with a letter ReTHAWed's model lacks
+            # (Canada's bullies: Ped_Bully_A, model ped_bully)
+            r.models.setdefault(crc(d[4:] + '_a'), r.models[crc(d[4:])])
     r.peds = lv.peds
     r.live = sum(1 for t, _, _ in lv.peds.values() if t in r.models)
     r.keep = lambda t, c, v: c not in lv.items

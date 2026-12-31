@@ -21,7 +21,7 @@ import struct
 from thps4_to_thug import fix_randoms, skip, crc
 
 # THUG level -> THPS3 level folder (Levels\<Foun>\foun.qb)
-LEVELS = {'rt_found': 'Foun'}
+LEVELS = {'rt_found': 'Foun', 'rt_th3can': 'Can'}
 
 C_NODEARRAY, C_NAME, C_CLASS, C_TYPE = crc('NodeArray'), crc('Name'), crc('Class'), crc('Type')
 C_TRIGGER, C_CREATED, C_PED = crc('TriggerScript'), crc('CreatedAtStart'), crc('Pedestrian')
