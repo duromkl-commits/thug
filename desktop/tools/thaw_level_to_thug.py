@@ -631,7 +631,18 @@ def th3_ped(fields, ped, model):
     return e
 
 
-def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None):
+def th3_controller(fields, ctl):
+    """A ReTHAWed game object made THPS3's script-only controller."""
+    script, created = ctl
+    drop = {crc('Model'), crc('TriggerScript')}
+    e = [(k, v) for k, v in fields if k not in drop and not (k == 0 and v == crc('CreatedAtStart'))]
+    e.append((crc('TriggerScript'), Q.Key(script)))
+    if created:
+        e.append((0, Q.Key(crc('CreatedAtStart'))))
+    return e
+
+
+def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl=None):
     """Node array fix-up: THAW's node compression and model objects.
 
     Bigger zones store shared node fields once, as root structs
@@ -657,6 +668,9 @@ def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None):
             ped = (th3_peds or {}).get(nm) if cls == crc('Pedestrian') else None
             if ped and ped[0] in (th3_models or {}):
                 out.append(Q.Struct(th3_ped(e, ped, th3_models[ped[0]])))
+                continue
+            if cls == crc('GameObject') and nm in (th3_ctl or {}) and nm not in sectors:
+                out.append(Q.Struct(th3_controller(e, th3_ctl[nm])))
                 continue
             if cls in INERT_CLASSES or (cls == crc('LevelObject') and nm not in sectors):
                 e = [(k, Q.Key(INERT) if k == crc('Class') else v) for k, v in e
@@ -717,7 +731,8 @@ def convert_level(pak, L, dst):
     cams = load_cameras(pak, L, o)
     th3 = th3_level(L, dst)
     peds, models, keep = (th3.peds, th3.models, th3.keep) if th3 else (None, None, None)
-    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models)},
+    ctl = th3.lv.controllers if th3 else None
+    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl)},
                       keep=keep, extra={crc('LoadTerrain'): snd} if snd else None,
                       add={crc('LoadTerrain'): default_load_terrain() + (snd or b'') + b'\x24',
                            **({crc('LoadCameras'): cams} if cams else {})})
@@ -738,8 +753,8 @@ def convert_level(pak, L, dst):
     s, _ = qb_to_thug(sc, {crc(zone + '_setup'): crc(L + '_setup')}, keep=keep) if sc else (b'\x01\x00', None)
     if th3:
         s = s[:-1] + th3.scripts_code + b'\x00'
-        print('  THPS3: %d peds live, %d scripts and globals, %d animations' % (
-            th3.live, len(th3.lv.items), len(th3.anims)))
+        print('  THPS3: %d peds live, %d controllers, %d scripts and globals, %d animations' % (
+            th3.live, len(th3.lv.controllers), len(th3.lv.items), len(th3.anims)))
     open(os.path.join(o, L + '_scripts.qb'), 'wb').write(s)
     print('%s: %d sectors, %d bytes scene, %d bytes collision -> %s' % (L, len(sectors), len(scn), len(col), o))
 

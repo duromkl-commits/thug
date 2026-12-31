@@ -118,6 +118,43 @@ def name_strings(d):
     return out
 
 
+C_GAMEOBJ, C_MODEL = crc('GameObject'), crc('Model')
+
+
+def controller_nodes(d):
+    """THPS3 level qb -> {node name: (TriggerScript, CreatedAtStart)} for its
+    model-less GameObjects: script-only controllers (Foundry's valve booth
+    lights: Obj_ValveA_Booth_Control keeps Off/Red/Blue to one)."""
+    i = d.find(b'\x16' + struct.pack('<I', C_NODEARRAY) + b'\x07')
+    out = {}
+    if i < 0:
+        return out
+    i += 6
+    depth, f = 0, None
+    while i < len(d) and d[i]:
+        t = d[i]
+        if t == 3:
+            depth += 1
+            if depth == 1: f = {}
+        elif t == 4:
+            if depth == 1 and f.get(C_CLASS) == C_GAMEOBJ and C_NAME in f and C_MODEL not in f \
+                    and C_TRIGGER in f:
+                out[f[C_NAME]] = (f[C_TRIGGER], C_CREATED in f)
+            depth -= 1
+        elif t == 6 and depth == 0:
+            break
+        elif t == 0x16 and depth == 1:
+            c = struct.unpack_from('<I', d, i + 1)[0]
+            if d[i + 5] == 7 and d[i + 6] == 0x16:
+                f[c] = struct.unpack_from('<I', d, i + 7)[0]
+            elif d[i + 5] == 7:
+                f[c] = True
+            else:
+                f[c] = True
+        i = skip(d, i, 4)
+    return out
+
+
 def refs(b):
     i, out = 0, set()
     while i < len(b):
@@ -141,8 +178,10 @@ class Level:
         pool.update(top_items(lq))
         self.peds = ped_nodes(lq)
         self.names = name_strings(lq)
+        self.controllers = controller_nodes(lq)
         thug = defined_names(thug_scripts) | cfunc_names()
-        todo = [s for _, s, _ in self.peds.values() if s in pool]
+        todo = [s for _, s, _ in self.peds.values() if s in pool] + \
+            [s for s, _ in self.controllers.values() if s in pool]
         self.items = {}
         self.thug_kept = set()
         while todo:
