@@ -533,6 +533,14 @@ static void quitte( void )
 
 } // namespace
 
+// cfuncs.cpp GameModeEquals: ReTHAWed's level scripts ask for THAW's classic
+// mode (is_classic) before running THPS3's career events (Foundry's valve
+// booths flash red until their valve is un-jammed); that's this career.
+extern "C" bool desktop_th3_classic( void )
+{
+	return s_choix && s_niv >= 0;
+}
+
 // GoalManager.cpp: the GoalManager_ script functions on ReTHAWed's goal names.
 // -1 = not ours (THUG's own goal manager answers), else false/true.
 int desktop_th3_goal_hook( int kind, Script::CStruct *p, Script::CScript *s )

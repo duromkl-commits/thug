@@ -303,6 +303,18 @@ def convert_col(d, drop=()):
 
 # ---------------------------------------------------------------- qb
 
+# "if NOT GameModeEquals is_classic / return / endif": ReTHAWed's guard after
+# "if IsClassic ... else" (Foundry's valve booths). Outside a THPS3 career it
+# returned before THPS3's own non-career setup (booth lights off), leaving the
+# Off, Red and Blue lights all drawn. The guard becomes blank lines.
+CLASSIC_GUARD = (b'\x25\x39\x16' + struct.pack('<I', crc('GameModeEquals')) + b'\x16' + struct.pack('<I', crc('is_classic'))
+                 + b'\x01\x01\x29\x01\x01\x28')
+
+
+def drop_classic_guards(b):
+    return b.replace(CLASSIC_GUARD, b'\x01' * len(CLASSIC_GUARD))
+
+
 # THAW script functions THUG doesn't have, and THUG's equivalent.
 THAW_ONLY = {crc('SpawnScriptNow'): crc('SpawnScript'), crc('SpawnScriptLater'): crc('SpawnScript')}
 
@@ -755,6 +767,7 @@ def convert_level(pak, L, dst):
         s = s[:-1] + th3.scripts_code + b'\x00'
         print('  THPS3: %d peds live, %d controllers, %d scripts and globals, %d animations' % (
             th3.live, len(th3.lv.controllers), len(th3.lv.items), len(th3.anims)))
+    s = drop_classic_guards(s)
     open(os.path.join(o, L + '_scripts.qb'), 'wb').write(s)
     print('%s: %d sectors, %d bytes scene, %d bytes collision -> %s' % (L, len(sectors), len(scn), len(col), o))
 

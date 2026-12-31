@@ -1679,9 +1679,41 @@ uint32 CScript::get_name()
 //
 // The term 'command' does not cover things like if's, begin-repeat's, or switch statements.
 // Generally the logic for interpreting that stuff is done in CScript::Update.
+#ifdef THUG_DESKTOP
+// THAW scripts (the converted ReTHAWed levels) use scripts as conditions:
+// "if IsClassicMode" where IsClassicMode ends in "return true" / "return
+// false". THUG's script calls always count as true there, so such tests
+// always passed (Foundry's valve booths went straight to their "done" blue).
+// A script that returns true or false is run to its end on the spot when it
+// is an if's condition, and its answer is used.
+static bool s_desktop_if_cond = false;	// execute_command is an if's condition
+static int s_desktop_eval = 0;			// > 0 while such a script runs
+static int s_desktop_ret = -1;			// its answer: -1 none, 0 false, 1 true
+
+static bool desktop_returns_bool( uint8 *p )
+{
+	if( !p ) return false;
+	for( int n = 0; n < 20000 && *p != ESCRIPTTOKEN_KEYWORD_ENDSCRIPT && *p != ESCRIPTTOKEN_ENDOFFILE; ++n )
+	{
+		if( p[0] == ESCRIPTTOKEN_KEYWORD_RETURN && p[1] == ESCRIPTTOKEN_NAME )
+		{
+			uint32 c = p[2] | ( p[3] << 8 ) | ( p[4] << 16 ) | ( (uint32)p[5] << 24 );
+			if( c == 0x0203b372 || c == 0xd43297cf ) return true;	// true, false
+		}
+		p = SkipToken( p );
+	}
+	return false;
+}
+#endif
+
 bool CScript::execute_command()
 {
 	uint8 token=*mp_pc;
+#ifdef THUG_DESKTOP
+	// Only this command is the if's condition, not what it runs.
+	const bool desktop_if_cond = s_desktop_if_cond;
+	s_desktop_if_cond = false;
+#endif
 
 	// Check for the pre-processed member function token.
 	if (token==ESCRIPTTOKEN_RUNTIME_MEMBERFUNCTION)
@@ -1990,6 +2022,26 @@ bool CScript::execute_command()
 			Script::CScriptCache *p_script_cache=Script::CScriptCache::Instance();
 			Dbg_MsgAssert(p_script_cache,("NULL p_script_cache"));
 			uint8 *p_script=p_script_cache->GetScript(p_entry->mNameChecksum);
+#ifdef THUG_DESKTOP
+			if( desktop_if_cond && s_desktop_eval < 8 && desktop_returns_bool( p_script ))
+			{
+				p_script_cache->DecrementScriptUsage(p_entry->mNameChecksum);
+				Mem::Manager::sHandle().PushContext(Mem::Manager::sHandle().ScriptHeap());
+				CScript *p_eval=new CScript;
+				p_eval->SetScript(name,mp_function_params,mpObject);
+				Mem::Manager::sHandle().PopContext();
+				++s_desktop_eval;
+				int ret = -1;
+				for( int i = 0; i < 4; ++i )
+				{
+					s_desktop_ret = -1;
+					if( p_eval->Update() == ESCRIPTRETURNVAL_FINISHED ) { ret = s_desktop_ret; break; }
+				}
+				--s_desktop_eval;
+				delete p_eval;
+				return ret != 0;
+			}
+#endif
 		 
 			call_script(name,p_script,mp_function_params,mpObject);
 			// Script calls always return true.
@@ -2019,7 +2071,13 @@ void CScript::execute_if()
 		negate=true;
 	}	
 		
+#ifdef THUG_DESKTOP
+	s_desktop_if_cond = true;
+#endif
 	bool return_value=execute_command();
+#ifdef THUG_DESKTOP
+	s_desktop_if_cond = false;
+#endif
 	
 	// mp_pc will have changed, and might be NULL.
 	if (!mp_pc)
@@ -2896,6 +2954,13 @@ EScriptReturnVal CScript::Update()
 			Dbg_MsgAssert(mp_function_params,("NULL mp_function_params"));
 			mp_function_params->Clear();
 			mp_pc=AddComponentsUntilEndOfLine(mp_function_params,mp_pc,mp_params);
+#ifdef THUG_DESKTOP
+			if( s_desktop_eval && !m_num_return_addresses )
+			{
+				if( mp_function_params->ContainsFlag( (uint32)0x0203b372 )) s_desktop_ret = 1;
+				else if( mp_function_params->ContainsFlag( (uint32)0xd43297cf )) s_desktop_ret = 0;
+			}
+#endif
 
 			if (execute_return())
 			{

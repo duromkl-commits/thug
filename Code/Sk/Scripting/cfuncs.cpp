@@ -11029,6 +11029,9 @@ bool ScriptGetFireballLevel(Script::CStruct *pParams, Script::CScript *pScript)
 // @script | GameModeEquals | returns true if the current game mode matches
 // the specified game mode
 // @uparm name | game mode to check. More than one may be specified, eg GameModeEquals is_singlesession is_creategoals
+#ifdef THUG_DESKTOP
+extern "C" bool desktop_th3_classic( void );	// desktop_th3_glue.cpp
+#endif
 bool ScriptGameModeEquals(Script::CStruct *pParams, Script::CScript *pScript)
 {
 	 Mdl::Skate * skate_mod =  Mdl::Skate::Instance();
@@ -11038,6 +11041,12 @@ bool ScriptGameModeEquals(Script::CStruct *pParams, Script::CScript *pScript)
 	{
 		if (pComp->mNameChecksum==0 && pComp->mType==ESYMBOLTYPE_NAME)
 		{
+#ifdef THUG_DESKTOP
+			if (pComp->mChecksum==0x5a2c589a && desktop_th3_classic())	// is_classic: Pro Skater 3 career
+			{
+				return true;
+			}
+#endif
 			if (skate_mod->GetGameMode()->IsTrue(pComp->mChecksum))
 			{
 				return true;
