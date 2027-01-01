@@ -27,7 +27,7 @@ PASS / CRASH / HANG / NOLOAD. A level must PASS here before it goes to the PC.
 
 ## Run
 
-`desktop/tools/rig/runlvl.sh rt_found 90` (seconds in the level after load).
+`desktop/tools/rig/runlvl.sh rt_found 90` (`GDB=1` runs it under gdb and prints a backtrace on a crash) (seconds in the level after load).
 Env: `TEST=1` runs `desktop_th3_selftest` (Foundry goal checks), `WALK=0` turns the
 walk off, `PS3=0` loads as free skate, `SHOTS="10 30"` screenshots (often black
 under llvmpipe), `DELAY` seconds before the level is requested (default 40; the

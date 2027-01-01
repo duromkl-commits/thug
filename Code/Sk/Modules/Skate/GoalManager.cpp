@@ -1311,6 +1311,9 @@ Script::CStruct* CGoalManager::GetGoalParams( uint32 goalId )
 	// printf("trying to get params for goalId %x\n", goalId);
 	CGoal* pGoal = GetGoal( goalId );
     Dbg_Assert( pGoal );
+#ifdef THUG_DESKTOP
+	if( !pGoal ) return NULL;	// imported THPS scripts ask about goals the level does not have
+#endif
 
     return pGoal->GetParams( );
 }
@@ -4567,7 +4570,13 @@ bool ScriptGetGoalParams(Script::CStruct *pParams, Script::CScript *pScript)
     uint32 goalId;
     pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &goalId, Script::ASSERT );
     
+#ifdef THUG_DESKTOP
+	Script::CStruct *p_goal_params = pGoalManager->GetGoalParams( goalId );
+	if( !p_goal_params ) return false;
+	pScript->GetParams()->AppendStructure( p_goal_params );
+#else
     pScript->GetParams()->AppendStructure( pGoalManager->GetGoalParams( goalId ) );
+#endif
 
     return true;
 }

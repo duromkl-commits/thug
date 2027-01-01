@@ -26,7 +26,7 @@ export THUG_AUTOLEVEL=load_TH4_$L THUG_AUTODELAY=${DELAY:-40} THUG_AUTOQUIT=$SEC
 [ "${WALK:-1}" = 1 ] && export THUG_PS3_WALK=1
 for kv in "$@"; do export "$kv"; done
 rm -f thug.log
-"$EXE" > "$OUT/stdout.txt" 2>&1 & P=$!
+if [ "${GDB:-0}" = 1 ]; then gdb -batch -ex run -ex "bt 40" -ex "info sharedlibrary" "$EXE" > "$OUT/stdout.txt" 2>&1 & P=$!; else "$EXE" > "$OUT/stdout.txt" 2>&1 & P=$!; fi
 T0=$(date +%s); LIMIT=$(( ${DELAY:-40} + SECS + 240 ))
 for t in ${SHOTS:-}; do
   ( sleep $(( ${DELAY:-40} + t )); import -display $DISP -window root "$OUT/shot_$t.png" 2>/dev/null ) &
