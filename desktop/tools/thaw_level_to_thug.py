@@ -316,7 +316,8 @@ def drop_classic_guards(b):
 
 
 # THAW script functions THUG doesn't have, and THUG's equivalent.
-THAW_ONLY = {crc('SpawnScriptNow'): crc('SpawnScript'), crc('SpawnScriptLater'): crc('SpawnScript')}
+THAW_ONLY = {crc('SpawnScriptNow'): crc('SpawnScript'), crc('SpawnScriptLater'): crc('SpawnScript'),
+             crc('Obj_SpawnScriptNow'): crc('Obj_SpawnScript'), crc('Obj_SpawnScriptLater'): crc('Obj_SpawnScript')}
 
 
 def fix_code(code):

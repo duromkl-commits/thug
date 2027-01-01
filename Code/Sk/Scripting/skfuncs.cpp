@@ -2504,7 +2504,7 @@ bool ScriptPlaySkaterCamAnim( Script::CStruct *pParams, Script::CScript *pScript
 			else
 			{
 				uint32 movieName = 0;
-				pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+				pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 				// GJ:  The camera may not be framed properly if the
 				// skater was scaled up, so the following script will
@@ -2571,7 +2571,7 @@ bool ScriptSetSkaterCamAnimSkippable( Script::CStruct *pParams, Script::CScript 
 	if( pSkater && pSkater->IsLocalClient() )
 	{
 		uint32 movieName = 0;
-		pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+		pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 		int skippable = 0;
 		pParams->GetInteger( "skippable", &skippable );
@@ -2612,7 +2612,7 @@ bool ScriptSetSkaterCamAnimShouldPause( Script::CStruct *pParams, Script::CScrip
 	if ( pSkater && pSkater->IsLocalClient() )
 	{
 		uint32 movieName = 0;
-		pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+		pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 		int should_pause = 0;
 		pParams->GetInteger( "should_pause", &should_pause );
@@ -2713,7 +2713,7 @@ bool ScriptSkaterCamAnimFinished( Script::CStruct *pParams, Script::CScript *pSc
 	if( pSkater && pSkater->IsLocalClient() )
 	{
 		uint32 movieName = 0;
-		pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+		pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 		Mdl::Skate * skate_mod = Mdl::Skate::Instance();
 		return skate_mod->GetMovieManager()->IsMovieComplete( movieName );
@@ -2751,7 +2751,7 @@ bool ScriptSkaterCamAnimHeld( Script::CStruct *pParams, Script::CScript *pScript
 	if( pSkater && pSkater->IsLocalClient() )
 	{
 		uint32 movieName = 0;
-		pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+		pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 		Mdl::Skate * skate_mod = Mdl::Skate::Instance();
 		return skate_mod->GetMovieManager()->IsMovieHeld( movieName );
@@ -2809,7 +2809,7 @@ bool ScriptKillSkaterCamAnim( Script::CStruct *pParams, Script::CScript *pScript
 		else
 		{
 			uint32 movieName = 0;
-			pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName, true );
+			pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName, true );
 			Mdl::Skate * skate_mod = Mdl::Skate::Instance();
 			skate_mod->GetMovieManager()->RemoveMovieFromQueue( movieName );
 			success = true;
@@ -2897,7 +2897,7 @@ bool ScriptPlayCutscene( Script::CStruct *pParams, Script::CScript *pScript )
 	}
 	
 //	uint32 movieName = 0;
-//	pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+//	pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 	// all cutscenes are named as "cutscene"...  this will
 	// help me enforce that there is only one cutscene playing
@@ -2973,7 +2973,7 @@ bool ScriptPlayMovingObjectAnim( Script::CStruct *pParams, Script::CScript *pScr
 	}
 	
 	uint32 movieName = 0;
-	pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+	pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 	Dbg_Message( "playmovingobjectanim %s", Script::FindChecksumName(movieName) );
 
@@ -2995,7 +2995,7 @@ bool ScriptPlayMovingObjectAnim( Script::CStruct *pParams, Script::CScript *pScr
 bool ScriptSetMovingObjectAnimSkippable( Script::CStruct *pParams, Script::CScript *pScript )
 {
 	uint32 movieName = 0;
-	pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+	pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 	int skippable = 0;
 	pParams->GetInteger( "skippable", &skippable );
@@ -3016,7 +3016,7 @@ bool ScriptSetMovingObjectAnimSkippable( Script::CStruct *pParams, Script::CScri
 bool ScriptSetMovingObjectAnimShouldPause( Script::CStruct *pParams, Script::CScript *pScript )
 {
 	uint32 movieName = 0;
-	pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+	pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 	int should_pause = 0;
 	pParams->GetInteger( "should_pause", &should_pause );
@@ -3039,7 +3039,7 @@ bool ScriptSetMovingObjectAnimShouldPause( Script::CStruct *pParams, Script::CSc
 bool ScriptMovingObjectAnimFinished( Script::CStruct *pParams, Script::CScript *pScript )
 {
 	uint32 movieName = 0;
-	pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+	pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 
 	Mdl::Skate * skate_mod = Mdl::Skate::Instance();
 	return skate_mod->GetObjectAnimManager()->IsMovieComplete( movieName );
@@ -3055,7 +3055,7 @@ bool ScriptMovingObjectAnimFinished( Script::CStruct *pParams, Script::CScript *
 bool ScriptMovingObjectAnimHeld( Script::CStruct *pParams, Script::CScript *pScript )
 {	
 	uint32 movieName = 0;
-	pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+	pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
 		
 	Mdl::Skate * skate_mod = Mdl::Skate::Instance();
 	return skate_mod->GetObjectAnimManager()->IsMovieHeld( movieName );
@@ -3087,7 +3087,7 @@ bool ScriptKillMovingObjectAnim( Script::CStruct *pParams, Script::CScript *pScr
 	else
 	{
 		uint32 movieName = 0;
-		pParams->GetChecksum( CRCD(0xa1dc81f9,"name"), &movieName, true );
+		pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName, true );
 		pObjectAnimManager->RemoveMovieFromQueue( movieName );
 	}
 

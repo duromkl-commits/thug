@@ -1769,6 +1769,18 @@ static const char *s_demented_scripts =
 	"Obj_WaitAnimFinished\n"
 	"LaunchEvent type = LandedEscapeJump\n"
 	"endscript\n"
+	// THAW functions ReTHAWed's THPS3 level scripts call that THUG lacks:
+	// Foundry's molten tubs and pours (sk3_killskater_lava: the skater was
+	// never killed, fell through and got stuck), THAW's immediate spawns
+	"script sk3_killskater_lava\n"
+	"sk3_killskater <...>\n"
+	"endscript\n"
+	"script Obj_SpawnScriptNow\n"
+	"Obj_SpawnScript <...>\n"
+	"endscript\n"
+	"script Obj_SpawnScriptLater\n"
+	"Obj_SpawnScript <...>\n"
+	"endscript\n"
 	"script Obj_StopMovingAndRotating\n"
 	"Obj_StopMoving\n"
 	"Obj_StopRotating\n"
@@ -5114,6 +5126,41 @@ static void sfx_extra_lit( void )
 		if( s_sfx_extra.size() > avant )
 			VLOG( "SND", "sound salad: %d extra sounds in data\\%s\\custom\\sounds", (int)( s_sfx_extra.size() - avant ), jeux[i].c_str());
 	}
+}
+
+// THPS3's own sound effects (data\thps3\data\Sounds\<folder>\<name>.wav):
+// THPS3 scripts play sounds THUG doesn't have (peds' Smashcake, bail04...).
+// soundfx.cpp loads one the first time a script plays it.
+#include <map>
+static std::map<uint32_t, std::string> s_sfx_th3;
+static bool s_sfx_th3_lu = false;
+
+extern "C" const char *desktop_th3_sfx_path( uint32_t checksum )
+{
+	if( !s_sfx_th3_lu )
+	{
+		s_sfx_th3_lu = true;
+		char *base = SDL_GetBasePath();
+		const std::string data = std::string( base ? base : "" ) + "data";
+		SDL_free( base );
+		const size_t avant = s_sfx_extra.size();
+#ifdef _WIN32
+		sfx_extra_parcourt( data + "\\thps3\\data\\Sounds", "thps3\\data\\Sounds", 0 );
+#else
+		sfx_extra_parcourt( data + "/thps3/data/Sounds", "thps3\\data\\Sounds", 0 );
+#endif
+		for( size_t i = avant; i < s_sfx_extra.size(); ++i )
+		{
+			const std::string &r = s_sfx_extra[i];
+			const size_t b = r.find_last_of( '\\' );
+			const std::string nom = r.substr( b + 1, r.size() - b - 5 );
+			s_sfx_th3.insert( std::make_pair( crc( nom.c_str()), "@" + r ));
+		}
+		s_sfx_extra.resize( avant );	// not Sound Salad's pool
+		VLOG( "SND", "THPS3 sound effects: %d", (int)s_sfx_th3.size());
+	}
+	std::map<uint32_t, std::string>::const_iterator i = s_sfx_th3.find( checksum );
+	return i == s_sfx_th3.end() ? NULL : i->second.c_str();
 }
 
 extern "C" int desktop_sfx_extra_count( void )
