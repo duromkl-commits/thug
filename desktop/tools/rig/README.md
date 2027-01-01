@@ -4,7 +4,18 @@ Runs the Linux 32-bit build under Xvfb, loads one level as the Pro Skater 3
 career, walks the skater to every SkaterProximity object and reports
 PASS / CRASH / HANG / NOLOAD. A level must PASS here before it goes to the PC.
 
-## Set up a fresh cloud machine
+## Set up a fresh cloud machine (no PC access needed)
+
+`desktop/tools/rig/setup.sh` does everything from `/mnt/project-files/rig-data/`:
+installs the i386 packages, unpacks thug-data.tgz (staged game files + THPS3 data),
+levels.tgz (the nine installed rt_ THPS3 level folders), converter-aux.tgz (THUG
+scripts from qb.prx, THPS3_DATA mirror, sound stubs) and thaw-zones.tgz (the nine
+ReTHAWed zone paks + newPeds) into /tmp/claude-0/src, makes the run dir and builds.
+Converter env after setup: THUG_SCRIPTS=/tmp/claude-0/thugscripts,
+THPS3_DATA=/tmp/claude-0/th3data, THUG_SOUNDS=/tmp/claude-0/fakesounds, zone paks in
+/tmp/claude-0/src/THAW-Portable--Game/data/mod/Zones/z_<zone>/.
+
+## Manual setup (how the share was made)
 
 1. Packages (i386 multiarch):
    `dpkg --add-architecture i386 && apt-get update && apt-get install -y gcc-multilib g++-multilib libsdl2-dev:i386 libgl1:i386 libgl-dev:i386 xvfb imagemagick gdb ninja-build cmake`
