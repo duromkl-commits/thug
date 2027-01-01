@@ -721,7 +721,17 @@ void DesktopTH3Update( Skate &mdl )
 		Script::SpawnScript( comp() ? "desktop_th3_intro_comp" : "desktop_th3_intro", &p );
 		VLOG( "PS3", "%s intro", s_tab[s_niv].nom );
 	}
-	if( s_intro ) return;
+	if( s_intro )
+	{
+		// never held longer than this, whatever the scripts do
+		if( s_images > 20 + 60 * 40 )
+		{
+			VLOG( "PS3", "intro timed out" );
+			Script::RunScript( "desktop_th3_intro_end" );
+			s_intro = false;
+		}
+		return;
+	}
 	if( s_auto && g && !actif && s_images > 90 )
 	{
 		Obj::CSkater *sk = mdl.GetLocalSkater();
@@ -870,6 +880,7 @@ bool ScriptDesktopTH3Run( Script::CStruct *pParams, Script::CScript *pScript )
 		return true;
 	}
 	if( pParams->ContainsFlag( crc( "comp" ))) return comp();
+	if( pParams->ContainsFlag( crc( "intro_on" ))) return s_intro;
 	if( pParams->ContainsFlag( crc( "intro_done" )))
 	{
 		s_intro = false;
