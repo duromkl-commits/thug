@@ -2833,6 +2833,18 @@ bool CGoal::AddTempSpecialTrick()
 			Dbg_MsgAssert( p_keyBindings, ( "AddTempSpecialTrick got weird trick type\n" ) );
 	}
 
+#ifdef THUG_DESKTOP
+	// Work on copies: the game took the taken combos out of the global
+	// lists themselves, so after a few special goals (or one skater with
+	// many specials) no combo was left and the goal's special got no input
+	// (Marcus 2026-12-31, Manhattan's Nutbuster goal). p_all keeps every
+	// combo of this trick type, to borrow one when none is free.
+	Script::CStruct* p_free = new Script::CStruct();
+	Script::CStruct* p_all = new Script::CStruct();
+	p_free->AppendStructure( p_keyBindings );
+	p_all->AppendStructure( p_keyBindings );
+	p_keyBindings = p_free;
+#endif
 	Obj::CPlayerProfileManager* pPlayerProfileManager = Mdl::Skate::Instance()->GetPlayerProfileManager();
 	Obj::CSkaterProfile* pSkaterProfile = pPlayerProfileManager->GetCurrentProfile();
 	// Script::CStruct* p_trickMapping = p_SkaterProfile->GetTrickMapping( CRCD(0xd544aa2d,"trick_mapping") );
@@ -2899,6 +2911,40 @@ bool CGoal::AddTempSpecialTrick()
 		}
 	}
 #endif
+#ifdef THUG_DESKTOP
+	// A pro's special (Manhattan's Nutbuster and the like) with every combo
+	// of its type taken, or every special slot full: borrow the last special
+	// of the same type (its slot and combo) for the goal, given back when the
+	// goal ends (RemoveTempSpecialTrick, should_remove_trick 2). The goal's
+	// text then shows that combo and the combo does the pro's trick.
+	if ( !found_trick && !is_cat )
+	{
+		const int max_slots = Script::GetInteger( CRCD(0x20297d6f,"max_number_of_special_trickslots"), Script::NO_ASSERT );
+		if ( !p_keyBindings->GetNextComponent() || numTricks >= Obj::CSkaterProfile::vMAXSPECIALTRICKSLOTS || ( max_slots > 0 && numTricks >= max_slots ) )
+		{
+			int k = -1;
+			for ( int i = numTricks - 1; i >= 0 && k < 0; i-- )
+				if ( p_all->ContainsFlag( pSkaterProfile->GetSpecialTrickInfo( i ).m_TrickSlot ))
+					k = i;
+			if ( k >= 0 )
+			{
+				const Obj::SSpecialTrickInfo old = pSkaterProfile->GetSpecialTrickInfo( k );
+				mp_params->AddInteger( "desktop_cat_k", k );
+				mp_params->AddChecksum( "desktop_cat_name", old.m_TrickName );
+				mp_params->AddChecksum( "desktop_cat_slot", old.m_TrickSlot );
+				mp_params->AddInteger( "desktop_cat_iscat", old.m_isCat ? 1 : 0 );
+				Obj::SSpecialTrickInfo trickInfo;
+				trickInfo.m_TrickSlot = old.m_TrickSlot;
+				trickInfo.m_TrickName = trickName;
+				pSkaterProfile->SetSpecialTrickInfo( k, trickInfo );
+				mp_params->AddInteger( CRCD( 0xbc678826, "should_remove_trick" ), 2 );
+				key_combo = old.m_TrickSlot;
+				found_trick = true;
+				printf( "Special goal: no free combo, borrowed special %d\n", k );
+			}
+		}
+	}
+#endif
 	// if we didn't find the trick, grab the first available, unused key combo
 	if ( !found_trick )
 	{
@@ -2955,6 +3001,10 @@ bool CGoal::AddTempSpecialTrick()
 	// printf("added special trick\n");
 	// Script::PrintContents( mp_params );
 	ReplaceTrickText();
+#ifdef THUG_DESKTOP
+	delete p_free;
+	delete p_all;
+#endif
 	
 	return !found_trick;
 }
