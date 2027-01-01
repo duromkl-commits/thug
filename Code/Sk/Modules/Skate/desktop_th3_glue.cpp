@@ -286,6 +286,8 @@ static Mth::Vector s_pos[6];
 static int   s_meilleur = 0;		// best score this run (competitions)
 static bool  s_auto = false;		// start the run once the skater gets going (level just loaded)
 static int   s_images = 0;			// frames since the level loaded
+static bool  s_intro = false;		// the level intro (camera, name, goals) is on: no run yet
+static bool  s_intro_vu = false;	// shown since this level loaded
 
 static bool comp( void ) { return s_niv >= 0 && s_tab[s_niv].comp; }
 
@@ -498,7 +500,7 @@ static void debut_course( void )
 		liste += x;
 		++reste;
 	}
-	if( reste )
+	if( reste && !s_intro_vu )
 	{
 		message( liste.c_str(), 0, 240, 1 );
 	}
@@ -690,6 +692,8 @@ void DesktopTH3Update( Skate &mdl )
 		s_niv = n;
 		s_auto = n >= 0;
 		s_images = 0;
+		s_intro_vu = false;
+		s_intro = false;
 		if( n >= 0 ) VLOG( "PS3", "%s loaded (mode %08x, single session %d)", s_tab[n].nom,
 		                   (unsigned)mdl.GetGameMode()->GetNameChecksum(), (int)mdl.GetGameMode()->IsTrue( "is_singlesession" ));
 	}
@@ -701,6 +705,23 @@ void DesktopTH3Update( Skate &mdl )
 	// (TrickAttack_MenuStartRun); THPS3 ran it from the start: here as soon
 	// as the skater moves after the level loads (not during the intro camera)
 	++s_images;
+	// THPS3's level intro before the first run (Marcus 2027-01-01): a
+	// camera over the level with its name and goals, X skips. THPS3's own
+	// pre-run camera isn't in its PC data or ReTHAWed; the competitions'
+	// rules cameras are (CompIntroSequence2), the other levels use
+	// ReTHAWed's overview camera (the one its score goals open on)
+	if( s_auto && !s_intro_vu && s_images == 20 && !actif && !getenv( "THUG_PS3_TEST" ))
+	{
+		s_intro_vu = true;
+		s_intro = true;
+		Script::CStruct p;
+		p.AddString( "title", s_tab[s_niv].nom );
+		p.AddString( "text", liste_buts().c_str());
+		p.AddChecksum( "cam", crc( s_tab[s_niv].dossier ) == crc( "rt_crushp" ) ? 0x4c76b88b : 0x76e68820 );
+		Script::SpawnScript( comp() ? "desktop_th3_intro_comp" : "desktop_th3_intro", &p );
+		VLOG( "PS3", "%s intro", s_tab[s_niv].nom );
+	}
+	if( s_intro ) return;
 	if( s_auto && g && !actif && s_images > 90 )
 	{
 		Obj::CSkater *sk = mdl.GetLocalSkater();
@@ -849,6 +870,13 @@ bool ScriptDesktopTH3Run( Script::CStruct *pParams, Script::CScript *pScript )
 		return true;
 	}
 	if( pParams->ContainsFlag( crc( "comp" ))) return comp();
+	if( pParams->ContainsFlag( crc( "intro_done" )))
+	{
+		s_intro = false;
+		s_images = 30;	// the run starts once the skater moves
+		VLOG( "PS3", "intro over" );
+		return true;
+	}
 	if( pParams->ContainsFlag( crc( "end" )))
 	{
 		s_auto = false;
