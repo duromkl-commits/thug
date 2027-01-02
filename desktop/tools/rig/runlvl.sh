@@ -26,6 +26,9 @@ export THUG_AUTOLEVEL=load_TH4_$L THUG_AUTODELAY=${DELAY:-40} THUG_AUTOQUIT=$SEC
 [ "${WALK:-1}" = 1 ] && export THUG_PS3_WALK=1
 for kv in "$@"; do export "$kv"; done
 rm -f thug.log
+# a fresh Pro Skater 3 career each run: goals won and THPS3 level flags
+# (impressed girls, opened areas) from an earlier run stay otherwise
+rm -f "$(dirname "$EXE")/thug_ps3_career.dat" "$(dirname "$EXE")/thug_ps3_flags.dat"
 if [ "${GDB:-0}" = 1 ]; then gdb -batch -ex run -ex "bt 40" -ex "info sharedlibrary" "$EXE" > "$OUT/stdout.txt" 2>&1 & P=$!; else "$EXE" > "$OUT/stdout.txt" 2>&1 & P=$!; fi
 T0=$(date +%s); LIMIT=$(( ${DELAY:-40} + SECS + 240 ))
 for t in ${SHOTS:-}; do

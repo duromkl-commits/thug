@@ -159,7 +159,7 @@ def ped_nodes(d, cls=C_PED):
             if depth == 1: f = {}
         elif t == 4:
             if depth == 1 and f.get(C_CLASS) == cls and C_NAME in f:
-                out[f[C_NAME]] = (f.get(C_TYPE), f.get(C_TRIGGER), C_CREATED in f)
+                out[f[C_NAME]] = (f.get(C_TYPE) or f.get(C_MODEL), f.get(C_TRIGGER), C_CREATED in f)
             depth -= 1
         elif t == 6 and depth == 0:
             break
@@ -167,6 +167,9 @@ def ped_nodes(d, cls=C_PED):
             c = struct.unpack_from('<I', d, i + 1)[0]
             if d[i + 5] == 7 and d[i + 6] == 0x16:
                 f[c] = struct.unpack_from('<I', d, i + 7)[0]
+            elif c == C_MODEL and d[i + 5] == 7 and d[i + 6] == 0x1b:
+                n = struct.unpack_from('<I', d, i + 7)[0]
+                f[c] = crc(d[i + 11:i + 10 + n].decode('latin1'))
             elif d[i + 5] != 7:
                 f[c] = True
         i = skip(d, i, 4)

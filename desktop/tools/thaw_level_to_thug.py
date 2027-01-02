@@ -344,10 +344,32 @@ THAW_ONLY = {crc('SpawnScriptNow'): crc('SpawnScript'), crc('SpawnScriptLater'):
              0x90214b5b: crc('SK3_KillSkater_Water')}
 
 
+# ReTHAWed broke some calls over two lines ('kill' / 'name = sft_SnapWireA':
+# Cruise Ship 14, Canada 'if IsAlive' 3), so the call got no name and the
+# name became a local; THPS3 has them on one line.
+SPLIT_CALLS = {crc(n) for n in ('kill', 'create', 'IsAlive', 'visible', 'invisible', 'shatter')}
+C_NAME = crc('name')
+
+
 def fix_code(code):
     """THAW script bytes -> THUG: short if/else -> THUG's if/else."""
     out = bytearray()
-    for i, t, b in Q.tokens(code):
+    toks = list(Q.tokens(code))
+    join, after = set(), {}
+    for j in range(len(toks) - 2):
+        if toks[j][1] == 0x16 and struct.unpack_from('<I', toks[j][2], 1)[0] in SPLIT_CALLS:
+            k = j + 1
+            while k < len(toks) and toks[k][1] in (1, 2):
+                k += 1
+            if k > j + 1 and k + 1 < len(toks) and toks[k][1] == 0x16 and \
+                    struct.unpack_from('<I', toks[k][2], 1)[0] == C_NAME and toks[k + 1][1] == 7:
+                join.update(range(j + 1, k))
+                after[k + 2] = k - j - 1	# the line ends moved after the value: jumps keep their length
+    for n, (i, t, b) in enumerate(toks):
+        if n in join:
+            continue
+        if n - 1 in after:
+            out += b'\x01' * after.pop(n - 1)
         if t == 0x47:
             out.append(0x25)
         elif t == 0x48:
