@@ -311,12 +311,15 @@ def drop_culling(b):
     return bytes(b)
 
 
-C_VEHICLE = crc('Vehicle')
+C_VEHICLE, C_ANIMATING = crc('Vehicle'), crc('AnimatingObject')
 
 
 def vehicle_nodes(d):
     """THPS3 level qb -> {node name: (model, TriggerScript or None, CreatedAtStart)}
-    for its vehicles (Tokyo's cars, bullet trains and jets: Model = "buick_blue")."""
+    for its vehicles (Tokyo's cars, bullet trains and jets: Model = "buick_blue")
+    and its animating objects (Tokyo's crowd, Model = "crowd_a"). Those have
+    no trigger script here: THPS3 animated them with crowd animations
+    (JS_Crowd: Obj_CycleAnim CrowdIdle...) that ReTHAWed's model can't play."""
     i = d.find(b'\x16' + struct.pack('<I', C_NODEARRAY) + b'\x07')
     out = {}
     if i < 0:
@@ -329,8 +332,10 @@ def vehicle_nodes(d):
             depth += 1
             if depth == 1: f = {}
         elif t == 4:
-            if depth == 1 and f.get(C_CLASS) == C_VEHICLE and C_NAME in f and isinstance(f.get(C_MODEL), str):
-                out[f[C_NAME]] = (f[C_MODEL], f.get(C_TRIGGER), C_CREATED in f)
+            if depth == 1 and f.get(C_CLASS) in (C_VEHICLE, C_ANIMATING) and C_NAME in f and \
+                    isinstance(f.get(C_MODEL), str):
+                out[f[C_NAME]] = (f[C_MODEL], f.get(C_TRIGGER) if f[C_CLASS] == C_VEHICLE else None,
+                                  C_CREATED in f)
             depth -= 1
         elif t == 6 and depth == 0:
             break
@@ -345,6 +350,21 @@ def vehicle_nodes(d):
                 f[c] = True
         i = skip(d, i, 4)
     return out
+
+
+# THPS3's skater kills: a node whose trigger script reaches one of these
+# is a kill zone (Tokyo's canals: SK3_KillSkater_Water)
+KILLS = {crc(n) for n in ('Killskater', 'Killskater_Bail', 'SK3_KillSkater', 'SK3_KillSkater_Water',
+                          'SK3_KillSkater_Pungee', 'SK3_Killskater_Finish')}
+
+
+def kill_nodes(triggers, pool):
+    """Node names (of node_triggers) whose trigger script calls a THPS3
+    kill, directly or through other THPS3 scripts of the pool."""
+    k = set(KILLS)
+    for _ in range(4):
+        k |= {c for c, b in pool.items() if any(b'\x16' + struct.pack('<I', x) in b for x in k)}
+    return {n for n, (_, s) in triggers.items() if s in k}
 
 
 def refs(b):
@@ -411,6 +431,7 @@ class Level:
         self.controllers = controller_nodes(lq)
         self.vehicles = vehicle_nodes(lq)
         self.triggers = node_triggers(lq)
+        self.kills = kill_nodes(self.triggers, pool)
         self.pool = pool
         self.thug = thug = defined_names(thug_scripts) | cfunc_names() | runtime_names() | DESKTOP_OWN
         todo = [s for _, s, _ in self.peds.values() if s in pool] + \

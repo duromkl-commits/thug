@@ -173,7 +173,7 @@ def material(m, has_alpha):
     return o
 
 
-def convert_scn(d, has_alpha, offsets=None):
+def convert_scn(d, has_alpha, offsets=None, skin=False):
     # offsets: {sector crc: (x, y, z)} moved (vehicle wheels, th3_vehicle_model)
     sz, = struct.unpack_from('<I', d, 0x24)
     S = 0x20 + sz
@@ -202,6 +202,11 @@ def convert_scn(d, has_alpha, offsets=None):
             st = d[mo + 0x18]
             nuv = d[mo + 0x41]
             co = 24 if d[mo + 0x40] & 0x10 else 12
+            if skin:
+                # .skin vertex (thaw_formats.read_skin): pos, weights, bones,
+                # normal, colour @28, uv @32; drawn unskinned (Tokyo's crowd
+                # is all on bone 0)
+                co, nuv = 28, 1
             assert st == co + 4 + 8 * nuv, (st, nuv, d[mo + 0x40])
             nv, = struct.unpack_from('<H', d, mo + 0x26)
             if not nv:			# empty mesh (School II, Minneapolis)
@@ -250,7 +255,8 @@ def convert_scn(d, has_alpha, offsets=None):
 
 # ---------------------------------------------------------------- collision
 
-def convert_col(d, drop=(), offsets=None):
+def convert_col(d, drop=(), offsets=None, trigger=()):
+    # trigger: objects whose faces all trip their node's TriggerScript (THPS3 kill zones)
     version, nobj, total_verts, nfl, nfs = struct.unpack_from('<5i', d, 0)
     if version != 10:
         raise ValueError('col version %d, expected 10' % version)
@@ -288,7 +294,11 @@ def convert_col(d, drop=(), offsets=None):
             nf = 0
         new_foff = len(faces)
         fsz = 8 if small else 10
-        faces += d[fb + foff:fb + foff + nf * fsz]
+        fs = bytearray(d[fb + foff:fb + foff + nf * fsz])
+        if cs in trigger:
+            for k in range(nf):
+                struct.pack_into('<H', fs, k * fsz, struct.unpack_from('<H', fs, k * fsz)[0] | 0x40)
+        faces += fs
         bsp_off = len(nodes)
         nodes += struct.pack('<BBHI', 3, 0, nf, nidx)
         fidx += struct.pack('<%dH' % nf, *range(nf))
@@ -713,8 +723,9 @@ def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl
             # controllers (Quake_Checker, Quake_North...) empty sectors, and
             # makes some (TRG_Quaker, which starts the earthquake) sector-less
             # LevelObjects.
-            # ReTHAWed made Tokyo's trains and jets game objects, its cars vehicles
-            veh = (th3_veh or {}).get(nm) if cls in (crc('Vehicle'), crc('GameObject')) else None
+            # ReTHAWed made Tokyo's trains and jets game objects, its cars
+            # vehicles, its crowd peds
+            veh = (th3_veh or {}).get(nm) if cls in INERT_CLASSES else None
             if veh:
                 out.append(Q.Struct(th3_vehicle(e, *veh)))
                 continue
@@ -731,13 +742,14 @@ def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl
     return fix
 
 
-T_MDL, T_MDL_TEX, T_MDL_COL = 0x9bcc234d, 0x2b0a3095, 0x6290993b
+T_MDL, T_MDL_TEX, T_MDL_COL, T_SKIN = 0x9bcc234d, 0x2b0a3095, 0x6290993b, 0x64112e85
 
 
 def pak_models(pak):
     """{crc("models/<n>/<n>.mdl"): (mdl, tex, col)} of a zone pak's own models
     (Tokyo's cars, bullet train and jet): the texture entry comes just before
-    its model, the collision names the model's checksum."""
+    its model, the collision names the model's checksum. Skinned ones
+    (Tokyo's crowd) come as {crc("models/<n>/<n>.skin"): (skin, tex, None)}."""
     d = open(pak, 'rb').read()
     E = []
     o = 0
@@ -749,8 +761,9 @@ def pak_models(pak):
         o += 192 if e[7] & 0x20 else 32
     out = {}
     for i, (e, b) in enumerate(E):
-        if e[0] == T_MDL and i and E[i - 1][0][0] == T_MDL_TEX:
-            col = next((cb for ce, cb in E if ce[0] == T_MDL_COL and e[3] in ce[3:7]), None)
+        if e[0] in (T_MDL, T_SKIN) and i and E[i - 1][0][0] == T_MDL_TEX:
+            col = next((cb for ce, cb in E if ce[0] == T_MDL_COL and e[3] in ce[3:7]), None) \
+                if e[0] == T_MDL else None
             out[e[3]] = (b, E[i - 1][1], col)
     return out
 
@@ -780,6 +793,10 @@ def car_offsets(mdl):
     return off
 
 
+# Collision file with no objects: THUG loads one for every .mdl.
+EMPTY_COL = struct.pack('<8i', 9, 0, 0, 0, 0, 0, 0, 0) + struct.pack('<i', 0)
+
+
 def th3_vehicle_models(pak, names, dst):
     """THPS3's vehicle models (node Model = "buick_blue") from the zone pak ->
     models/th3veh/<n>.mdl.xbx + .tex.xbx + .col.xbx.
@@ -789,16 +806,24 @@ def th3_vehicle_models(pak, names, dst):
     o = os.path.join(dst, 'models', 'th3veh')
     for n in sorted(set(names)):
         m = have.get(crc('models/%s/%s.mdl' % (n.lower(), n.lower())))
-        if not m or not m[2]:
-            print('  THPS3 vehicle %s: no model in the zone pak' % n)
+        skin = have.get(crc('models/%s/%s.skin' % (n.lower(), n.lower())))
+        if not (m and m[2]) and not skin:
+            print('  THPS3 object %s: no model in the zone pak' % n)
             continue
-        mdl, tex, col = m
         os.makedirs(o, exist_ok=True)
-        tex_x, alpha = convert_tex(tex)
-        off = car_offsets(mdl)
-        scn, _ = convert_scn(mdl, alpha, off)
-        # Wheels and shadow don't collide; the body does, where it is drawn.
-        c = convert_col(col, drop=CAR_WHEELS + (CAR_SHADOW,) if off else (), offsets=off)
+        if m and m[2]:
+            mdl, tex, col = m
+            tex_x, alpha = convert_tex(tex)
+            off = car_offsets(mdl)
+            scn, _ = convert_scn(mdl, alpha, off)
+            # Wheels and shadow don't collide; the body does, where it is drawn.
+            c = convert_col(col, drop=CAR_WHEELS + (CAR_SHADOW,) if off else (), offsets=off)
+        else:
+            # A skinned model drawn rigid (Tokyo's crowd: every vertex on
+            # bone 0, no skeleton shipped), with no collision
+            tex_x, alpha = convert_tex(skin[1])
+            scn, _ = convert_scn(skin[0], alpha, skin=True)
+            c = EMPTY_COL
         b = os.path.join(o, n.lower())
         open(b + '.mdl.xbx', 'wb').write(scn)
         open(b + '.tex.xbx', 'wb').write(tex_x)
@@ -899,8 +924,6 @@ def convert_level(pak, L, dst):
     open(os.path.join(o, L + '.tex.xbx'), 'wb').write(tex_x)
     scn, sectors = convert_scn(next(b for t, n, b in files if t == T_SCN), alpha)
     open(os.path.join(o, L + '.scn.xbx'), 'wb').write(scn)
-    col = convert_col(next(b for t, n, b in files if t == T_COL))
-    open(os.path.join(o, L + '.col.xbx'), 'wb').write(col)
     renames = {crc(zone + '_NodeArray'): crc('NodeArray')}
     qbs = {n: b for t, n, b in files if n.endswith('.qb.wpc')}
     main = next(b for n, b in qbs.items() if n.endswith('/%s.qb.wpc' % zone))
@@ -912,6 +935,11 @@ def convert_level(pak, L, dst):
     roots = {c: v for t, c, v in Q.QB(main).items if isinstance(v, Q.Struct)}
     cams = load_cameras(pak, L, o)
     th3 = th3_level(L, dst, zone_scripts(qbs.values()))
+    # THPS3's kill zones trip their trigger: ReTHAWed left the flag off some
+    # (Tokyo's outer canals Jow_ExtB_X_Water00-07, the secret area's pools)
+    kills = th3.lv.kills if th3 else ()
+    col = convert_col(next(b for t, n, b in files if t == T_COL), trigger=kills)
+    open(os.path.join(o, L + '.col.xbx'), 'wb').write(col)
     if th3 and th3.sounds:
         snd = (snd or b'') + th3.sounds		# THPS3's own level sounds (<Lv>_Startup)
     peds, models, keep = (th3.peds, th3.models, th3.keep) if th3 else (None, None, None)
