@@ -23,9 +23,16 @@
 **  and mapped to THPS3's goals. The THPS3 scripts' own Got_ScriptedN /     **
 **  Got_TrickSpot calls land here too (DesktopTH3Got).                      **
 **                                                                          **
-**  Rio, Skater Island and Tokyo are THPS3's competitions: here a one-      **
-**  minute run whose score gives the medal at THPS3's Bronze/Silver/Gold    **
-**  scores for that level (<Level>ScoreParams). No judges or heats yet.     **
+**  Rio, Skater Island and Tokyo are THPS3's competitions, run as its      **
+**  StandardGameFlow did (gameflow.qb, comp_scripts.qb, judges.qb): three   **
+**  one-minute heats, each opened by "First Run / Second Run / Final Run",  **
+**  judged by five judges (THUG still has THPS3/4's CCompetition: the run   **
+**  score maps to points through <Level>ScoreParams, bails cost points),   **
+**  then the standings of eight skaters (the best two heats count). After  **
+**  the final heat (or End Competition) the placing: 1st/2nd/3rd = gold/    **
+**  silver/bronze with THPS3's end cameras, then the end-of-run menu.       **
+**  Cameras, peds and the level's own comp scripts come from the level's   **
+**  <Level>CompParams (RioCompParams...).                                   **
 **                                                                          **
 **  The pause menu is THPS3's career one (Continue, Retry, Edit Tricks,     **
 **  View Goals List, Sound Options, End Run / End Competition, Skip to     **
@@ -56,17 +63,21 @@
 #include <gel/scripting/struct.h>
 #include <gel/scripting/checksum.h>
 #include <gel/scripting/utils.h>
+#include <gel/scripting/symboltable.h>
+#include <gel/scripting/component.h>
 #include <sk/modules/skate/skate.h>
 #include <sk/modules/skate/gamemode.h>
 #include <sk/modules/skate/goalmanager.h>
 #include <sk/modules/skate/goal.h>
 #include <sk/modules/skate/score.h>
+#include <sk/modules/skate/competition.h>
 #include <sk/modules/frontend/frontend.h>
 #include <sk/objects/skater.h>
 #include <sk/objects/skatercareer.h>
 #include <sk/objects/skaterprofile.h>
 #include <sk/scripting/nodearray.h>
 #include <sys/timer.h>
+#include <sys/mem/memman.h>
 #include <gel/components/animationcomponent.h>
 #include <gel/object/compositeobjectmanager.h>
 
@@ -293,6 +304,17 @@ static int   s_images = 0;			// frames since the level loaded
 static bool  s_intro = false;		// the level intro (camera, name, goals) is on: no run yet
 static bool  s_intro_vu = false;	// shown since this level loaded
 
+// THPS3's competitions (see the top): its ScoreParams (comp_scripts.qb)
+struct Comp3 { const char *params; float bronze, silver, gold, bail; };
+static const Comp3 s_comps[NB_NIV] = {
+	{ NULL }, { NULL }, { "RioCompParams", 80.0f, 85.0f, 90.0f, 0.25f }, { NULL }, { NULL },
+	{ "SICompParams", 85.0f, 90.0f, 93.0f, 0.35f }, { NULL }, { "TokCompParams", 90.0f, 92.5f, 95.0f, 0.5f }, { NULL } };
+enum { CP_AUCUN, CP_ATTENTE, CP_MANCHE, CP_JUGES, CP_PLACE, CP_FINI };
+static int   s_cphase = CP_AUCUN;	// where the competition is
+static int   s_manche = 0;			// heat 1-3
+static bool  s_cfin = false;		// End Competition chosen
+static int   s_cimages = 0;			// frames in this phase (never stuck)
+
 static bool comp( void ) { return s_niv >= 0 && s_tab[s_niv].comp; }
 
 static void drapeaux( bool on )
@@ -459,17 +481,15 @@ static void debut_course( void )
 	{
 		Game::CGoalManager *gm = Game::GetGoalManager();
 		Game::CGoal *g = gm ? gm->GetGoal( crc( "trickattack" ), false ) : NULL;
-		if( g ) g->SetTimer( comp() ? TEMPS_COMP : 120 );
+		int t = comp() ? TEMPS_COMP : 120;
+		// the headless test rig runs far slower than real time: THUG_PS3_HEAT = a short heat
+		if( comp() && getenv( "THUG_PS3_TEST" ) && getenv( "THUG_PS3_HEAT" )) t = atoi( getenv( "THUG_PS3_HEAT" ));
+		if( g ) g->SetTimer( t );
 	}
 	if( comp())
 	{
-		char t[96];
-		snprintf( t, sizeof( t ), "%s\\nBRONZE %d,%03d  SILVER %d,%03d  GOLD %d,%03d", s_tab[s_niv].nom,
-		          s_tab[s_niv].s[0] / 1000, s_tab[s_niv].s[0] % 1000, s_tab[s_niv].s[1] / 1000, s_tab[s_niv].s[1] % 1000,
-		          s_tab[s_niv].s[2] / 1000, s_tab[s_niv].s[2] % 1000 );
-		message( t );
-		VLOG( "PS3", "%s competition run starts", s_tab[s_niv].nom );
-		if( getenv( "THUG_PS3_TEST" )) Script::SpawnScript( "desktop_th3_selftest" );	// headless test runs only
+		VLOG( "PS3", "%s competition heat %d starts", s_tab[s_niv].nom, s_manche );
+		if( getenv( "THUG_PS3_TEST" ) && s_manche == 1 ) Script::SpawnScript( "desktop_th3_selftest" );	// headless test runs only
 		return;
 	}
 	// S-K-A-T-E at THPS3's line for this skater, the tape; only what's still to get
@@ -514,6 +534,251 @@ static void debut_course( void )
 	if( getenv( "THUG_PS3_TEST" )) desktop_rules_selftest();
 }
 
+// ---- THPS3's competitions (gameflow.qb StandardGameFlow) ----
+
+static Mdl::CCompetition *cpt( void ) { return Mdl::Skate::Instance()->GetCompetition(); }
+
+static Script::CStruct *comp_params( void )
+{
+	if( s_niv < 0 || !s_comps[s_niv].params ) return NULL;
+	return Script::GetStructure( crc( s_comps[s_niv].params ), Script::NO_ASSERT );
+}
+
+static void comp_phase( int ph ) { s_cphase = ph; s_cimages = 0; }
+
+// the lines of the competition screen up now (ligne)
+static std::vector<uint32> s_lignes;
+
+static void efface( void )
+{
+	for( size_t i = 0; i < s_lignes.size(); ++i )
+	{
+		Script::CStruct p;
+		p.AddChecksum( "id", s_lignes[i] );
+		Script::RunScript( "desktop_th3_comp_kill", &p );
+	}
+	s_lignes.clear();
+}
+
+static void comp_oublie( void )
+{
+	Script::KillSpawnedScriptsThatReferTo( crc( "desktop_th3_comp_wait" ));
+	Script::KillSpawnedScriptsThatReferTo( crc( "desktop_th3_comp_judged" ));
+	Script::KillSpawnedScriptsThatReferTo( crc( "desktop_th3_comp_place" ));
+	efface();
+	Script::RunScript( "desktop_th3_comp_msgs_off" );
+	comp_phase( CP_AUCUN );
+	s_manche = 0;
+	s_cfin = false;
+}
+
+// Comp_Wait_RunStart: the skater at the start, "First Run", X starts the heat
+static void comp_attente( void )
+{
+	comp_phase( CP_ATTENTE );
+	static const char *t[3] = { "First Run", "Second Run", "Final Run" };
+	Script::CStruct p;
+	p.AddString( "text", t[( s_manche - 1 ) % 3] );
+	Script::SpawnScript( "desktop_th3_comp_wait", &p );
+	VLOG( "PS3", "%s: heat %d, waiting for X", s_tab[s_niv].nom, s_manche );
+}
+
+// GameFlow_Startup: StartCompetition <Level>CompParams <Level>ScoreParams
+static void comp_debut( void )
+{
+	const Comp3 &k = s_comps[s_niv];
+	const Niveau3 &l = s_tab[s_niv];
+	Mdl::CCompetition *c = cpt();
+	Mem::Manager::sHandle().PushContext( Mem::Manager::sHandle().SkaterInfoHeap());
+	c->DesktopClearParams();	// a THPS4 comp goal's names must not carry over
+	c->DesktopTenths( true );
+	c->StartCompetition( k.bronze, k.silver, k.gold, (float)l.s[0], (float)l.s[1], (float)l.s[2], k.bail );
+	Mem::Manager::sHandle().PopContext();
+	s_manche = 1;
+	s_cfin = false;
+	VLOG( "PS3", "%s competition starts (points %.1f/%.1f/%.1f at %d/%d/%d, bail %.2f)", l.nom,
+	      k.bronze, k.silver, k.gold, l.s[0], l.s[1], l.s[2], k.bail );
+	comp_attente();
+}
+
+// do_end_comp (End Competition): EndCompetition; the heat on (if any) isn't
+// judged, then the standings and the placing (StandardGameFlow)
+static void comp_manche_finie( void );
+
+static bool comp_fin_demandee( Game::CGoal *g )
+{
+	s_auto = false;
+	if( s_cphase == CP_AUCUN || s_cphase == CP_FINI || s_cfin ) return false;
+	s_cfin = true;
+	cpt()->EndCompetition();
+	VLOG( "PS3", "End Competition (heat %d, phase %d)", s_manche, s_cphase );
+	if( g && g->IsActive()) { g->SetTimer( 0 ); return true; }
+	if( s_cphase == CP_ATTENTE )
+	{
+		Script::KillSpawnedScriptsThatReferTo( crc( "desktop_th3_comp_wait" ));
+		efface();
+		Script::RunScript( "desktop_th3_comp_msgs_off" );
+		comp_manche_finie();
+	}
+	return true;
+}
+
+// tenths as THPS3 printed them ("%2.1f")
+static void dixiemes( char *o, int n, int v ) { snprintf( o, n, "%d.%d", v / 10, v % 10 ); }
+
+// A heat is over (time up and landed, or End Competition): the judges,
+// then the standings (New_Judge_screen_gameflow, leader_screen_gameflow)
+static void comp_manche_finie( void )
+{
+	if( s_cphase != CP_MANCHE && s_cphase != CP_ATTENTE ) return;
+	{
+		Game::CGoalManager *gm = Game::GetGoalManager();
+		Game::CGoal *g = gm ? gm->GetGoal( crc( "trickattack" ), false ) : NULL;
+		if( g ) g->UnsetQuickStartFlag();
+	}
+	Mdl::CCompetition *c = cpt();
+	if( getenv( "THUG_PS3_TEST" ) && getenv( "THUG_PS3_SCORE" )) s_meilleur = atoi( getenv( "THUG_PS3_SCORE" ));	// rig: a heat's score
+	if( !s_cfin )
+	{
+		Mem::Manager::sHandle().PushContext( Mem::Manager::sHandle().SkaterInfoHeap());
+		c->EndRun( s_meilleur );
+		Mem::Manager::sHandle().PopContext();
+		VLOG( "PS3", "%s heat %d: %d points -> judges %.1f %.1f %.1f %.1f %.1f, score %d, place %d", s_tab[s_niv].nom, s_manche, s_meilleur,
+		      c->GetJudgeScore( 0 ), c->GetJudgeScore( 1 ), c->GetJudgeScore( 2 ), c->GetJudgeScore( 3 ), c->GetJudgeScore( 4 ),
+		      c->DesktopRunScore(), c->DesktopPlace());
+	}
+	else VLOG( "PS3", "%s: competition ended in heat %d", s_tab[s_niv].nom, s_manche );
+	comp_phase( CP_JUGES );
+	Script::CStruct p;
+	if( s_cfin ) p.AddChecksum( NONAME, crc( "leaders_only" ));
+	char t[32];
+	snprintf( t, sizeof( t ), "Heat %d Over", s_manche );
+	p.AddString( "title", t );
+	Script::SpawnScript( "desktop_th3_comp_judged", &p );
+}
+
+// GameFlow_End: placing_screen
+static void comp_placement( void )
+{
+	Mdl::CCompetition *c = cpt();
+	c->EndCompetition();		// the standings now total every heat
+	c->DesktopPlacing();
+	const int pl = c->DesktopPlace();
+	comp_phase( CP_PLACE );
+	Script::CStruct p;
+	if( pl >= 1 && pl <= 3 )
+	{
+		static const char *pt[3] = { "1st Place", "2nd Place", "3rd Place" };
+		static const char *ct[3] = { "Congratulations!\\nYou Won The GOLD Medal!", "Congratulations!\\nYou Won The SILVER Medal!",
+		                             "Congratulations!\\nYou Won The BRONZE Medal!" };
+		p.AddString( "place_text", pt[pl - 1] );
+		p.AddString( "congrats", ct[pl - 1] );
+		p.AddChecksum( "podium", crc( pl == 1 ? "Waypoint_Skater_1st" : pl == 2 ? "Waypoint_Skater_2nd" : "Waypoint_Skater_3rd" ));
+	}
+	else p.AddChecksum( NONAME, crc( "lose" ));
+	Script::SpawnScript( "desktop_th3_comp_place", &p );
+	VLOG( "PS3", "%s competition over: place %d", s_tab[s_niv].nom, pl );
+}
+
+// the placing seen: the medal goes on the career (CompEndSequence_1st..3rd
+// SetGoal GOAL_GOLD.., EndRun_CheckForLevelsOpen), then the end-of-run menu
+static void comp_medaille( void )
+{
+	const int pl = cpt()->DesktopPlace();
+	const int m = ( pl >= 1 && pl <= 3 ) ? 4 - pl : 0;
+	Car3 &c = car();
+	if( m > c.medaille[s_niv] )
+	{
+		const int avant = ouverts( c );
+		c.medaille[s_niv] = (uint8)m;
+		ecrit();
+		nouveaux( avant );
+	}
+	VLOG( "PS3", "%s competition: place %d, medal %d (best %d)", s_tab[s_niv].nom, pl, m, c.medaille[s_niv] );
+	comp_phase( CP_FINI );
+	s_fini = true;
+}
+
+// one line of a competition screen (desktop_th3_comp_line)
+static void ligne( const char *id, const char *t, float x, float y, int just, bool jaune, bool gris, float sc = 0.9f )
+{
+	Script::CStruct p;
+	p.AddChecksum( "id", crc( id ));
+	p.AddString( "text", t );
+	p.AddPair( "pos", x, y );
+	p.AddChecksum( "just_x", crc( just < 0 ? "left" : just > 0 ? "right" : "center" ));
+	p.AddFloat( "scale", sc );
+	Script::CArray *a = new Script::CArray;
+	a->SetSizeAndType( 4, ESYMBOLTYPE_INTEGER );
+	const int col[3][4] = { { 128, 128, 128, 128 }, { 127, 102, 0, 128 }, { 80, 80, 80, 100 } };
+	const int *k = col[jaune ? 1 : gris ? 2 : 0];
+	for( int i = 0; i < 4; ++i ) a->SetInteger( i, k[i] );
+	p.AddArray( "rgba", a );
+	Script::CleanUpArray( a );
+	delete a;
+	Script::RunScript( "desktop_th3_comp_line", &p );
+	s_lignes.push_back( crc( id ));
+}
+
+// judges.qb new_judge_screen_gameflow_task: five judges, the top three lit
+static void ecran_juges( const char *titre )
+{
+	Mdl::CCompetition *c = cpt();
+	char b[32], id[24];
+	ligne( "desktop_th3_cj_t", titre, 320, 80, 0, false, false, 1.4f );
+	ligne( "desktop_th3_cj_h1", "Judge", 300, 125, 1, false, true );
+	ligne( "desktop_th3_cj_h2", "Score", 340, 125, -1, false, true );
+	for( int j = 0; j < Mdl::vNUM_JUDGES; ++j )
+	{
+		const bool top = c->IsTopJudge( j );
+		snprintf( id, sizeof( id ), "desktop_th3_cj_n%d", j );
+		ligne( id, c->GetJudgeName( j ), 300, 160 + 25 * j, 1, false, !top );
+		snprintf( id, sizeof( id ), "desktop_th3_cj_s%d", j );
+		dixiemes( b, sizeof( b ), (int)( c->GetJudgeScore( j ) * 10.0f ));
+		ligne( id, b, 340, 160 + 25 * j, -1, false, !top );
+	}
+	ligne( "desktop_th3_cj_st", "Score", 300, 300, 1, true, false, 1.0f );
+	dixiemes( b, sizeof( b ), c->DesktopRunScore());
+	ligne( "desktop_th3_cj_ss", b, 340, 300, -1, true, false, 1.0f );
+}
+
+// the standings (SetupJudgeText's leader board as THPS3 drew it): name,
+// the three heats ("-" for one not skated yet; after the last one the
+// heat that doesn't count is dimmed) and the total of the best two
+static void ecran_classement( void )
+{
+	Mdl::CCompetition *c = cpt();
+	const int r = c->CompetitionEnded() ? 2 : c->DesktopRound();
+	char b[32], id[28];
+	ligne( "desktop_th3_cl_t", "Standings", 320, 70, 0, false, false, 1.4f );
+	static const char *h[4] = { "Run 1", "Run 2", "Run 3", "Total" };
+	for( int k = 0; k < 4; ++k )
+	{
+		snprintf( id, sizeof( id ), "desktop_th3_cl_h%d", k );
+		ligne( id, h[k], 330 + 70 * k, 105, 1, false, true, 0.8f );
+	}
+	for( int i = 0; i < Mdl::vMAX_PLAYERS; ++i )
+	{
+		const Mdl::CLeaderBoardEntry &e = c->DesktopEntry( i );
+		const bool moi = e.m_player_number == 0;
+		const float y = 135 + 24 * i;
+		snprintf( b, sizeof( b ), "%d. %.20s", i + 1, e.m_name.getString());
+		snprintf( id, sizeof( id ), "desktop_th3_cl_n%d", i );
+		ligne( id, b, 60, y, -1, moi, false, 0.8f );
+		int petit = 0;
+		for( int k = 1; k < 3; ++k ) if( e.m_score[k] < e.m_score[petit] ) petit = k;
+		for( int k = 0; k < 3; ++k )
+		{
+			if( k <= r ) dixiemes( b, sizeof( b ), e.m_score[k] ); else snprintf( b, sizeof( b ), "-" );
+			snprintf( id, sizeof( id ), "desktop_th3_cl_%d_%d", i, k );
+			ligne( id, b, 330 + 70 * k, y, 1, moi, r == 2 && k == petit, 0.8f );
+		}
+		dixiemes( b, sizeof( b ), const_cast<Mdl::CLeaderBoardEntry &>( e ).GetTotalScore( r ));
+		snprintf( id, sizeof( id ), "desktop_th3_cl_%d_t", i );
+		ligne( id, b, 540, y, 1, moi, false, 0.8f );
+	}
+}
+
 static void fin_course( void )
 {
 	if( !s_course ) return;
@@ -521,23 +786,7 @@ static void fin_course( void )
 	s_fini = true;		// THPS3: a run ends in its end-of-run menu, never in free skating
 	VLOG( "PS3", "run over (best score %d)", s_meilleur );
 	for( int i = 0; i < 6; ++i ) obj_tue( i );
-	if( !comp()) return;
-	Car3 &c = car();
-	int m = 0;
-	while( m < 3 && s_meilleur >= s_tab[s_niv].s[m] ) ++m;
-	char t[128];
-	if( m > c.medaille[s_niv] )
-	{
-		const int avant = ouverts( c );
-		c.medaille[s_niv] = (uint8)m;
-		ecrit();
-		snprintf( t, sizeof( t ), "%s MEDAL!", s_medailles[m] );
-		message( t );
-		nouveaux( avant );
-	}
-	else if( m ) { snprintf( t, sizeof( t ), "%s", s_medailles[m] ); message( t ); }
-	else message( "NO MEDAL" );
-	VLOG( "PS3", "%s competition: %d points, medal %d (best %d)", s_tab[s_niv].nom, s_meilleur, m, c.medaille[s_niv] );
+	if( comp()) comp_manche_finie();
 }
 
 // A run dropped for a fresh one (Retry, Restart Comp): no medal, its
@@ -559,11 +808,8 @@ static std::string liste_buts( void )
 	const Niveau3 &l = s_tab[s_niv];
 	if( comp())
 	{
-		for( int m = 0; m < 3; ++m )
-		{
-			snprintf( b, sizeof( b ), "%s%s: %d,%03d", m ? "\\n" : "", s_medailles[m + 1], l.s[m] / 1000, l.s[m] % 1000 );
-			t += b;
-		}
+		// THPS3's competition rules (CompIntroSequence2's list)
+		t = "Each Run Is 1 Minute\\nSkaters Get 3 Runs\\nBails Hurt Scores\\nAverage Of Top 2 Runs Is Your Final Score\\nFinish Top 3 For A Medal";
 		const int md = car().medaille[s_niv];
 		snprintf( b, sizeof( b ), "\\n\\nMEDAL WON: %s", md ? s_medailles[md] : "NONE YET" );
 		t += b;
@@ -582,6 +828,7 @@ static std::string liste_buts( void )
 
 static void quitte( void )
 {
+	if( s_niv >= 0 ) comp_oublie();
 	fin_course();
 	s_fini = false;
 	if( s_choix ) VLOG( "PS3", "Pro Skater 3 career left" );
@@ -598,6 +845,15 @@ static void quitte( void )
 extern "C" bool desktop_th3_classic( void )
 {
 	return s_choix && s_niv >= 0;
+}
+
+// GoalManager.cpp CGoalManager::Bail: THPS3's competitions take points
+// off a heat for each bail (CCompetition::Bail, <Level>ScoreParams Bail)
+void desktop_th3_bail( void )
+{
+	if( !s_choix || s_niv < 0 || !comp() || s_cphase != CP_MANCHE || !s_course ) return;
+	cpt()->Bail();
+	VLOG( "PS3", "bail in heat %d", s_manche );
 }
 
 // GoalManager.cpp: the GoalManager_ script functions on ReTHAWed's goal names.
@@ -683,6 +939,7 @@ void DesktopTH3Update( Skate &mdl )
 	const int n = niveau( l );
 	if( n != s_niv )
 	{
+		if( s_niv >= 0 ) comp_oublie();
 		fin_course();
 		s_fini = false;
 		if( n < 0 && l != crc( "load_skateshop" ) && l != 0 )
@@ -738,7 +995,17 @@ void DesktopTH3Update( Skate &mdl )
 		}
 		return;
 	}
-	if( s_auto && g && !actif && s_images > 90 )
+	if( comp())
+	{
+		// THPS3's competitions go straight to the first heat's "First Run"
+		if( s_auto && g && !actif && s_images > 90 && s_cphase == CP_AUCUN )
+		{
+			s_auto = false;
+			comp_debut();
+		}
+		++s_cimages;
+	}
+	else if( s_auto && g && !actif && s_images > 90 )
 	{
 		Obj::CSkater *sk = mdl.GetLocalSkater();
 		if( sk && ( sk->GetVel().Length() > 30.0f || getenv( "THUG_PS3_TEST" )))
@@ -942,6 +1209,7 @@ bool ScriptDesktopTH3Run( Script::CStruct *pParams, Script::CScript *pScript )
 		// end-of-run menu may load this same level again, which the level
 		// check in DesktopTH3Update doesn't see: start afresh
 		abandon_course();
+		comp_oublie();
 		s_auto = true;
 		s_images = 0;
 		return true;
@@ -964,6 +1232,7 @@ bool ScriptDesktopTH3Run( Script::CStruct *pParams, Script::CScript *pScript )
 		VLOG( "PS3", "intro over" );
 		return true;
 	}
+	if( pParams->ContainsFlag( crc( "end" )) && comp()) return comp_fin_demandee( g );
 	if( pParams->ContainsFlag( crc( "end" )))
 	{
 		s_auto = false;
@@ -977,6 +1246,23 @@ bool ScriptDesktopTH3Run( Script::CStruct *pParams, Script::CScript *pScript )
 		s_fini = true;
 		VLOG( "PS3", "End Run with no run on: end-of-run menu" );
 		return false;
+	}
+	if( pParams->ContainsFlag( crc( "retry" )) && comp())
+	{
+		// Retry / Restart Comp: the whole competition again, from "First Run"
+		// (do_backend_retry restarts THPS3's game flow)
+		abandon_course();
+		comp_oublie();
+		s_auto = false;
+		if( g )
+		{
+			g->SetQuickStartFlag();
+			if( g->IsActive()) gm->DeactivateGoal( ta );
+			g->UnsetQuickStartFlag();
+		}
+		comp_debut();
+		VLOG( "PS3", "competition restarted" );
+		return true;
 	}
 	if( pParams->ContainsFlag( crc( "retry" )))
 	{
@@ -1001,6 +1287,103 @@ bool ScriptDesktopTH3Run( Script::CStruct *pParams, Script::CScript *pScript )
 	{
 		pScript->GetParams()->AddString( "title", comp() ? "COMPETITION" : "GOALS" );
 		pScript->GetParams()->AddString( "text", liste_buts().c_str());
+		return true;
+	}
+	return false;
+}
+
+// @script | DesktopTH3Comp | desktop: THPS3's competitions (desktop_th3_comp_*
+// scripts, custom_music.cpp). params: the level's <Level>CompParams as the
+// script's own (camera structs as their names). run = <script>: runs one of
+// the level's comp scripts if the level has it. go: the heat starts (X on
+// its "First Run" screen). judged_done / place_done: the judges and standings
+// / the placing seen. screen = judges (title) / leaders / off. skater = <node>:
+// the skater there, false if the level has no such node. auto: true in the
+// headless test rig (no X to press)
+bool ScriptDesktopTH3Comp( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	if( pParams->ContainsFlag( crc( "auto" )))
+	{
+		// the rig presses X for you every 10th ask (a press loop asks once a frame)
+		static int n = 0;
+		if( !getenv( "THUG_PS3_TEST" ) || ++n % 10 ) return false;
+		VLOG( "PS3", "test: X pressed" );
+		return true;
+	}
+	if( !s_choix || s_niv < 0 || !comp()) return false;
+	uint32 v = 0;
+	if( pParams->ContainsFlag( crc( "params" )))
+	{
+		Script::CStruct *cp = comp_params();
+		if( !cp ) { VLOG( "PS3", "%s has no %s", s_tab[s_niv].nom, s_comps[s_niv].params ); return false; }
+		Script::CStruct *o = pScript->GetParams();
+		o->AppendStructure( cp );
+		// ReTHAWed's CompParams give the cameras as { name = cam }
+		for( Script::CComponent *k = cp->GetNextComponent( NULL ); k; k = cp->GetNextComponent( k ))
+		{
+			if( k->mType == ESYMBOLTYPE_STRUCTURE && k->mpStructure )
+			{
+				uint32 n = 0;
+				if( k->mpStructure->GetChecksum( crc( "name" ), &n, Script::NO_ASSERT )) o->AddChecksum( k->mNameChecksum, n );
+			}
+			else if( k->mType == ESYMBOLTYPE_STRING && k->mpString )
+				o->AddChecksum( k->mNameChecksum, crc( k->mpString ));
+		}
+		return true;
+	}
+	if( pParams->GetChecksum( crc( "run" ), &v, Script::NO_ASSERT ))
+	{
+		if( v && v != crc( "NullScript" ) && Script::ScriptExists( v ))
+		{
+			VLOG( "PS3", "comp script %s", Script::FindChecksumName( v ));
+			Script::RunScript( v );
+		}
+		return true;
+	}
+	if( pParams->GetChecksum( crc( "skater" ), &v, Script::NO_ASSERT ))
+	{
+		const int nd = SkateScript::FindNamedNode( v, false );
+		if( nd < 0 ) return false;
+		Mdl::Skate::Instance()->ResetSkaters( nd );
+		return true;
+	}
+	if( pParams->GetChecksum( crc( "screen" ), &v, Script::NO_ASSERT ))
+	{
+		efface();
+		const char *t = "";
+		pParams->GetString( crc( "title" ), &t, Script::NO_ASSERT );
+		if( v == crc( "judges" )) ecran_juges( t );
+		else if( v == crc( "leaders" )) ecran_classement();
+		return true;
+	}
+	if( pParams->ContainsFlag( crc( "go" )))
+	{
+		if( s_cphase != CP_ATTENTE ) return false;
+		Game::CGoalManager *gm = Game::GetGoalManager();
+		Game::CGoal *g = gm ? gm->GetGoal( crc( "trickattack" ), false ) : NULL;
+		if( !g ) return false;
+		comp_phase( CP_MANCHE );
+		cpt()->StartRun();
+		// quick_start: the heat's end puts the skater back at the start
+		// instead of THUG's high scores (THPS3 judges it instead)
+		g->SetQuickStartFlag();
+		if( !g->IsActive()) gm->ActivateGoal( crc( "trickattack" ), true );
+		VLOG( "PS3", "%s heat %d go", s_tab[s_niv].nom, s_manche );
+		// rig: THUG_PS3_ENDCOMP = the heat in which End Competition is picked
+		if( getenv( "THUG_PS3_TEST" ) && getenv( "THUG_PS3_ENDCOMP" ) && atoi( getenv( "THUG_PS3_ENDCOMP" )) == s_manche ) comp_fin_demandee( g );
+		return true;
+	}
+	if( pParams->ContainsFlag( crc( "judged_done" )))
+	{
+		if( s_cphase != CP_JUGES ) return false;
+		if( s_cfin || s_manche >= 3 ) comp_placement();
+		else { ++s_manche; comp_attente(); }
+		return true;
+	}
+	if( pParams->ContainsFlag( crc( "place_done" )))
+	{
+		if( s_cphase != CP_PLACE ) return false;
+		comp_medaille();
 		return true;
 	}
 	return false;

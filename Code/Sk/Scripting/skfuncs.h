@@ -210,6 +210,7 @@ bool ScriptDesktopTH3SetFlag(Script::CStruct *pParams, Script::CScript *pScript)
 bool ScriptDesktopTH3UnSetFlag(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3GetFlag(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3Run(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3Comp(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3TrickspotIds(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3TrickspotStyle(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopAddModelItems(Script::CStruct *pParams, Script::CScript *pScript);

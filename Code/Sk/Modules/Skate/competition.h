@@ -103,6 +103,18 @@ public:
 
 	void						EditParams( Script::CStruct* pParams );
 
+#ifdef THUG_DESKTOP
+	// the Pro Skater 3 career (desktop_th3_glue.cpp): THPS3 kept judges'
+	// and skaters' scores in tenths (85.3), THPS4/THUG in whole points
+	void						DesktopTenths( bool on ) { m_tenths = on; }
+	void						DesktopClearParams( void ) { mp_params->Clear(); }
+	const CLeaderBoardEntry &	DesktopEntry( int i ) const { return m_leader_board[i]; }
+	int							DesktopRound( void ) const { return m_current_round; }
+	int							DesktopPlace( void ) const { return m_place; }
+	int							DesktopRunScore( void ) const { return m_current_round >= 0 && m_current_round < vNUM_ROUNDS ? m_judge_score[m_current_round] : 0; }
+	void						DesktopPlacing( void );		// m_place from the board as it stands
+#endif
+
 private:
 	void						ResetJudgement();
 	
@@ -132,6 +144,9 @@ private:
 	bool						m_end_competition;
 	
 	int	m_place;
+#ifdef THUG_DESKTOP
+	bool	m_tenths;
+#endif
 
 };
 
