@@ -35,3 +35,15 @@ JS_Mid_Smasher_CareerRestart
 JS_Mid_Smasher_CareerOpener
 JS_Gap_SmashTrigger
 TokTRG_Restart_SingleScript
+
+# Bullet trains: each train, at the end of its track, waits 4-10 s and starts
+# again (ReTHAWed swapped them: the west train's end started the east one)
+JS_BulletTrainWestControl
+JS_BulletTrainEastControl
+# The trains, jets and cars' own path scripts come with their nodes
+# (th3_import.vehicle_nodes): THPS3's Obj_PlaySound Tok_Train5a / Tok_jet
+JS_BulletTrainWest
+JS_BulletTrainEast
+JS_PlaneNorthWest
+JS_PlaneSouthWest
+JS_PlaneEast
