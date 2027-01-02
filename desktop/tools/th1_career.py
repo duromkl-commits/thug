@@ -7,7 +7,8 @@
 Unlocks come from the PS1 exe's own level table (file 0x95b98, 9 records of
 0x78 bytes: word 15 = tapes, word 16 = medals). Letters, tape and the 5
 objects come from each json ("letters" {S:[x,y,z]...}, "tape" [x,y,z],
-"objects" [{"pos":[x,y,z], "model", "radius": optional}] or "object_lines"),
+"objects" [{"pos":[x,y,z], "model", "radius": optional}] or "object_lines",
+"start" {"pos":[x,y,z], "heading": degrees}),
 already in port coordinates."""
 import json, os, struct, sys
 
@@ -27,6 +28,9 @@ def main(ldir, exe, out):
         for k, v in (j.get('letters') or {}).items():
             if k in 'SKATE' and isinstance(v, list) and len(v) == 3:
                 lines.append('%s %s %.1f %.1f %.1f' % (f, k, *v))
+        st = j.get('start')	# THPS1's own run start: {"pos": [x,y,z], "heading": degrees}
+        if isinstance(st, dict) and isinstance(st.get('pos'), list) and len(st['pos']) == 3:
+            lines.append('%s start %.1f %.1f %.1f %.1f' % (f, *st['pos'], st.get('heading', 0.0)))
         t = j.get('tape')
         if isinstance(t, list) and len(t) == 3:
             lines.append('%s tape %.1f %.1f %.1f' % (f, *t))
