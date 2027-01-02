@@ -27,6 +27,12 @@ C_NODEARRAY, C_NAME, C_CLASS, C_TYPE = crc('NodeArray'), crc('Name'), crc('Class
 C_TRIGGER, C_CREATED, C_PED = crc('TriggerScript'), crc('CreatedAtStart'), crc('Pedestrian')
 ANIM_SET = 'animload_th3_ped'
 
+# Levels whose goal and event scripts all come from THPS3 (every script of its
+# level qb and its designer's <prefix>* scripts), not ReTHAWed's rewrites: those
+# lean on THAW helpers (z_<zone>_rethawed.qb) THUG lacks, so the goals never
+# fired. Other levels: ped and controller scripts only.
+THPS3_SCRIPTS = {'rt_found': ('CJR_Foun_',)}
+
 
 def top_items(d):
     """THPS3/THUG binary qb -> {checksum: item bytes} for scripts and globals."""
@@ -218,14 +224,59 @@ def refs(b):
     return out
 
 
-def level_take(L):
-    """th3_levels/<L>.txt: THPS3 scripts a level takes over from ReTHAWed's
-    (one name a line, # comments): its level events ReTHAWed stubbed out,
-    changed or left undefined. What they call comes along, as for the peds."""
+def level_lines(L):
     f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'th3_levels', L + '.txt')
     if not os.path.exists(f):
         return []
-    return [crc(l.split('#')[0].strip()) for l in open(f) if l.split('#')[0].strip()]
+    return [l.split('#')[0].strip() for l in open(f) if l.split('#')[0].strip()]
+
+
+def level_take(L):
+    """th3_levels/<L>.txt: THPS3 scripts a level takes over from ReTHAWed's
+    (one name a line, # comments): its level events ReTHAWed stubbed out,
+    changed or left undefined. What they call comes along, as for the peds.
+    Lines starting with + are options (level_options)."""
+    return [crc(l) for l in level_lines(L) if not l.startswith('+')]
+
+
+def level_options(L):
+    """th3_levels/<L>.txt options:
+      +all_triggers   every THPS3 node's TriggerScript (and what it calls)
+                      replaces ReTHAWed's: the level runs THPS3's own scripts
+      +thps3_created  geometry, level objects and rails start created or not
+                      as in THPS3 (Level.created): ReTHAWed leaves its goal
+                      objects to its own goal scripts, which never run in the
+                      Pro Skater 3 career (Suburbia's axe, boards, branches)"""
+    return {l[1:] for l in level_lines(L) if l.startswith('+')}
+
+
+def node_created(d):
+    """THPS3 level qb -> {node name: CreatedAtStart} for every named node."""
+    i = d.find(b'\x16' + struct.pack('<I', C_NODEARRAY) + b'\x07')
+    out = {}
+    if i < 0:
+        return out
+    i += 6
+    depth, f = 0, None
+    while i < len(d) and d[i]:
+        t = d[i]
+        if t == 3:
+            depth += 1
+            if depth == 1: f = {}
+        elif t == 4:
+            if depth == 1 and C_NAME in f:
+                out[f[C_NAME]] = C_CREATED in f
+            depth -= 1
+        elif t == 6 and depth == 0:
+            break
+        elif t == 0x16 and depth == 1:
+            c = struct.unpack_from('<I', d, i + 1)[0]
+            if d[i + 5] == 7 and d[i + 6] == 0x16:
+                f[c] = struct.unpack_from('<I', d, i + 7)[0]
+            elif d[i + 5] != 7:
+                f[c] = True
+        i = skip(d, i, 4)
+    return out
 
 
 C_LOADSOUND = crc('LoadSound')
@@ -275,6 +326,18 @@ class Level:
         todo = [s for _, s, _ in self.peds.values() if s in pool] + \
             [s for s, _ in self.controllers.values() if s in pool] + \
             [s for s in level_take(L) if s in pool]
+        if L in THPS3_SCRIPTS:
+            todo += [c for c, b in top_items(lq).items() if b[0] == 0x23]
+            nm = {}
+            for f in sorted(os.listdir(sc)):
+                if f.lower().endswith('.qb'):
+                    nm.update(name_strings(open(os.path.join(sc, f), 'rb').read()))
+            todo += [c for c, n in nm.items() if c in pool and pool[c][0] == 0x23
+                     and n.lower().startswith(tuple(p.lower() for p in THPS3_SCRIPTS[L]))]
+        opts = level_options(L)
+        if 'all_triggers' in opts:
+            todo += [c for _, c in self.triggers.values() if c in pool]
+        self.created = node_created(lq) if 'thps3_created' in opts else {}
         self.sounds = startup_sounds(pool.get(crc(lv + '_Startup')))
         self.items = {}
         self.thug_kept = set()

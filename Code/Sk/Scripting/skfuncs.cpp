@@ -2505,6 +2505,9 @@ bool ScriptPlaySkaterCamAnim( Script::CStruct *pParams, Script::CScript *pScript
 			{
 				uint32 movieName = 0;
 				pParams->GetChecksumOrStringChecksum( CRCD(0xa1dc81f9,"name"), &movieName );
+#ifdef THUG_DESKTOP
+				if( getenv( "THUG_PS3_TEST" )) VLOG( "CAM", "PlaySkaterCamAnim %s", Script::FindChecksumName( movieName ));
+#endif
 
 				// GJ:  The camera may not be framed properly if the
 				// skater was scaled up, so the following script will

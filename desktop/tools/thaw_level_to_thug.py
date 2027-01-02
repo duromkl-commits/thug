@@ -658,7 +658,17 @@ def th3_controller(fields, ctl):
     return e
 
 
-def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl=None, solid=None):
+# Classes whose CreatedAtStart follows THPS3's (th3_levels option +thps3_created)
+TH3_CREATED_CLASSES = {crc('LevelGeometry'), crc('LevelObject'), crc('RailNode')}
+
+
+def th3_created(e, created):
+    """A node's CreatedAtStart as THPS3's node of that name has it."""
+    e = [(k, v) for k, v in e if not (k == 0 and v == crc('CreatedAtStart'))]
+    return e + [(0, Q.Key(crc('CreatedAtStart')))] if created else e
+
+
+def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl=None, solid=None, th3_made=None):
     """Node array fix-up: THAW's node compression and model objects.
 
     Bigger zones store shared node fields once, as root structs
@@ -699,6 +709,8 @@ def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl
             if cls in INERT_CLASSES or (cls == crc('LevelObject') and nm not in sectors):
                 e = [(k, Q.Key(INERT) if k == crc('Class') else v) for k, v in e
                      if k not in (crc('Model'),) and not (k == 0 and v == crc('CreatedAtStart'))]
+            elif cls in TH3_CREATED_CLASSES and nm in (th3_made or {}):
+                e = th3_created(e, th3_made[nm])
             out.append(Q.Struct(e))
         return out
     return fix
@@ -798,7 +810,7 @@ def convert_level(pak, L, dst):
     peds, models, keep = (th3.peds, th3.models, th3.keep) if th3 else (None, None, None)
     ctl = th3.lv.controllers if th3 else None
     solid = set(sector_geometry(next(b for t, n, b in files if t == T_SCN))) if th3 else None
-    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl, solid)},
+    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl, solid, th3.lv.created if th3 else None)},
                       keep=keep, extra={crc('LoadTerrain'): snd} if snd else None,
                       add={crc('LoadTerrain'): default_load_terrain() + (snd or b'') + b'\x24',
                            **({crc('LoadCameras'): cams} if cams else {})})
