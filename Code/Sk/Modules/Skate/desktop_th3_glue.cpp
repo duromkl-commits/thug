@@ -1905,6 +1905,9 @@ bool ScriptDesktopTH3Comp( Script::CStruct *pParams, Script::CScript *pScript )
 		Game::CGoal *g = gm ? gm->GetGoal( crc( "trickattack" ), false ) : NULL;
 		if( !g ) return false;
 		comp_phase( CP_MANCHE );
+		// THPS1 holds the skater at the start until the heat begins: he may
+		// have rolled away while the heat's text waited for X
+		th1_depart();
 		if( comp1()) s_c1.bails = 0;
 		else cpt()->StartRun();
 		// quick_start: the heat's end puts the skater back at the start

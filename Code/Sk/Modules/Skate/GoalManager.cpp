@@ -3065,6 +3065,8 @@ void CGoalManager::SetEndRunType( uint32 goalId, Game::EndRunType newEndRunType 
 	CGoal* pGoal = GetGoal( goalId );
 	Dbg_Assert( pGoal );
 
+	// desktop: a level script may name a goal the level never added
+	if( !pGoal ) return;
 	pGoal->SetEndRunType( newEndRunType );
 }
 
