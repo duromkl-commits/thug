@@ -11,6 +11,8 @@
 extern "C" int desktop_control_opt( int i );	// desktop_extras.cpp: 2 = No Wallplants
 int desktop_rules_game( void );		// desktop_rules.cpp: 1-4 = that Pro Skater's career is on
 bool desktop_rules_classic( void );	// Pro Skater 1-3
+unsigned int desktop_rules_grind_list( void );	// desktop_rules.cpp: the grinds the pad picks (Pro Skater 1: its own)
+bool desktop_rules_lip_needs_up( void );	// Pro Skater 1: up + grind at a lip for the Handplant
 #endif
 extern "C" float desktop_demented_gravity( void );	// desktop_demented.cpp
 #endif
@@ -6790,6 +6792,11 @@ void CSkaterCorePhysicsComponent::got_rail ( const Mth::Vector& rail_pos, const 
 	
 	CControlPad& control_pad = mp_input_component->GetControlPad();
 	
+#ifdef THUG_DESKTOP
+	// Pro Skater 1: no up held, no lip trick: the coping is grinded (SLUS_008.60 0x80030904)
+	if (desktop_rules_lip_needs_up() && !control_pad.m_up.GetPressed()) no_lip_tricks = true;
+#endif
+	
 	CSkaterFlipAndRotateComponent* p_flip_and_rotate_component = GetSkaterFlipAndRotateComponentFromObject(GetObject());
 	Dbg_Assert(p_flip_and_rotate_component);
 	p_flip_and_rotate_component->DoAnyFlipRotateOrBoardRotateAfters();
@@ -8416,7 +8423,11 @@ void CSkaterCorePhysicsComponent::do_grind_trick ( uint Direction, bool Right, b
 	}	
 		
 	// GetArray will assert if GrindTrickList not found.
+#ifdef THUG_DESKTOP
+	Script::CArray* pMainArray = Script::GetArray(desktop_rules_grind_list());
+#else
 	Script::CArray* pMainArray = Script::GetArray(CRCD(0x2ab3341d, "GrindTrickList"));
+#endif
 	Script::CArray* pSubArray = pMainArray->GetArray(SubArrayIndex);
 
 	uint Index = 0;

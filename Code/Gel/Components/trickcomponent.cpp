@@ -3589,7 +3589,11 @@ CBaseComponent::EMemberFunctionResult CTrickComponent::CallMemberFunction( uint3
 					// Found a name, so add it to the array.
 					Dbg_MsgAssert(mNumExtraGrindTrickArrays<MAX_EXTRA_GRIND_TRICK_ARRAYS,("\n%s\nToo many special grind trick arrays",pScript->GetScriptInfo()));
 					Dbg_MsgAssert(pComp->mChecksum,("Zero checksum ???"));
+#ifdef THUG_DESKTOP
+					mpExtraGrindTrickArrays[mNumExtraGrindTrickArrays++]=DESKTOP_TABLE(pComp->mChecksum);	// Pro Skater 1: no bluntslides
+#else
 					mpExtraGrindTrickArrays[mNumExtraGrindTrickArrays++]=pComp->mChecksum;
+#endif
 				}	
 			}
 			
@@ -3832,6 +3836,10 @@ CBaseComponent::EMemberFunctionResult CTrickComponent::CallMemberFunction( uint3
 		{
 			if (mpTrickName)
 			{
+#ifdef THUG_DESKTOP
+				static const bool s_test = getenv( "THUG_AUTOQUIT" ) != NULL;	// headless rig: which trick the pad gave
+				if (s_test) VLOG( "TRK", "display '%s' %d", mpTrickName, mTrickScore );
+#endif
 				Mdl::Score *pScore=GetScoreObject();
 				int spin=0;
 				
