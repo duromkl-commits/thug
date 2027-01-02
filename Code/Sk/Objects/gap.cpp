@@ -185,6 +185,9 @@ CGap::~CGap()
 
 CGapTrick::CGapTrick(): Lst::Node< CGapTrick > ( this )
 {
+#ifdef THUG_DESKTOP
+	m_th3 = false;
+#endif
 }
 
 void CGapTrick::GetGapTrick()

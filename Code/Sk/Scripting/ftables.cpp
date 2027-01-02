@@ -333,7 +333,7 @@ SCFunction CFunctionLookupTable[]=
 
 	{"PreloadModel", CFuncs::ScriptPreloadModel},
 
-	{"LaunchPanelMessage", 		CFuncs::ScriptDummyCommand},
+	{"LaunchPanelMessage", 		CFuncs::ScriptDesktopTH3Panel},	// THPS3's panel messages in the Pro Skater 3 career (desktop_th3_glue.cpp)
 	{"LaunchLocalPanelMessage", CFuncs::ScriptDummyCommand},
 	{"KillMessages", 			CFuncs::ScriptDummyCommand},
 	{"ChangeLocalMessage", 		CFuncs::ScriptDummyCommand},
@@ -735,6 +735,10 @@ SCFunction CFunctionLookupTable[]=
 	{"Obj_VarSet",			CFuncs::ScriptDesktopTH3VarSet},
 	{"Obj_VarInc",			CFuncs::ScriptDesktopTH3VarInc},
 	{"Obj_VarGE",			CFuncs::ScriptDesktopTH3VarGE},
+	{"Obj_VarEQ",			CFuncs::ScriptDesktopTH3VarEQ},
+	{"Obj_VarGT",			CFuncs::ScriptDesktopTH3VarGT},
+	{"Obj_VarLT",			CFuncs::ScriptDesktopTH3VarLT},
+	{"Obj_VarDec",			CFuncs::ScriptDesktopTH3VarDec},
 	{"DesktopTH3InCareer",		CFuncs::ScriptDesktopTH3InCareer},
 	{"DesktopClassicRules",		CFuncs::ScriptDesktopClassicRules},
 	{"DesktopTH3GetGoal",		CFuncs::ScriptDesktopTH3GetGoal},
