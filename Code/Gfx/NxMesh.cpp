@@ -164,7 +164,7 @@ bool			CMesh::LoadCollision(const char *p_name)
 		// qui a montre « noeuds 8 o » au lieu de 120 (voir l'alignement plus haut).
 		{
 			const int taille = (int)Pip::GetFileSize( m_coll_filename );
-			VLOG( "COL", "mesh '%s' en %p (%d o) : version %d, %d objets, noeuds %u o, pad3 0x%08x, bsp0 brut 0x%08x",
+			VLOG( "COL", "mesh '%s' at %p (%d bytes): version %d, %d objects, nodes %u bytes, pad3 0x%08x, raw bsp0 0x%08x",
 			      m_coll_filename, (void *)p_header, taille, p_header->m_version, p_header->m_num_objects,
 			      (unsigned)node_array_size, (unsigned)p_header->m_pad3,
 			      p_header->m_num_objects ? *(unsigned int *)&mp_coll_objects[0] : 0u );
@@ -181,7 +181,7 @@ bool			CMesh::LoadCollision(const char *p_name)
 		// tampon relocalise avec sa propre adresse (m_pad3, inutilise).
 		const bool deja_reloge = ( p_header->m_pad3 == (int)p_header );
 		if( deja_reloge )
-			VLOG( "COL", "'%s' deja relocalise en %p : relocalisation sautee", m_coll_filename, (void *)p_header );
+			VLOG( "COL", "'%s' already relocated at %p: relocation skipped", m_coll_filename, (void *)p_header );
 #endif
 		// Read objects
 		for (int oidx = 0; oidx < p_header->m_num_objects; oidx++)

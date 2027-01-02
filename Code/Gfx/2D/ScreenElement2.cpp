@@ -342,7 +342,7 @@ void CScreenElement::SetAlpha(float alpha, EForceInstant forceInstant)
 	// rendait invisible.
 	if((( alpha < 0.99f ) || ( m_id == 0x18f173f3 ))
 	   && ( m_target_local_props.alpha != alpha ))
-		VLOG( "2D", "SetAlpha(%.3f) sur element 0x%08x (instant=%d)",
+		VLOG( "2D", "SetAlpha(%.3f) on element 0x%08x (instant=%d)",
 		      alpha, (unsigned)m_id, (int)forceInstant );
 #endif
 	if (m_target_local_props.alpha != alpha)
@@ -718,7 +718,7 @@ void CScreenElement::SetMorph(Script::CStruct *pProps)
 		// separe « un restore annule le fondu » de « un second morph le
 		// remet a 1 ».
 		if( m_id == 0x18f173f3 )
-			VLOG( "2D", "rideau : SetMorph -> restore_alpha (%.3f)", m_originalAlpha );
+			VLOG( "2D", "curtain: SetMorph -> restore_alpha (%.3f)", m_originalAlpha );
 #endif
 		SetAlpha( m_originalAlpha );
 	}
@@ -732,7 +732,7 @@ void CScreenElement::SetMorph(Script::CStruct *pProps)
 		
 #ifdef __PLAT_VITA__
 		if( m_id == 0x18f173f3 )
-			VLOG( "2D", "rideau : SetMorph -> alpha explicite %.3f (remember=%d)",
+			VLOG( "2D", "curtain: SetMorph -> explicit alpha %.3f (remember=%d)",
 			      alpha,
 			      (int)pProps->ContainsFlag( CRCD(0xff8df26b,"remember_alpha") ));
 #endif
@@ -876,8 +876,7 @@ void CScreenElement::UpdateProperties()
 	{
 		static int s_r = 0;
 		if(( ++s_r % 120 ) == 1 )
-			VLOG( "2D", "rideau : besoin_calc=%d morph_pause=%d key_time=%d "
-			            "base=%u now=%u  alpha %.3f -> cible %.3f",
+			VLOG( "2D", "curtain: needs_calc=%d morph_pause=%d key_time=%d base=%u now=%u  alpha %.3f -> target %.3f",
 			      (int)!!( m_object_flags & vNEEDS_LOCAL_POS_CALC ),
 			      (int)!!( m_object_flags & vMORPHING_PAUSED2 ),
 			      (int)m_key_time, (unsigned)m_base_time, (unsigned)current_time,

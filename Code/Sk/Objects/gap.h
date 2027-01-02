@@ -185,6 +185,9 @@ public:
 	uint32	 			m_script;				// script to run when sucessful
     bool                m_got;
 	uint32				m_frame;				// Logic frame number on which this was triggered
+#ifdef THUG_DESKTOP
+	bool				m_th3;					// THPS3's kind: no gap of its own, m_trickString in the combo on landing
+#endif
 };
 
 // Some gap utility functions

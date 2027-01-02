@@ -302,8 +302,7 @@ bool CModel::Render( Mth::Matrix* pMatrix, bool no_anim, Gfx::CSkeleton* pSkelet
 		if( s_n < 30 )
 		{
 			++s_n;
-			VLOG( "GEOM", "modele %p : %d geoms, masque=0x%08x, "
-			              "texture=%d actif=%d",
+			VLOG( "GEOM", "model %p: %d geoms, mask=0x%08x, texture=%d active=%d",
 			      (void *)this, numGeoms, (unsigned)m_geomActiveMask,
 			      (int)is_textured, (int)m_active );
 		}
@@ -463,7 +462,7 @@ bool CModel::SetBoneMatrixData( Gfx::CSkeleton* pSkeleton )
 bool CModel::AddGeom(uint32 assetName, uint32 geomName, bool supportMultipleMaterialColors)
 {
 #ifdef __PLAT_VITA__
-	VLOG( "GEOM", "AddGeom(asset) modele=%p geom=%d", (void *)this, m_numGeoms );
+	VLOG( "GEOM", "AddGeom(asset) model=%p geom=%d", (void *)this, m_numGeoms );
 #endif
 	// now that a new geom has been added to the model,
 	// consider the bounding sphere "dirty"
@@ -533,7 +532,7 @@ bool CModel::AddGeom(uint32 assetName, uint32 geomName, bool supportMultipleMate
 bool CModel::AddGeom(const char* pMeshFileName, uint32 geomName, bool useAssetManager, uint32 texDictOffset, bool forceTexDictLookup, bool supportMultipleMaterialColors)
 {
 #ifdef __PLAT_VITA__
-	VLOG( "GEOM", "AddGeom('%s') modele=%p geom=%d",
+	VLOG( "GEOM", "AddGeom('%s') model=%p geom=%d",
 	      pMeshFileName ? pMeshFileName : "?", (void *)this, m_numGeoms );
 	// #68 : cout de creation d'un modele (a-coups de debut/fin d'objectif).
 	const SceUInt64 t_debut = sceKernelGetProcessTimeWide();
@@ -563,6 +562,15 @@ bool CModel::AddGeom(const char* pMeshFileName, uint32 geomName, bool useAssetMa
 		{
 			Dbg_MsgAssert( false,( "Could not load asset %s", pMeshFileName ));
 		}	   		   
+#ifdef THUG_DESKTOP
+		// a node naming a model that isn't there (imported levels): skip it
+		// rather than crash on the NULL mesh below
+		if( !pMesh )
+		{
+			VLOG( "ERR", "!! model missing: %s", pMeshFileName );
+			return false;
+		}
+#endif
 
 		m_preloadedMeshNames[m_numPreloadedMeshes] = Script::GenerateCRC(pMeshFileName);
 		m_numPreloadedMeshes++;
@@ -572,6 +580,15 @@ bool CModel::AddGeom(const char* pMeshFileName, uint32 geomName, bool useAssetMa
 		Mem::PushMemProfile((char*)pMeshFileName);
 		pMesh = Nx::CEngine::sLoadMesh( pMeshFileName, texDictOffset, forceTexDictLookup, m_doShadowVolume );
 		Mem::PopMemProfile(/*(char*)pMeshFileName*/);
+#ifdef THUG_DESKTOP
+		// a node naming a model that isn't there (imported levels): skip it
+		// rather than crash on the NULL mesh below
+		if( !pMesh )
+		{
+			VLOG( "ERR", "!! model missing: %s", pMeshFileName );
+			return false;
+		}
+#endif
 		Dbg_MsgAssert( m_numMeshes < MAX_MESHES, ( "Too many meshes for this model (max=%d)", MAX_MESHES ) );
 		mp_mesh[m_numMeshes] = pMesh;
 		m_numMeshes++;
@@ -614,10 +631,10 @@ bool CModel::AddGeom(const char* pMeshFileName, uint32 geomName, bool useAssetMa
 	{
 		const SceUInt64 t_fin = sceKernelGetProcessTimeWide();
 		if( t_fin - t_debut > 5000 )
-			VLOG( "LENT", "AddGeom('%s') : %.1f ms (maillage %.1f, geom %.1f)%s",
+			VLOG( "LENT", "AddGeom('%s'): %.1f ms (mesh %.1f, geom %.1f)%s",
 			      pMeshFileName ? pMeshFileName : "?", (float)( t_fin - t_debut ) / 1000.0f,
 			      (float)( t_maillage - t_debut ) / 1000.0f, (float)( t_fin - t_maillage ) / 1000.0f,
-			      useAssetManager ? "" : " [hors gestionnaire d'assets]" );
+			      useAssetManager ? "" : " [outside the asset manager]" );
 	}
 #endif
     
@@ -632,7 +649,7 @@ bool CModel::AddGeom(const char* pMeshFileName, uint32 geomName, bool useAssetMa
 bool CModel::AddGeom(CGeom* pGeom, uint32 geomName)
 {
 #ifdef __PLAT_VITA__
-	VLOG( "GEOM", "AddGeom(geom) modele=%p geom=%d", (void *)this, m_numGeoms );
+	VLOG( "GEOM", "AddGeom(geom) model=%p geom=%d", (void *)this, m_numGeoms );
 #endif
 	// now that a new geom has been added to the model,
 	// consider the bounding sphere "dirty"

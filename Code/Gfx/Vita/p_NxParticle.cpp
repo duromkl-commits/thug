@@ -54,6 +54,7 @@
 #include <gfx/nxparticle.h>
 #include <gfx/nxparticlemgr.h>
 #include <gel/scripting/checksum.h>
+#include <sys/timer.h>
 
 #include <vitaGL.h>
 #include <psp2/kernel/processmgr.h>
@@ -116,7 +117,7 @@ static bool assurer_tampon( void )
 	sp_sommets = (SPrsSommet *)malloc( sizeof( SPrsSommet ) * PRS_SOMMETS );
 	if( !sp_sommets )
 	{
-		VLOG( "PRS", "tampon des anciennes particules : allocation impossible" );
+		VLOG( "PRS", "old particle buffer: allocation failed" );
 		return false;
 	}
 	memset( sp_sommets, 0, sizeof( SPrsSommet ) * PRS_SOMMETS );
@@ -286,11 +287,10 @@ CVitaParticle::CVitaParticle( uint32 checksum, uint32 type_checksum, int max_par
 
 	++s_vivants;
 	++s_crees;
-	VLOG( "PRS", "systeme %s : type %s%s, texture %s, max %d, melange %s (fix %d), "
-	             "segments %d, split %.2f, historique %d",
+	VLOG( "PRS", "system %s: type %s%s, texture %s, max %d, blend %s (fix %d), segments %d, split %.2f, history %d",
 	      Script::FindChecksumName( checksum ), nom_type( type_checksum ),
-	      ( m_type == VPRS_AUTRE ) ? " (NON dessine)" : "",
-	      texture_checksum ? Script::FindChecksumName( texture_checksum ) : "aucune",
+	      ( m_type == VPRS_AUTRE ) ? " (NOT drawn)" : "",
+	      texture_checksum ? Script::FindChecksumName( texture_checksum ) : "none",
 	      max_particles, Script::FindChecksumName( blendmode_checksum ), fix,
 	      num_segments, split, history );
 }
@@ -358,7 +358,12 @@ void CVitaParticle::plat_render( void )
 	// est coupe (prs 0) : c'est de la logique.
 	if( m_type == VPRS_FLAT && m_emit_rate > 0.0f )
 	{
+#ifdef THUG_DESKTOP
+		// Per second, not per frame, so max_fps above 60 doesn't add smoke.
+		m_emit_rate_fractional += ( m_emit_rate * Tmr::FrameLength());
+#else
 		m_emit_rate_fractional += ( m_emit_rate * ( 1.0f / 60.0f ));
+#endif
 		if( m_emit_rate_fractional >= 1.0f )
 		{
 			const int n = (int)m_emit_rate_fractional;
@@ -721,9 +726,7 @@ void RenderParticulesAnciennes( void )
 	Nx::s_cout_us += sceKernelGetProcessTimeWide() - t0;
 	if(( ++Nx::s_images % 600 ) == 0 )
 	{
-		VLOG( "PRS", "prs %d : systemes vivants %d (crees %d, detruits %d) ; par image : "
-		             "%.1f actifs, %.1f dessines, %.1f non dessinables, %.1f sans texture, "
-		             "%.1f particules, %.1f sommets, %.1f appels ; %.3f ms/image",
+		VLOG( "PRS", "prs %d: live systems %d (created %d, destroyed %d); per frame: %.1f active, %.1f drawn, %.1f not drawable, %.1f without texture, %.1f particles, %.1f vertices, %.1f calls; %.3f ms/frame",
 		      g_vita_prs, Nx::s_vivants, Nx::s_crees, Nx::s_detruits,
 		      Nx::s_actifs / 600.0f, Nx::s_dessines / 600.0f, Nx::s_non_dessines / 600.0f,
 		      Nx::s_sans_tex / 600.0f, Nx::s_particules / 600.0f, Nx::s_sommets / 600.0f,

@@ -1254,6 +1254,7 @@ static void FindReferences(uint32 scriptToScanThrough, uint32 functionToScanFor,
 			}	
 			break;
 			
+        case ESCRIPTTOKEN_ENDOFFILE:
         case ESCRIPTTOKEN_KEYWORD_ENDSCRIPT:
 			finished=true;
             break;

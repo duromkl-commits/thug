@@ -1,0 +1,49 @@
+# THPS3 Tokyo (Levels\Tok\tok.qb, Scripts\js_scripts.qb): level scripts taken
+# from THPS3 over ReTHAWed's versions (th3_import.level_take).
+
+# Secret area and periphery visibility, and the periphery cars they switch on
+# and off (ReTHAWed left these undefined)
+JS_Prox_VisInvis_SecretArea_X1
+JS_Prox_Vis_SecretArea_X2
+JS_Prox_InVis_SecretArea_X2
+JS_Prox_VisInvis_NorthPeriphery
+JS_Prox_VisInvis_SouthPeriphery
+
+# The grindable rails that ride along with the bullet trains (undefined)
+JS_Train_Rail00
+JS_Train_Rail01
+JS_Train_Rail02
+JS_Train_Rail03
+JS_Train_Rail04
+JS_Train_Rail05
+JS_Train_Rail06
+JS_Train_Rail07
+JS_Train_Rail08
+JS_Train_Rail09
+JS_Train_Rail10
+JS_Train_Rail11
+JS_Train_Rail12
+JS_Train_Rail13
+JS_Train_Rail14
+JS_Train_Rail15
+JS_Train_Rail16
+
+# The mecha sign smasher: in career it opens the secret area for good
+# (TOK_SECRET_AREA_OPEN); ReTHAWed emptied the career scripts
+JS_Mid_Smasher_CareerControl
+JS_Mid_Smasher_CareerRestart
+JS_Mid_Smasher_CareerOpener
+JS_Gap_SmashTrigger
+TokTRG_Restart_SingleScript
+
+# Bullet trains: each train, at the end of its track, waits 4-10 s and starts
+# again (ReTHAWed swapped them: the west train's end started the east one)
+JS_BulletTrainWestControl
+JS_BulletTrainEastControl
+# The trains, jets and cars' own path scripts come with their nodes
+# (th3_import.vehicle_nodes): THPS3's Obj_PlaySound Tok_Train5a / Tok_jet
+JS_BulletTrainWest
+JS_BulletTrainEast
+JS_PlaneNorthWest
+JS_PlaneSouthWest
+JS_PlaneEast

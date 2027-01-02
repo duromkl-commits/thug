@@ -152,12 +152,11 @@ void CVitaModelLights::ResolveLighting( float amb[3], float dif[2][3],
 	{
 		static int s_r = 0;
 		if(( s_r++ % 600 ) < 2 )
-			VLOG( "LUM", "modele : drapeaux 0x%x  ambiante (%.2f %.2f %.2f)  "
-			             "diffuse0 (%.2f %.2f %.2f)",
+			VLOG( "LUM", "model: flags 0x%x  ambient (%.2f %.2f %.2f)  diffuse0 (%.2f %.2f %.2f)",
 			      (unsigned)m_flags, amb[0], amb[1], amb[2],
 			      dif[0][0], dif[0][1], dif[0][2] );
 		if(( s_r % 600 ) == 1 )
-			VLOG( "LUM", "  brut : ambiante %d %d %d x%.2f, diffuse0 %d %d %d x%.2f, luminosite %.2f -> %.2f",
+			VLOG( "LUM", "  raw: ambient %d %d %d x%.2f, diffuse0 %d %d %d x%.2f, brightness %.2f -> %.2f",
 			      a.r, a.g, a.b, m_ambient_brightness, m_diffuse_color[0].r, m_diffuse_color[0].g,
 			      m_diffuse_color[0].b, m_diffuse_brightness[0], m_brightness, m_brightness_target );
 	}
@@ -185,7 +184,7 @@ void CVitaModelLights::ResolveSceneLight( const Mth::Vector &pos, float dir[3], 
 	col[2] = k * p_l->GetLightColor().b;
 	static int s_n = 0;
 	if(( s_n++ % 1200 ) == 0 )
-		VLOG( "LUM", "lumiere de scene : couleur %.2f %.2f %.2f (distance/rayon %.2f)", col[0], col[1], col[2], ratio );
+		VLOG( "LUM", "scene light: colour %.2f %.2f %.2f (distance/radius %.2f)", col[0], col[1], col[2], ratio );
 }
 
 } // namespace Nx

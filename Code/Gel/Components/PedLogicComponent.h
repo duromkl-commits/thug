@@ -81,6 +81,13 @@ public:
 
 	static CBaseComponent*			s_create();
 
+#ifdef THUG_DESKTOP
+	// Demented Chaos Ped Rush: one step straight at cible (on the ground)
+	bool							DesktopRush( const Mth::Vector &cible, float pas );
+	bool							DesktopIsSkater( void );
+	uint32							DesktopState( void ) const { return m_state; }	// ped reactions: only idle peds react
+#endif
+
 private:
 	void							SelectNextWaypoint();
 	void							HitWaypoint();

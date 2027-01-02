@@ -584,7 +584,7 @@ CParkGenerator::MemUsageInfo CParkGenerator::GetResourceUsageInfo(bool printInfo
 		if (printInfo || m_mem_usage_info.mMainHeapFree != s_libre_trace)
 		{
 			s_libre_trace = m_mem_usage_info.mMainHeapFree;
-			VLOG("PARK", "memoire : tas newlib utilise %d Ko / %d Ko, libre editeur main %d (base %d) park %d (base %d), joueurs max %d",
+			VLOG("PARK", "memory: newlib heap used %d KB / %d KB, editor free main %d (base %d) park %d (base %d), max players %d",
 			     s_utilise >> 10, _newlib_heap_size_user >> 10,
 			     m_mem_usage_info.mMainHeapFree, base_main,
 			     m_mem_usage_info.mParkHeapFree, base_park, m_max_players);
@@ -1814,7 +1814,7 @@ void CParkGenerator::ReadInRailInfo()
 			if( pNodeArray->GetStructure( k )->GetArray( crc_links, &pl ) && pl && ( pl->GetSize() != 1 ))
 				++liens_anormaux;
 		}
-		VLOG( "PARK", "NodeArray : %d noeuds (table >= 2048), %d tableaux de liens de taille != 1",
+		VLOG( "PARK", "NodeArray: %d nodes (table >= 2048), %d link arrays of size != 1",
 		      (int)pNodeArray->GetSize(), liens_anormaux );
 		vita_log_flush();
 	}
@@ -2149,7 +2149,7 @@ int CParkGenerator::scan_for_rail_node(Script::CArray *pNodeArray, uint32 cluste
 	// cluster. Meme defaut que m_temp_node_tab : borne au lieu de deborder.
 	if( m_processed_node_tab_entries >= 256 )
 	{
-		VLOG( "PARK", "scan_for_rail_node : plus de 256 points de rail dans un cluster, ignore" );
+		VLOG( "PARK", "scan_for_rail_node: more than 256 rail points in a cluster, ignored" );
 		return -1;
 	}
 #endif

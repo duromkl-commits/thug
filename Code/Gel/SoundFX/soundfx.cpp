@@ -27,6 +27,11 @@
 **							  	  Includes									**
 *****************************************************************************/
 
+#ifdef THUG_DESKTOP
+extern "C" unsigned int desktop_chaos_son_graine( void );	// desktop_demented.cpp: 0 = off
+// set while the skater's own sounds play (terrain.cpp, soundcomponent.cpp): never salad
+extern "C" { int desktop_son_brut = 0; }
+#endif
 #include <core/defines.h>
 
 #include <gfx/nxviewman.h>
@@ -51,6 +56,9 @@
 
 #ifdef __PLAT_VITA__
 #include "vita_log.h"
+#ifdef THUG_DESKTOP
+extern "C" const char *desktop_th3_sfx_path( uint32 checksum );
+#endif
 #endif
 
 // Sur Vita, soundfx.h a deja inclus notre backend. Le test __PLAT_WN32__ seul
@@ -522,6 +530,29 @@ WaveTableEntry * CSfxManager::GetWaveTableIndex( uint32 checksum )
 		if( checksum == WaveTable[i + PERM_WAVE_TABLE_MAX_ENTRIES].checksum )
 			return &WaveTable[i + PERM_WAVE_TABLE_MAX_ENTRIES];
 	}
+#ifdef THUG_DESKTOP
+	// a THPS3 sound THUG doesn't have: loaded the first time it's played
+	{
+		static bool s_dedans = false;
+		static uint32 s_rate[64];
+		static int s_nrate = 0;
+		bool rate = false;
+		for( int i = 0; i < s_nrate; ++i ) if( s_rate[i] == checksum ) rate = true;
+		if( !s_dedans && checksum && !rate )
+		{
+			const char *p = desktop_th3_sfx_path( checksum );
+			if( p )
+			{
+				s_dedans = true;
+				const bool ok = LoadSound( p );
+				s_dedans = false;
+				VLOG( "SND", "THPS3 sound %s %s", p + 1, ok ? "loaded" : "failed" );
+				if( ok ) return GetWaveTableIndex( checksum );
+				if( s_nrate < 64 ) s_rate[s_nrate++] = checksum;	// not tried again
+			}
+		}
+	}
+#endif
 
 	// Not found.
 	return NULL;	
@@ -892,6 +923,15 @@ bool CSfxManager::LoadSound( const char *sfxName,  int flags, float dropoff, flo
 	}
 	
 	uint32			checksum	= Script::GenerateCRC( pNameMinusPath );
+#ifdef THUG_DESKTOP
+	// "@path\name.wav" (a THPS3 sound): named name, as its scripts play it
+	if( sfxName[0] == '@' && stringLength > 4 && !strcmp( sfxName + stringLength - 4, ".wav" ))
+	{
+		char nom[128];
+		snprintf( nom, sizeof( nom ), "%.*s", (int)( strlen( pNameMinusPath ) - 4 ), pNameMinusPath );
+		checksum = Script::GenerateCRC( nom );
+	}
+#endif
 	WaveTableEntry	*pWaveEntry	= NULL;
 	
 	// See if the sound is already loaded.
@@ -1037,7 +1077,7 @@ uint32 CSfxManager::PlaySound( uint32 checksum, sVolume *p_vol, float pitch, uin
 		}
 		++e->count;
 		if(( e->count == 3 ) || (( e->count % 10 ) == 0 ))
-			VLOG( "SND", "REPETE %s (0x%08x) : %d fois depuis %.1f s",
+			VLOG( "SND", "REPEATED %s (0x%08x): %d times in %.1f s",
 				  pSoundName ? pSoundName : Script::FindChecksumName( checksum ),
 				  (unsigned)checksum, e->count, (float)( t - e->debut ) / 1000.0f );
 	}
@@ -1049,6 +1089,27 @@ uint32 CSfxManager::PlaySound( uint32 checksum, sVolume *p_vol, float pitch, uin
 		Dbg_Message("******** NON-FATAL ERROR: Couldn't find sound %s", Script::FindChecksumName( checksum ));
 		return 0;
 	}
+
+#ifdef THUG_DESKTOP
+	// Demented's Chaos "Sound Salad": a one-shot sound plays another loaded
+	// one-shot instead (the same swap all event long). Looping sounds are
+	// left alone, so nothing gets stuck playing.
+	{
+		const uint32 graine = desktop_son_brut ? 0 : desktop_chaos_son_graine();	// skating sounds stay (Marcus)
+		if( graine && !waveTableIndex->platformWaveInfo.looping )
+		{
+			static int s_ids[PERM_WAVE_TABLE_MAX_ENTRIES + WAVE_TABLE_MAX_ENTRIES];
+			int n = 0;
+			for( int i = 0; i < NumWavesInPermTable; i++ )
+				if( !WaveTable[i].platformWaveInfo.looping ) s_ids[n++] = i;
+			for( int i = 0; i < NumWavesInTable; i++ )
+				if( !WaveTable[i + PERM_WAVE_TABLE_MAX_ENTRIES].platformWaveInfo.looping ) s_ids[n++] = i + PERM_WAVE_TABLE_MAX_ENTRIES;
+			uint32 h = ( checksum ^ graine ) * 0x9E3779B1u;
+			h ^= h >> 15;
+			if( n > 1 ) waveTableIndex = &WaveTable[s_ids[h % (uint32)n]];
+		}
+	}
+#endif
 
 	// Just use checksum if no controlID is set
 	if (controlID == 0)

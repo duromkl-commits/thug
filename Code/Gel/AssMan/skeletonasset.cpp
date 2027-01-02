@@ -48,7 +48,7 @@ int CSkeletonAsset::Load( const char *p_file, bool async_load, bool use_pip, voi
 	if ( !pSkeletonData->Load( fullName, true ) )
 	{
 #ifdef __PLAT_VITA__
-		VLOG( "ASSET", "skeleton: ECHEC de Load('%s')", fullName );
+		VLOG( "ASSET", "skeleton: Load('%s') FAILED", fullName );
 #endif
 		Dbg_MsgAssert( 0,( "File %s doesn't exist.", fullName ));
 		return -1;

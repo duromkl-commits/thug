@@ -52,7 +52,7 @@ void Plat_Init( sint argc, char **argv )
 	// d'acces tres differents.
 	gCD = false;
 
-	VLOG( "CFG", "plateforme declaree : materiel=%d langue=%d territoire=%d",
+	VLOG( "CFG", "platform declared: hardware=%d language=%d territory=%d",
 	      (int)gHardware, (int)gLanguage, (int)gTerritory );
 }
 

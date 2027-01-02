@@ -44,6 +44,11 @@
 #define ENGINE_2D_H			480.0f
 #define ENGINE_2D_Y_MARGIN	16.0f
 
+#ifdef THUG_DESKTOP
+#include <core/crc.h>
+extern "C" unsigned int desktop_rando_hud( void );
+extern "C" void desktop_rando_teinte( unsigned int cle, float *r, float *g, float *b );
+#endif
 #define SCREEN_W	960.0f
 #define SCREEN_H	544.0f
 
@@ -89,7 +94,7 @@ namespace Nx
 {
 
 CVitaSprite::CVitaSprite( CWindow2D *p_window )
-	: CSprite( p_window )
+	: CSprite( p_window ), m_seq( 0 ), m_seq_pri( 0.0f ), m_seq_hidden( true )
 {
 	NxVita::SpriteRegister( this );
 }
@@ -97,6 +102,30 @@ CVitaSprite::CVitaSprite( CWindow2D *p_window )
 CVitaSprite::~CVitaSprite()
 {
 	NxVita::SpriteUnregister( this );
+}
+
+// L'ordre d'inscription XBox : sSprite nait cache, priorite 0, et rejoint la
+// liste quand il devient visible ou change de priorite en etant visible.
+static unsigned s_seq_next = 0;
+
+void CVitaSprite::plat_update_hidden()
+{
+	if( m_hidden != m_seq_hidden )
+	{
+		m_seq_hidden = m_hidden;
+		if( !m_hidden )
+			m_seq = ++s_seq_next;
+	}
+}
+
+void CVitaSprite::plat_update_priority()
+{
+	if( m_priority != m_seq_pri )
+	{
+		m_seq_pri = m_priority;
+		if( !m_seq_hidden )
+			m_seq = ++s_seq_next;
+	}
 }
 
 } // namespace Nx
@@ -126,7 +155,7 @@ bool g_vita_sprite_dump = false;
 
 static void dump_sprite( int i, Nx::CVitaSprite *p, const char *p_sort, unsigned gl_tex )
 {
-	VLOG( "SPR", "#%d pri=%d tex=%u pos=(%.0f,%.0f) taille=%dx%d x(%.2f,%.2f) rgb=%d,%d,%d a=%d : %s",
+	VLOG( "SPR", "#%d pri=%d tex=%u pos=(%.0f,%.0f) size=%dx%d x(%.2f,%.2f) rgb=%d,%d,%d a=%d: %s",
 	      i, (int)p->GetPri(), gl_tex, p->PosX(), p->PosY(), (int)p->W(), (int)p->H(),
 	      p->ScaleX(), p->ScaleY(), (int)p->Color().r, (int)p->Color().g, (int)p->Color().b, (int)p->Color().a, p_sort );
 }
@@ -154,7 +183,13 @@ void RenderSprites2D( float bas, float haut )
 	{
 		Nx::CVitaSprite *p = sp_sprites[i];
 		int j = i - 1;
-		while(( j >= 0 ) && ( sp_sprites[j]->GetPri() > p->GetPri()))
+		// A priorite egale, la liste XBox (NX/sprite.cpp:177) insere un
+		// sprite DEVANT ses egaux : le dernier inscrit est dessine en premier,
+		// donc dessous. Le coche des cases (cree avant la case, meme
+		// z_priority) passait sinon sous la case.
+		while(( j >= 0 ) && (( sp_sprites[j]->GetPri() > p->GetPri())
+		                     || (( sp_sprites[j]->GetPri() == p->GetPri())
+		                         && ( sp_sprites[j]->Seq() < p->Seq()))))
 		{
 			sp_sprites[j + 1] = sp_sprites[j];
 			--j;
@@ -208,7 +243,7 @@ void RenderSprites2D( float bas, float haut )
 	if( haut >= FLT_MAX )
 		g_vita_sprite_dump = false;	// derniere tranche de l'image
 	if( dump && ( bas <= -FLT_MAX ))
-		VLOG( "SPR", "=== %d sprites enregistres ===", s_num );
+		VLOG( "SPR", "=== %d sprites registered ===", s_num );
 
 	for( int i = 0; i < s_num; ++i )
 	{
@@ -225,7 +260,7 @@ void RenderSprites2D( float bas, float haut )
 		Nx::CTexture *p_tex = p->GetTex();
 		if( !p_tex && !g_vita_sprites_sans_tex )
 		{
-			if( dump ) dump_sprite( i, p, "SANS TEXTURE", 0 );
+			if( dump ) dump_sprite( i, p, "NO TEXTURE", 0 );
 			continue;
 		}
 
@@ -236,7 +271,7 @@ void RenderSprites2D( float bas, float haut )
 			continue;
 		}
 		if( dump )
-			dump_sprite( i, p, p_tex ? "dessine" : "dessine SANS TEXTURE (#65)", gl_tex );
+			dump_sprite( i, p, p_tex ? "drawn" : "drawn WITHOUT TEXTURE (#65)", gl_tex );
 
 		float w = (float)p->W() * p->ScaleX();
 		float h = (float)p->H() * p->ScaleY();
@@ -264,6 +299,28 @@ void RenderSprites2D( float bas, float haut )
 		if( cg > 1.0f ) cg = 1.0f;
 		if( cb > 1.0f ) cb = 1.0f;
 		if( ca > 1.0f ) ca = 1.0f;
+#ifdef THUG_DESKTOP
+		// Demented Random Colours on the in-game HUD (not while a menu is up):
+		// every panel piece takes the SAME random hue, so connected pieces
+		// match (Marcus); the balance meter and arrow get their own; the
+		// special bar stays as it is (it flickered); fades and anything near
+		// full screen too. Hues are fixed per chapter, never per colour, so
+		// an animated colour doesn't jump around.
+		if( desktop_rando_hud() && !(( x1 - x0 ) >= 0.8f * SCREEN_W && ( y1 - y0 ) >= 0.8f * SCREEN_H ))
+		{
+			static uint32 s_meter = 0, s_fleche = 0, s_barre = 0, s_special = 0;
+			if( !s_meter )
+			{
+				s_meter = Crc::GenerateCRCFromString( "balancemeter" ); s_fleche = Crc::GenerateCRCFromString( "balancearrow_glow" );
+				s_barre = Crc::GenerateCRCFromString( "specialbar" ); s_special = Crc::GenerateCRCFromString( "special" );
+			}
+			const uint32 t = p_tex ? p_tex->GetChecksum() : 0;
+			if( t == s_meter || t == s_fleche )
+				desktop_rando_teinte( 0x3c6ef372u, &cr, &cg, &cb );
+			else if( t != s_barre && t != s_special )
+				desktop_rando_teinte( 0xbb67ae85u, &cr, &cg, &cb );
+		}
+#endif
 
 		if( !p_tex )
 		{
@@ -350,8 +407,7 @@ void RenderSprites2D( float bas, float haut )
 		{
 			static int s_big = 0;
 			if(( ++s_big % 120 ) == 1 )
-				VLOG( "2D", "PLEIN ECRAN : (%.0f %.0f)-(%.0f %.0f) "
-				            "couleur rgba %.2f %.2f %.2f %.2f tex=%u",
+				VLOG( "2D", "FULL SCREEN: (%.0f %.0f)-(%.0f %.0f) colour rgba %.2f %.2f %.2f %.2f tex=%u",
 				      x0, y0, x1, y1, cr, cg, cb, ca, (unsigned)gl_tex );
 
 			// OUTIL DE DIAGNOSTIC, PAS UN CORRECTIF.
@@ -392,8 +448,7 @@ void RenderSprites2D( float bas, float haut )
 			{
 				static int s_big = 0;
 				if(( s_big++ % 1200 ) < 6 )
-					VLOG( "2D", "FOND tex=%u dims %dx%d scale (%.4f %.4f) "
-					            "pos (%.1f %.1f) ancre (%.1f %.1f)",
+					VLOG( "2D", "BACKGROUND tex=%u dims %dx%d scale (%.4f %.4f) pos (%.1f %.1f) anchor (%.1f %.1f)",
 					      (unsigned)gl_tex, (int)p->W(), (int)p->H(),
 					      p->ScaleX(), p->ScaleY(), p->PosX(), p->PosY(),
 					      p->AnchorX(), p->AnchorY() );
@@ -432,8 +487,7 @@ void RenderSprites2D( float bas, float haut )
 				if( sp_sprites[i]->IsHiddenNow())	++hidden;
 				else if( !sp_sprites[i]->GetTex())	++no_tex;
 			}
-			VLOG( "2D", "sprites : %d inscrits, %d caches, %d sans texture, "
-			            "%d dessines", s_num, hidden, no_tex, drawn );
+			VLOG( "2D", "sprites: %d registered, %d hidden, %d without texture, %d drawn", s_num, hidden, no_tex, drawn );
 		}
 	}
 }

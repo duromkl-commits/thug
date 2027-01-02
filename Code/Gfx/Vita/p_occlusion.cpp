@@ -86,7 +86,7 @@ void OcclusionAjouter( const float *p_verts, unsigned int checksum )
 		if( !s_dit )
 		{
 			s_dit = true;
-			VLOG( "OCC", "!! plus de place pour les quads d'occlusion (%d)",
+			VLOG( "OCC", "!! no room left for occlusion quads (%d)",
 			      MAX_QUADS );
 		}
 		return;
@@ -286,7 +286,7 @@ void OcclusionConstruire( const float *p_cam )
 	{
 		static int s_f = 0;
 		if((( ++s_f ) % 600 ) == 0 )
-			VLOG( "OCC", "occlusion : %d quads connus, %d volumes actifs",
+			VLOG( "OCC", "occlusion: %d known quads, %d active volumes",
 			      s_nb_quads, s_nb_occ );
 	}
 }

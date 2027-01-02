@@ -1020,8 +1020,8 @@ void CParkEditor::Update()
 					if (plein != s_plein_trace)
 					{
 						s_plein_trace = plein;
-						VLOG("PARK", "parc %s : jauge %.3f (memoire %.3f, composants %d/%d, vecteurs %d/%d, pieces DMA %d/%d)",
-						     plein ? "PLEIN" : "non plein", shown_pct, m_pct_resources_used,
+						VLOG("PARK", "park %s: gauge %.3f (memory %.3f, components %d/%d, vectors %d/%d, DMA pieces %d/%d)",
+						     plein ? "FULL" : "not full", shown_pct, m_pct_resources_used,
 						     component_use_est, p_generator->GetResourceSize("max_components"),
 						     vector_use_est, p_generator->GetResourceSize("max_vectors"),
 						     mp_park_manager->GetDMAPieceCount(), p_generator->GetResourceSize("max_dma_pieces"));

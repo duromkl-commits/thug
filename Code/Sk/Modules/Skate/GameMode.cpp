@@ -918,15 +918,15 @@ bool CGameMode::IsWinner( uint32 skater_num )
 bool CGameMode::Reset()
 {
 #ifdef __PLAT_VITA__
-	VLOG( "MODE", "Reset: avant clear_victorycondition_list" );
+	VLOG( "MODE", "Reset: before clear_victorycondition_list" );
 #endif
 	clear_victorycondition_list();
 #ifdef __PLAT_VITA__
-	VLOG( "MODE", "Reset: avant LoadGameType(freeskate)" );
+	VLOG( "MODE", "Reset: before LoadGameType(freeskate)" );
 #endif
 	bool r = LoadGameType( CRCD(0x34861a16,"freeskate") );
 #ifdef __PLAT_VITA__
-	VLOG( "MODE", "Reset: LoadGameType rendu %d", (int)r );
+	VLOG( "MODE", "Reset: LoadGameType returned %d", (int)r );
 #endif
 	return r;
 }
@@ -952,7 +952,7 @@ bool CGameMode::LoadGameType( uint32 gameTypeChecksum )
 	m_ModeDefinition.Clear();
 
 #ifdef __PLAT_VITA__
-	VLOG( "MODE", "LoadGameType: avant GetArray(mode_info)" );
+	VLOG( "MODE", "LoadGameType: before GetArray(mode_info)" );
 #endif
 	Script::CArray* pArray = Script::GetArray( CRCD(0xca5f7ffb,"mode_info"), Script::ASSERT );
 #ifdef __PLAT_VITA__

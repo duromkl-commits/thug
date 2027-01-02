@@ -216,7 +216,7 @@ bool CModelBuilder::CallMemberFunction( uint32 checksum, Script::CStruct* pParam
 		if( s_n < 60 )
 		{
 			++s_n;
-			VLOG( "BUILD", "commande 0x%08x%s", (unsigned)checksum,
+			VLOG( "BUILD", "command 0x%08x%s", (unsigned)checksum,
 			      ( checksum == 0x681a03afu ) ? "  <-- ModelHideGeom" :
 			      (( checksum == 0x53da94f1u ) ? "  (ModelAddGeom)" : "" ));
 		}
@@ -1042,7 +1042,7 @@ bool CModelBuilder::model_run_script( uint32 partChecksum, uint32 targetChecksum
 	{
 		static int s_a = 0;
 		if( s_a++ < 15 )
-			VLOG( "BUILD", "  run_script : AUCUNE structure pour partie 0x%08x",
+			VLOG( "BUILD", "  run_script: NO structure for part 0x%08x",
 			      (unsigned)partChecksum );
 	}
 #endif
@@ -1054,9 +1054,9 @@ bool CModelBuilder::model_run_script( uint32 partChecksum, uint32 targetChecksum
 		{
 			static int s_b = 0;
 			if( s_b++ < 15 )
-				VLOG( "BUILD", "  run_script : partie 0x%08x cible 0x%08x -> script %s",
+				VLOG( "BUILD", "  run_script: part 0x%08x target 0x%08x -> script %s",
 				      (unsigned)partChecksum, (unsigned)targetChecksum,
-				      got ? "TROUVE" : "absent" );
+				      got ? "FOUND" : "missing" );
 		}
 #endif
 		if ( got )

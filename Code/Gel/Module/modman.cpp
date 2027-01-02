@@ -124,7 +124,7 @@ void			Manager::process_modules( const Tsk::Task< Manager >& task )
 		static int s_c = 0;
 		++s_c;
 		if( s_c <= 5 || ( s_c % 200 ) == 0 )
-			VLOG( "MDL", "process_modules (passage %d)", s_c );
+			VLOG( "MDL", "process_modules (pass %d)", s_c );
 	}
 #endif
 	
@@ -174,7 +174,7 @@ void			Manager::process_modules( const Tsk::Task< Manager >& task )
 #endif
 					current->v_start_cb();
 #ifdef __PLAT_VITA__
-					VLOG( "MDL", "<< start_cb module #%d rendu", s_mod );
+					VLOG( "MDL", "<< start_cb module #%d returned", s_mod );
 #endif
 					current->state = Module::vRUNNING;
 					current->command = Module::vNONE;

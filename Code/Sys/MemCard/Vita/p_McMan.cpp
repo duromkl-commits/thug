@@ -189,7 +189,7 @@ bool Card::MakeDirectory( const char *dir_name )
 		SceIoStat st;
 		if(( sceIoGetstat( s_chemin, &st ) < 0 ) || !SCE_S_ISDIR( st.st_mode ))
 		{
-			VLOG( "MC", "creation de '%s' refusee (0x%08x)", s_chemin, r );
+			VLOG( "MC", "creating '%s' refused (0x%08x)", s_chemin, r );
 			return false;
 		}
 	}
@@ -296,7 +296,7 @@ File *Card::Open( const char *filename, int mode, int size )
 		if( flags == SCE_O_RDONLY )
 			return NULL;
 
-		VLOG( "MC", "ouverture de '%s' refusee (0x%08x)", p_chemin, fd );
+		VLOG( "MC", "opening '%s' refused (0x%08x)", p_chemin, fd );
 		m_last_error = 1;
 		return NULL;
 	}

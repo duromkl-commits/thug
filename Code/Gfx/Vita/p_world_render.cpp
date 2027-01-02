@@ -35,7 +35,9 @@ extern "C" void vita_memspy_niveau( void );
 #include <string.h>
 #include <math.h>
 #include <stdint.h>
+#ifndef THUG_DESKTOP
 #include <arm_neon.h>	// teinte de scene (#15)
+#endif
 
 #include "vita_log.h"
 #include "p_NxModel.h"
@@ -705,15 +707,14 @@ void VitaListePlan( float x )
 		if(( p->bb_min[0] > x + 20.0f ) || ( p->bb_max[0] < x - 20.0f ) || p->is_sky )
 			continue;
 		++n;
-		VLOG( "SCN", "plan x=%.0f : #%d actif=%d tex=%u tex2=%u passes=%u blend=%u/%u "
-		             "idx=%d lot=%d/%d boite (%.0f %.0f %.0f)-(%.0f %.0f %.0f)",
+		VLOG( "SCN", "plane x=%.0f: #%d active=%d tex=%u tex2=%u passes=%u blend=%u/%u idx=%d batch=%d/%d box (%.0f %.0f %.0f)-(%.0f %.0f %.0f)",
 		      x, i, p->p_sector_actif ? (int)*p->p_sector_actif : -1,
 		      (unsigned)p->texture, (unsigned)p->texture2, p->num_passes,
 		      p->blend, p->blend2, p->num_indices, (int)p->dans_lot, (int)p->lot_multi,
 		      p->bb_min[0], p->bb_min[1], p->bb_min[2],
 		      p->bb_max[0], p->bb_max[1], p->bb_max[2] );
 	}
-	VLOG( "SCN", "plan x=%.0f : %d maillages", x, n );
+	VLOG( "SCN", "plane x=%.0f: %d meshes", x, n );
 }
 
 // « rfl X Z » : maillages A REFLET a moins de 600 unites de (X, Z), avec
@@ -733,7 +734,7 @@ void VitaListeUVAnimes( void )
 			      0.5f * ( p->bb_min[2] + p->bb_max[2] ), (unsigned)p->uvw, (unsigned)p->texture, p->blend );
 		++n;
 	}
-	VLOG( "UVW", "uvl : %d maillages a UV animes", n );
+	VLOG( "UVW", "uvl: %d meshes with animated UVs", n );
 }
 
 void VitaListeReflets( float x, float z )
@@ -748,10 +749,7 @@ void VitaListeReflets( float x, float z )
 		const float cz = 0.5f * ( p->bb_min[2] + p->bb_max[2] );
 		if(( cx - x ) * ( cx - x ) + ( cz - z ) * ( cz - z ) > 600.0f * 600.0f )
 			continue;
-		VLOG( "ENV", "#%d centre (%.0f %.0f %.0f) env0=%d tex=%u tex2=%u env1=%u passes=%u blend=%u blend2=%u"
-		             " flags0=%08x flags2=%08x tuil0=(%.2f %.2f) tuil1=(%.2f %.2f)"
-		             " c0=(%.2f %.2f %.2f %.2f) c1=(%.2f %.2f %.2f %.2f) nbo=%u cbo_brut=%u lot=%d"
-		             " envx=%u/%u tex_x=%u/%u mat=%08x",
+		VLOG( "ENV", "#%d centre (%.0f %.0f %.0f) env0=%d tex=%u tex2=%u env1=%u passes=%u blend=%u blend2=%u flags0=%08x flags2=%08x tile0=(%.2f %.2f) tile1=(%.2f %.2f) c0=(%.2f %.2f %.2f %.2f) c1=(%.2f %.2f %.2f %.2f) nbo=%u raw_cbo=%u batch=%d envx=%u/%u tex_x=%u/%u mat=%08x",
 		      i, cx, 0.5f * ( p->bb_min[1] + p->bb_max[1] ), cz, (int)p->env0,
 		      (unsigned)p->texture, (unsigned)p->texture2, (unsigned)p->texture_env,
 		      p->num_passes, p->blend, p->blend2, p->mat_flags0, p->mat_flags2,
@@ -762,37 +760,36 @@ void VitaListeReflets( float x, float z )
 		      (unsigned)p->texture_x[0], (unsigned)p->texture_x[1], p->mat_checksum );
 		++n;
 	}
-	VLOG( "ENV", "rfl (%.0f %.0f) : %d maillages a reflet", x, z, n );
+	VLOG( "ENV", "rfl (%.0f %.0f): %d meshes with reflection", x, z, n );
 }
 
 void VitaDumpMeshInfo( int index )
 {
 	if(( index < 0 ) || ( index >= s_num_world ))
 	{
-		VLOG( "SCN", "info : index %d hors bornes (0..%d)", index, s_num_world - 1 );
+		VLOG( "SCN", "info: index %d out of range (0..%d)", index, s_num_world - 1 );
 		return;
 	}
 	const SWorldMesh *p = &sp_world[index];
-	VLOG( "SCN", "--- maillage %d ---", index );
-	VLOG( "SCN", "  texture=%u  uvbo=%u  cbo=%u  indices=%d  ciel=%d",
+	VLOG( "SCN", "--- mesh %d ---", index );
+	VLOG( "SCN", "  texture=%u  uvbo=%u  cbo=%u  indices=%d  sky=%d",
 	      (unsigned)p->texture, (unsigned)p->uvbo, (unsigned)p->cbo,
 	      p->num_indices, (int)p->is_sky );
-	VLOG( "SCN", "  alpha des sommets : min=%d max=%d  (255 = opaque)",
+	VLOG( "SCN", "  vertex alpha: min=%d max=%d  (255 = opaque)",
 	      (int)p->a_min, (int)p->a_max );
-	VLOG( "SCN", "  checksums : texture=0x%08x  couche2=0x%08x",
+	VLOG( "SCN", "  checksums: texture=0x%08x  layer2=0x%08x",
 	      p->tex_checksum, p->tex2_checksum );
-	VLOG( "SCN", "  couche2 : texture=%u uvbo=%u blend=%u",
+	VLOG( "SCN", "  layer2: texture=%u uvbo=%u blend=%u",
 	      (unsigned)p->texture2, (unsigned)p->uvbo2, p->blend2 );
-	VLOG( "SCN", "  materiau : blend=%u passes=%u flags0=0x%08x cutoff=%u "
-	             "sorted=%u draw_order=%.2f",
+	VLOG( "SCN", "  material: blend=%u passes=%u flags0=0x%08x cutoff=%u sorted=%u draw_order=%.2f",
 	      p->blend, p->num_passes, p->mat_flags0, p->alpha_cutoff,
 	      p->mat_sorted, p->draw_order );
-	VLOG( "SCN", "  -> transparent(0x40)=%d   teinte=(%.2f %.2f %.2f)",
+	VLOG( "SCN", "  -> transparent(0x40)=%d   tint=(%.2f %.2f %.2f)",
 	      ( p->mat_flags0 & 0x40 ) ? 1 : 0, p->r, p->g, p->b );
-	VLOG( "SCN", "  reflet : env0=%d texture_env=%u nbo=%u cbo_brut=%u tuilage0=(%.2f %.2f) lot=%d",
+	VLOG( "SCN", "  reflection: env0=%d texture_env=%u nbo=%u raw_cbo=%u tiling0=(%.2f %.2f) batch=%d",
 	      (int)p->env0, (unsigned)p->texture_env, (unsigned)p->nbo, (unsigned)p->cbo_brut,
 	      p->env_tile0[0], p->env_tile0[1], p->lot_idx );
-	VLOG( "SCN", "  boite (%.0f %.0f %.0f)-(%.0f %.0f %.0f)",
+	VLOG( "SCN", "  box (%.0f %.0f %.0f)-(%.0f %.0f %.0f)",
 	      p->bb_min[0], p->bb_min[1], p->bb_min[2],
 	      p->bb_max[0], p->bb_max[1], p->bb_max[2] );
 }
@@ -1108,7 +1105,7 @@ void MondeScenePosee( const void *p_scene )
 	if( s_nb_scenes_monde < MAX_SCENES_MONDE )
 		sp_scenes_monde[s_nb_scenes_monde++] = p_scene;
 	else
-		VLOG( "SCN", "!! plus de place pour suivre les scenes du monde" );
+		VLOG( "SCN", "!! no room left to track world scenes" );
 }
 
 void MondeSceneRetiree( const void *p_scene )
@@ -1121,7 +1118,7 @@ void MondeSceneRetiree( const void *p_scene )
 	sp_scenes_monde[i] = sp_scenes_monde[--s_nb_scenes_monde];
 	if( s_nb_scenes_monde > 0 )
 	{
-		VLOG( "SCN", "scene retiree, %d encore en place : geometrie gardee (%d maillages)",
+		VLOG( "SCN", "scene removed, %d still loaded: geometry kept (%d meshes)",
 		      s_nb_scenes_monde, s_num_world );
 		return;
 	}
@@ -1132,8 +1129,7 @@ void MondeSceneRetiree( const void *p_scene )
 	int tex = 0, dicts = 0;
 	unsigned int texels = 0;
 	CompteTextures( &tex, &texels, &dicts );
-	VLOG( "SCN", "monde vide : %d maillages et %d lots liberes | vitaGL RAM libre %u Ko | VRAM libre %u Ko"
-	             " | restent %d textures (%u Ktexels), %d dictionnaires, %d maillages de modele",
+	VLOG( "SCN", "world empty: %d meshes and %d batches freed | vitaGL free RAM %u KB | free VRAM %u KB | %d textures left (%u Ktexels), %d dictionaries, %d model meshes",
 	      maillages, lots, (unsigned)( vglMemFree( VGL_MEM_RAM ) >> 10 ),
 	      (unsigned)( vglMemFree( VGL_MEM_VRAM ) >> 10 ), tex, texels >> 10, dicts,
 	      Nx::g_vita_meshes_vivants );
@@ -1143,7 +1139,7 @@ void MondeSceneRetiree( const void *p_scene )
 	// newlib apres vidage du monde. Doit revenir au meme niveau a chaque fois.
 	{
 		struct mallinfo mi = mallinfo();
-		VLOG( "MEM", "tas newlib monde vide : utilise %u Ko, libre %u Ko (arena %u Ko)",
+		VLOG( "MEM", "newlib heap, world empty: used %u KB, free %u KB (arena %u KB)",
 		      (unsigned)( mi.uordblks >> 10 ), (unsigned)( mi.fordblks >> 10 ), (unsigned)( mi.arena >> 10 ));
 	}
 }
@@ -1307,8 +1303,7 @@ static void mesurer_potentiel_reel( void )
 		if( run == 1 )
 			++seuls;
 
-		VLOG( "SCN", "fusion REELLE grille %dx%d : %d maillages -> %d lots "
-		             "(%d lots d'un seul maillage), gain x%d.%d",
+		VLOG( "SCN", "REAL merge grid %dx%d: %d meshes -> %d batches (%d single-mesh batches), gain x%d.%d",
 		      n, n, m, lots, seuls,
 		      ( lots ? ( m / lots ) : 0 ),
 		      ( lots ? ((( m * 10 ) / lots ) % 10 ) : 0 ));
@@ -1561,7 +1556,7 @@ static void construire_lots( SVitaSceneGeom *p_geom, int base )
 		if( !sp_pos || !sp_uv || !sp_col || !sp_idx || !sp_map || !sp_gen || !sp_nrm
 		    || !sp_uvp[0] || !sp_uvp[1] || !sp_uvp[2] )
 		{
-			VLOG( "SCN", "!! plus de memoire pour les tampons de fusion" );
+			VLOG( "SCN", "!! out of memory for the merge buffers" );
 			for( int x = 0; x < 3; ++x ) free( sp_uvp[x] );
 			free( sp_pos );  free( sp_uv );  free( sp_col );
 			free( sp_idx );  free( sp_map ); free( sp_gen ); free( sp_nrm );
@@ -1719,7 +1714,7 @@ static void construire_lots( SVitaSceneGeom *p_geom, int base )
 			                               sizeof( SLot ) * ( s_num_lots + 1 ));
 			if( !p_new )
 			{
-				VLOG( "SCN", "!! plus de memoire pour les lots" );
+				VLOG( "SCN", "!! out of memory for the batches" );
 				break;
 			}
 			sp_lots = p_new;
@@ -1860,9 +1855,7 @@ static void construire_lots( SVitaSceneGeom *p_geom, int base )
 			n_bbp += sp_lots[i].num_plages;
 		}
 	}
-	VLOG( "SCN", "lots : %d construits depuis %d maillages, %d triangles, "
-	             "%d plages de secteur ; %d lots a z-bias (zbl %d, #69) ; "
-	             "%d lots de billboards, %d plages (bbl %d, #69)",
+	VLOG( "SCN", "batches: %d built from %d meshes, %d triangles, %d sector ranges; %d z-bias batches (zbl %d, #69); %d billboard batches, %d ranges (bbl %d, #69)",
 	      s_num_lots, ne, tot_i / 3, tot_p, n_zb, s_zbl_applique ? 1 : 0,
 	      n_bb, n_bbp, s_bbl_applique ? 1 : 0 );
 }
@@ -1908,7 +1901,7 @@ void AddSceneToWorld( SVitaSceneGeom *p_geom, Nx::CTexDict *p_tex_dict,
 		                                           cap * sizeof( SWorldMesh ));
 		if( !p_new )
 		{
-			VLOG( "SCN", "!! plus de memoire pour le monde (%d maillages)", cap );
+			VLOG( "SCN", "!! out of memory for the world (%d meshes)", cap );
 			FreeSceneGeometry( p_geom );
 			return;
 		}
@@ -2225,8 +2218,8 @@ void AddSceneToWorld( SVitaSceneGeom *p_geom, Nx::CTexDict *p_tex_dict,
 		{
 			if( t < s_min[k] ) s_min[k] = t;
 			if( t > s_max[k] ) s_max[k] = t;
-			VLOG( "TEX", "%s : texture GL %u  (plages niveau %u-%u, ciel %u-%u)",
-			      is_sky ? "CIEL  " : "niveau", t,
+			VLOG( "TEX", "%s: GL texture %u  (level ranges %u-%u, sky %u-%u)",
+			      is_sky ? "SKY   " : "level", t,
 			      s_min[0], s_max[0], s_min[1], s_max[1] );
 		}
 	}
@@ -2289,7 +2282,7 @@ void AddSceneToWorld( SVitaSceneGeom *p_geom, Nx::CTexDict *p_tex_dict,
 	glBindBuffer( GL_ARRAY_BUFFER, 0 );
 	glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, 0 );
 
-	VLOG( "SCN", "monde : +%d maillages (%d triangles, %d textures), total %d",
+	VLOG( "SCN", "world: +%d meshes (%d triangles, %d textures), total %d",
 	      p_geom->num_meshes, total_tris, textured, s_num_world );
 
 	// AVANT le tri de sp_world (la correspondance avec p_geom doit tenir) et
@@ -2343,21 +2336,21 @@ void AddSceneToWorld( SVitaSceneGeom *p_geom, Nx::CTexDict *p_tex_dict,
 			qsort( sp_ordre_lots, s_num_lots, sizeof( int ), cmp_ordre_lots );
 			s_nb_ordre_lots = s_num_lots;
 		}
-		VLOG( "SHD", "prechargement : %d variantes compilees en %.0f ms",
+		VLOG( "SHD", "preload: %d variants compiled in %.0f ms",
 		      ShaderMateriauNombreVariantes() - avant,
 		      (float)( sceKernelGetProcessTimeWide() - t0 ) / 1000.0f );
 	}
-	VLOG( "SCN", "couleur de materiau : %d maillages teintes sur %d",
+	VLOG( "SCN", "material colour: %d of %d meshes tinted",
 	      s_teints, p_geom->num_meshes );
 	{
 		int zb = 0;
 		for( int i = 0; i < p_geom->num_meshes; ++i )
 			if( p_geom->p_meshes[i].zbias ) ++zb;
-		VLOG( "SCN", "z-bias : %d maillages decalques sur %d (#36 ; en lot si zbl, #69)", zb, p_geom->num_meshes );
+		VLOG( "SCN", "z-bias: %d of %d meshes decal-offset (#36; batched if zbl, #69)", zb, p_geom->num_meshes );
 		int uw = 0;
 		for( int i = 0; i < p_geom->num_meshes; ++i )
 			if( p_geom->p_meshes[i].uvw ) ++uw;
-		VLOG( "SCN", "UV wibble : %d maillages animes sur %d (hors lots, #43)", uw, p_geom->num_meshes );
+		VLOG( "SCN", "UV wibble: %d of %d meshes animated (unbatched, #43)", uw, p_geom->num_meshes );
 		int vw = 0, vs = 0;
 		for( int i = s_num_world - p_geom->num_meshes; i < s_num_world; ++i )
 			if( sp_world[i].p_vcw )
@@ -2365,13 +2358,12 @@ void AddSceneToWorld( SVitaSceneGeom *p_geom, Nx::CTexDict *p_tex_dict,
 				++vw;
 				vs += sp_world[i].p_vcw->num_sommets;
 			}
-		VLOG( "VCW", "vertex color wibble : %d maillages (%d sommets animes) sur %d, "
-		             "hors lots -- %s (vcw 0/1)",
-		      vw, vs, p_geom->num_meshes, g_vita_vcw ? "ACTIF" : "a l'arret" );
+		VLOG( "VCW", "vertex colour wibble: %d meshes (%d vertices animated) of %d, unbatched -- %s (vcw 0/1)",
+		      vw, vs, p_geom->num_meshes, g_vita_vcw ? "ACTIVE" : "off" );
 		int no = 0;
 		for( int i = 0; i < p_geom->num_meshes; ++i )
 			if( p_geom->p_meshes[i].no_ombre ) ++no;
-		VLOG( "OMB", "%d maillages sur %d sans ombre du skater (drapeau 0x400 du .scn)", no, p_geom->num_meshes );
+		VLOG( "OMB", "%d of %d meshes without skater shadow (.scn flag 0x400)", no, p_geom->num_meshes );
 	}
 	s_teints = 0;
 
@@ -2549,6 +2541,20 @@ static void mat_mul( float *out, const float *a, const float *b )
 // "pll X" : plan lointain (#69). XBox : 32000 (NX/render.cpp:1788) ; Vita : 100000.
 float g_vita_plan_loin = 100000.0f;
 
+#ifdef THUG_DESKTOP
+extern "C" void desktop_ssao_projection( float f, float aspect, float znear, float zfar );
+extern "C" void desktop_ssao( void );
+extern "C" void desktop_post( void );
+extern "C" void desktop_portrait_grab( void );
+extern "C" int desktop_mirror_world( void );		// desktop_demented.cpp: Mirror (and Chaos)
+extern "C" float desktop_chaos_fov( void );
+// Portrait camera (desktop_portraits.cpp): while set, the world and the
+// models are drawn from this eye, looking at this point, with this
+// vertical field of view.
+bool  g_desktop_portrait_cam = false;
+float g_desktop_portrait_eye[3], g_desktop_portrait_at[3], g_desktop_portrait_vfov = 16.0f;
+#endif
+
 static void set_projection( float fov_deg, float aspect, float znear, float zfar )
 {
 	float f = 1.0f / tanf( fov_deg * 0.5f * 3.14159265f / 180.0f );
@@ -2560,15 +2566,38 @@ static void set_projection( float fov_deg, float aspect, float znear, float zfar
 	m[10] = ( zfar + znear ) / ( znear - zfar );
 	m[11] = -1.0f;
 	m[14] = ( 2.0f * zfar * znear ) / ( znear - zfar );
+#ifdef THUG_DESKTOP
+	// Demented's Mirror: the world flipped left to right by the projection,
+	// triangle winding flipped with it so culling still keeps the fronts.
+	{
+		const bool miroir = desktop_mirror_world() != 0 && !g_desktop_portrait_cam;
+		if( miroir ) m[0] = -m[0];
+		glFrontFace( miroir ? GL_CW : GL_CCW );
+	}
+#endif
 
 	glMatrixMode( GL_PROJECTION );
 	glLoadMatrixf( m );
+#ifdef THUG_DESKTOP
+	desktop_ssao_projection( f, aspect, znear, zfar );
+#endif
 
 	// Conservee pour le calcul du tronc de vision : la relire depuis GL
 	// couterait une synchronisation, et on la connait deja.
 	memcpy( s_proj, m, sizeof( s_proj ));
 }
 
+
+// The projection's x and y focal terms (m0 is negative in Demented's Mirror),
+// for 3D elements placed at a 2D screen position (Element3d.cpp).
+bool GetProjectionFocal( float *m0, float *m5 )
+{
+	if( s_proj[5] == 0.0f )
+		return false;
+	*m0 = s_proj[0];
+	*m5 = s_proj[5];
+	return true;
+}
 
 bool GetViewMatrix( float out[16] )
 {
@@ -2617,8 +2646,38 @@ bool RefreshViewFromCamera( void )
 	if( !p_cam )
 		return false;
 
-	Mth::Matrix &cm  = p_cam->GetMatrix();
-	Mth::Vector &pos = p_cam->GetPos();
+	Mth::Matrix cm  = p_cam->GetMatrix();
+	Mth::Vector pos = p_cam->GetPos();
+#ifdef THUG_DESKTOP
+	if( g_desktop_portrait_cam )
+	{
+		// Same layout as the game camera: rows right, up, back (the view
+		// looks down -back). Handedness copied from the real camera.
+		Mth::Vector eye( g_desktop_portrait_eye[0], g_desktop_portrait_eye[1], g_desktop_portrait_eye[2] );
+		Mth::Vector at( g_desktop_portrait_at[0], g_desktop_portrait_at[1], g_desktop_portrait_at[2] );
+		Mth::Vector back = eye - at;
+		back[3] = 0.0f;
+		back.Normalize();
+		Mth::Vector haut( 0.0f, 1.0f, 0.0f, 0.0f );
+		Mth::Vector droite = Mth::CrossProduct( haut, back );
+		droite.Normalize();
+		Mth::Vector r0 = cm[0], r1 = cm[1], r2 = cm[2];
+		r0[3] = r1[3] = r2[3] = 0.0f;
+		if( Mth::DotProduct( Mth::CrossProduct( r0, r1 ), r2 ) < 0.0f )
+			droite = -droite;
+		haut = Mth::CrossProduct( back, droite );
+		if( Mth::DotProduct( haut, Mth::Vector( 0.0f, 1.0f, 0.0f, 0.0f )) < 0.0f )
+			haut = -haut;
+		haut.Normalize();
+		for( int c = 0; c < 3; ++c )
+		{
+			cm[0][c] = droite[c];
+			cm[1][c] = haut[c];
+			cm[2][c] = back[c];
+		}
+		pos = eye;
+	}
+#endif
 
 	float v[16];
 	for( int c = 0; c < 3; ++c )
@@ -2825,13 +2884,19 @@ void SetWorldProjection( void )
 		{
 			s_last = v;
 			Gfx::Camera *p_cam = Nx::CViewportManager::sGetActiveCamera( 0 );
-			VLOG( "SCN", "champ : hfov camera %.1f (brut %.1f) aspect %.3f "
-			             "-> vertical %.1f",
+			VLOG( "SCN", "field of view: camera hfov %.1f (raw %.1f) aspect %.3f -> vertical %.1f",
 			      p_cam ? p_cam->GetAdjustedHFOV() : -1.0f,
 			      p_cam ? p_cam->GetHFOV() : -1.0f, aspect, v );
 		}
 	}
-	set_projection( v, aspect, 4.0f, g_vita_plan_loin );
+#ifdef THUG_DESKTOP
+	if( g_desktop_portrait_cam )
+	{
+		set_projection( g_desktop_portrait_vfov, aspect, 4.0f, g_vita_plan_loin );
+		return;
+	}
+#endif
+	set_projection( v * desktop_chaos_fov(), aspect, 4.0f, g_vita_plan_loin );
 }
 
 
@@ -2963,7 +3028,7 @@ static void construire_listes( int rang_ciel, int rang_opaque,
 			                             sizeof( int ) * s_num_world );
 			if( !p_new )
 			{
-				VLOG( "SCN", "!! plus de memoire pour les listes de dessin" );
+				VLOG( "SCN", "!! out of memory for the draw lists" );
 				return;
 			}
 			sp_rang[r] = p_new;
@@ -3180,7 +3245,7 @@ static bool listes_mt_pret( void )
 	                                   0, SCE_KERNEL_CPU_MASK_USER_1 | SCE_KERNEL_CPU_MASK_USER_2, NULL );
 	if(( th < 0 ) || ( sceKernelStartThread( th, 0, NULL ) < 0 ))
 		return false;
-	VLOG( "SCN", "listes de dessin : thread sur les coeurs 1-2" );
+	VLOG( "SCN", "draw lists: thread on cores 1-2" );
 	s_lmt_etat = 1;
 	return true;
 }
@@ -3893,7 +3958,7 @@ void EnregistrerInstance( Nx::CVitaGeom *g )
 	if( s_inst_n < MAX_INSTANCES )
 		sp_inst[s_inst_n++] = g;
 	else
-		VLOG( "SCN", "!! plus de place pour les pieces clonees (%d)", s_inst_n );
+		VLOG( "SCN", "!! no room left for cloned pieces (%d)", s_inst_n );
 }
 
 void OublierInstance( Nx::CVitaGeom *g )
@@ -3990,7 +4055,7 @@ static void dessiner_instances( void )
 			{
 				const float x = p_racine[12], y = p_racine[13], z = p_racine[14];
 				const float cx = mvp[0] * 0 + mvp[12], cy = mvp[13], cw = mvp[15];
-				VLOG( "E3D", "clone %08x : racine T(%.1f %.1f %.1f) echelle %.4f -> clip (%.2f %.2f w %.2f)",
+				VLOG( "E3D", "clone %08x: root T(%.1f %.1f %.1f) scale %.4f -> clip (%.2f %.2f w %.2f)",
 				      cs, x, y, z, ech, cx, cy, cw );
 			}
 		}
@@ -4078,7 +4143,7 @@ static void dessiner_instances( void )
 	static int s_f = 0;
 	if((( ++s_f ) % 300 ) == 0 )
 	{
-		VLOG( "SCN", "pieces clonees : %d instances, %d maillages dessines | ecartes : inactif %d, secteur absent %d, sans racine %d, autre scene %d, sans texture %d (300 images)",
+		VLOG( "SCN", "cloned pieces: %d instances, %d meshes drawn | skipped: inactive %d, sector missing %d, no root %d, other scene %d, no texture %d (300 frames)",
 		      s_inst_n, dessines, s_rej[0], s_rej[1], s_rej[2], s_rej[3], s_rej[4] );
 		for( int k = 0; k < 5; ++k ) s_rej[k] = 0;
 	}
@@ -4269,9 +4334,9 @@ static void ombre_reception( bool translucides = false, int rang_transp = -1, in
 
 	static int s_img[2] = { 0, 0 };
 	if(( ++s_img[translucides ? 1 : 0] % 120 ) == 0 )
-		VLOG( "OMB", "reception%s : %d ombre(s), %d maillages candidats%s, boite (%.0f %.0f %.0f)-(%.0f %.0f %.0f)",
-		      translucides ? " TRANSLUCIDES" : "",
-		      nr, n_total, n_sature ? " (SATURE)" : "",
+		VLOG( "OMB", "receiver%s: %d shadow(s), %d candidate meshes%s, box (%.0f %.0f %.0f)-(%.0f %.0f %.0f)",
+		      translucides ? " TRANSLUCENT" : "",
+		      nr, n_total, n_sature ? " (SATURATED)" : "",
 		      R[0].bmin[0], R[0].bmin[1], R[0].bmin[2], R[0].bmax[0], R[0].bmax[1], R[0].bmax[2] );
 }
 
@@ -4303,7 +4368,11 @@ static bool s_vcw_ecrit = false;		// des couleurs animees sont en place
 
 static inline unsigned char *vcw_donnees( GLuint nom )
 {
+#ifdef THUG_DESKTOP
+	return desktop_buffer_data( nom );
+#else
 	return nom ? *(unsigned char * const *)nom : NULL;
+#endif
 }
 
 // --- Sommets de rendu des secteurs (#5), voir p_world_render.h --------------
@@ -4350,7 +4419,7 @@ SVitaSommets *VitaSommetsCreer( unsigned int cs, int scene )
 		{
 			static int s_tr_max = 0;	// plafonne : rappele a chaque image en edition de rail
 			if( s_tr_max++ < 4 )
-				VLOG( "PARK", "!! sommets %08x : plus de %d maillages", cs, VS_MAX_MAILLAGES );
+				VLOG( "PARK", "!! vertices %08x: more than %d meshes", cs, VS_MAX_MAILLAGES );
 			return NULL;
 		}
 		int k = nm++;
@@ -4375,7 +4444,7 @@ SVitaSommets *VitaSommetsCreer( unsigned int cs, int scene )
 		{
 			static int s_tr_ill = 0;	// plafonne : rappele a chaque image en edition de rail
 			if( s_tr_ill++ < 4 )
-				VLOG( "PARK", "!! sommets %08x : maillage %d illisible (ibo %p, %d sommets)",
+				VLOG( "PARK", "!! vertices %08x: mesh %d unreadable (ibo %p, %d vertices)",
 				      cs, nos[k], (const void *)p_ind, p->num_vertices );
 			for( int j = 0; j <= k; ++j ) free( p_util[j] );
 			return NULL;
@@ -4416,7 +4485,7 @@ SVitaSommets *VitaSommetsCreer( unsigned int cs, int scene )
 		free( p_util[k] );
 	}
 	s->n = r;
-	VLOG( "PARK", "sommets de rendu %08x (scene %d) : %d maillage(s), %d sommets", cs, scene, nm, r );
+	VLOG( "PARK", "render vertices %08x (scene %d): %d mesh(es), %d vertices", cs, scene, nm, r );
 	return s;
 }
 
@@ -4665,12 +4734,12 @@ static void vcw_mettre_a_jour( void )
 	s_us += sceKernelGetProcessTimeWide() - t0;
 	if( restaurer )
 	{
-		VLOG( "VCW", "couleurs d'origine remises (%d sommets)", n_sommets );
+		VLOG( "VCW", "original colours restored (%d vertices)", n_sommets );
 		s_us = 0; s_img = 0;
 	}
 	else if(( ++s_img % 600 ) == 0 )
 	{
-		VLOG( "VCW", "%d sommets animes par image, %.1f us/image (moyenne 600 images)",
+		VLOG( "VCW", "%d vertices animated per frame, %.1f us/frame (average over 600 frames)",
 		      n_sommets, (float)s_us / 600.0f );
 		s_us = 0;
 	}
@@ -4756,7 +4825,7 @@ static void bb_mettre_a_jour( Gfx::Camera *p_cam )
 				}
 				s_bb_liste[s_bb_n++] = i;
 			}
-		VLOG( "SCN", "billboards : %d maillages orientes vers la camera (#2)", s_bb_n );
+		VLOG( "SCN", "billboards: %d meshes facing the camera (#2)", s_bb_n );
 	}
 	if( s_bb_n == 0 )
 		return;
@@ -4772,7 +4841,7 @@ static void bb_mettre_a_jour( Gfx::Camera *p_cam )
 				bb_ecrire_lot( p, p->p_bb->orig );		// #69, « bbl »
 		}
 		s_bb_ecrit = false;
-		VLOG( "SCN", "billboards : positions du fichier remises (%d)", s_bb_n );
+		VLOG( "SCN", "billboards: file positions restored (%d)", s_bb_n );
 		return;
 	}
 	s_bb_ecrit = true;
@@ -4937,6 +5006,7 @@ static void teinter_tampon( GLuint nom, unsigned char **pp_orig, int n_total,
 	const unsigned int f7r = (unsigned int)( f[0] * 128.0f + 0.5f );
 	const unsigned int f7g = (unsigned int)( f[1] * 128.0f + 0.5f );
 	const unsigned int f7b = (unsigned int)( f[2] * 128.0f + 0.5f );
+#ifndef THUG_DESKTOP	// NEON (ARM) ; le PC prend la boucle scalaire
 	if( g_vita_teinte_neon && ( f7r <= 255 ) && ( f7g <= 255 ) && ( f7b <= 255 ))
 	{
 		// Tete scalaire jusqu'a une adresse de destination alignee sur 16.
@@ -4960,6 +5030,7 @@ static void teinter_tampon( GLuint nom, unsigned char **pp_orig, int n_total,
 			vst1q_u8( (uint8_t *)( w + v ), vcombine_u8( lo, hi ));
 		}
 	}
+#endif
 	for( ; v < nombre; ++v )
 		w[v] = teinte_sommet( o + 4 * v, fr, fg, fb );
 }
@@ -5111,7 +5182,7 @@ static bool idx_teinte_a_jour( void )
 	if( file_pendante )
 		for( int j = 0; j < s_idx_teinte_n; ++j )
 			file_teinte_pousser( j );
-	VLOG( "SCN", "teinte de scene : index reconstruit (%d maillages + plages)", s_idx_teinte_n );
+	VLOG( "SCN", "scene tint: index rebuilt (%d meshes + ranges)", s_idx_teinte_n );
 	return true;
 }
 
@@ -5196,8 +5267,8 @@ void TeinterSecteur( unsigned int checksum, const unsigned char rgb[3], bool neu
 	s_teinte_us += sceKernelGetProcessTimeWide() - t0;
 	static int s_n = 0;
 	if( s_n++ < 12 )
-		VLOG( "SCN", "teinte de scene : secteur %08x -> %s %d %d %d (%d maillages, %d plages de lot)",
-		      checksum, neutre ? "neutre" : "teinte", rgb[0], rgb[1], rgb[2], n_m, n_p );
+		VLOG( "SCN", "scene tint: sector %08x -> %s %d %d %d (%d meshes, %d batch ranges)",
+		      checksum, neutre ? "neutral" : "tint", rgb[0], rgb[1], rgb[2], n_m, n_p );
 }
 
 // Une fois par image, au debut de RenderWorld : traite la file d'etalement
@@ -5238,7 +5309,7 @@ void TeinteSceneAvancer( void )
 	s_teinte_sommets = som0;	// compte dans la vague, pas dans le bilan d'image
 	if( !s_file_n )
 	{
-		VLOG( "SCN", "teinte etalee : vague de %d entrees, %d sommets, %d.%d ms en %d images (max %d.%d ms/image, budget %d ms, neon %d)",
+		VLOG( "SCN", "spread tint: wave of %d entries, %d vertices, %d.%d ms over %d frames (max %d.%d ms/frame, budget %d ms, neon %d)",
 		      s_vague_entrees, s_vague_sommets, (int)( s_vague_us / 1000 ), (int)(( s_vague_us / 100 ) % 10 ),
 		      s_vague_images, (int)( s_vague_max_us / 1000 ), (int)(( s_vague_max_us / 100 ) % 10 ),
 		      g_vita_teinte_budget_us / 1000, g_vita_teinte_neon ? 1 : 0 );
@@ -5255,7 +5326,7 @@ void TeinteSceneBilanImage( void )
 	if( !s_teinte_secteurs )
 		return;
 	static const char *const s_mode[4] = { "parcours complet", "index", "index, etale", "index, tout etale" };
-	VLOG( "SCN", "teinte de scene : %d secteurs, %d sommets, %d.%d ms (%s), %d en file",
+	VLOG( "SCN", "scene tint: %d sectors, %d vertices, %d.%d ms (%s), %d queued",
 	      s_teinte_secteurs, s_teinte_sommets, (int)( s_teinte_us / 1000 ),
 	      (int)(( s_teinte_us / 100 ) % 10 ), s_mode[g_vita_teinte_index & 3], s_file_n );
 	s_teinte_secteurs = 0;
@@ -5272,7 +5343,7 @@ void TeinteSceneReappliquer( void )
 	for( int l = 0; l < s_num_lots; ++l )
 		for( int k = 0; k < sp_lots[l].num_plages; ++k )
 			teinte_plage( &sp_lots[l], &sp_lots[l].p_plages[k] );
-	VLOG( "SCN", "teinte de scene : %s", g_vita_teinte_scene ? "OUI" : "non" );
+	VLOG( "SCN", "scene tint: %s", g_vita_teinte_scene ? "YES" : "no" );
 }
 
 // --- Decoupe du poste « monde » (issue #69) ---------------------------------
@@ -5315,10 +5386,7 @@ void VitaMondeFin( void )
 		somme += ms[e];
 		s_mw_acc[e] = 0;
 	}
-	VLOG( "PROF", "monde detail (ms/image) : somme %.2f | vcw %.2f bb %.2f vue+occl %.2f listes %.2f "
-	              "ciel %.2f | lots %.2f serie %.2f passe1 %.2f ombre %.2f | transp %.2f tri %.2f "
-	              "fin %.2f | part.anc %.2f part.nouv %.2f modeles transl. %.2f "
-	              "(rejeu %.2f peau %.2f rigides %.2f) (maj moteur = monde - somme)",
+	VLOG( "PROF", "world detail (ms/frame): sum %.2f | vcw %.2f bb %.2f view+occl %.2f lists %.2f sky %.2f | batches %.2f series %.2f pass1 %.2f shadow %.2f | transp %.2f sort %.2f end %.2f | old part. %.2f new part. %.2f transl. models %.2f (replay %.2f skin %.2f rigid %.2f) (engine update = world - sum)",
 	      somme, ms[MW_VCW], ms[MW_BB], ms[MW_VUE], ms[MW_LISTES], ms[MW_CIEL], ms[MW_LOTS], ms[MW_SERIE],
 	      ms[MW_PASSE1], ms[MW_OMBRE], ms[MW_TRANSP], ms[MW_TRI], ms[MW_FIN],
 	      ms[MW_PART_A], ms[MW_PART_N], ms[MW_REPORTES] + ms[MW_REP_REJEU] + ms[MW_REP_PEAU],
@@ -5391,7 +5459,7 @@ void RenderWorld( void )
 				++n;
 			}
 		++s_world_gen;
-		VLOG( "SCN", "lots a z-bias (zbl) : %s, %d maillages", s_zbl_applique ? "OUI" : "non", n );
+		VLOG( "SCN", "z-bias batches (zbl): %s, %d meshes", s_zbl_applique ? "YES" : "no", n );
 	}
 	// « bbl » change (issue #69) : meme mecanique que « zbl » ci-dessus.
 	if( g_vita_bbl != s_bbl_applique )
@@ -5405,7 +5473,7 @@ void RenderWorld( void )
 				++n;
 			}
 		++s_world_gen;
-		VLOG( "SCN", "lots de billboards (bbl) : %s, %d maillages", s_bbl_applique ? "OUI" : "non", n );
+		VLOG( "SCN", "billboard batches (bbl): %s, %d meshes", s_bbl_applique ? "YES" : "no", n );
 	}
 
 	TeinteSceneAvancer();		// teinte de scene etalee (#15, " tix 2 ")
@@ -5427,8 +5495,7 @@ void RenderWorld( void )
 			if( p_cam )
 			{
 				Mth::Vector &pos = p_cam->GetPos();
-				VLOG( "SCN", "rendu : %d/%d maillages (%d%% rejetes), "
-				             "camera en (%.0f %.0f %.0f)",
+				VLOG( "SCN", "render: %d/%d meshes (%d%% rejected), camera at (%.0f %.0f %.0f)",
 				      s_last_drawn, s_num_world,
 				      s_num_world ? ( 100 - ( s_last_drawn * 100 / s_num_world )) : 0,
 				      pos[0], pos[1], pos[2] );
@@ -5450,13 +5517,12 @@ void RenderWorld( void )
 						if( p_c )
 						{
 							Mth::Vector &cp = p_c->GetPos();
-							VLOG( "SCN", "viewport %d/%d : camera (%.0f %.0f %.0f) "
-							             "hfov %.1f", v, n, cp[0], cp[1], cp[2],
+							VLOG( "SCN", "viewport %d/%d: camera (%.0f %.0f %.0f) hfov %.1f", v, n, cp[0], cp[1], cp[2],
 							      p_c->GetHFOV());
 						}
 						else
 						{
-							VLOG( "SCN", "viewport %d/%d : SANS camera", v, n );
+							VLOG( "SCN", "viewport %d/%d: NO camera", v, n );
 						}
 					}
 				}
@@ -5477,15 +5543,14 @@ void RenderWorld( void )
 							if( sp_world[k].bb_max[c] > mx[c] ) mx[c] = sp_world[k].bb_max[c];
 						}
 					}
-					VLOG( "SCN", "decor : boite (%.0f %.0f %.0f)-(%.0f %.0f %.0f) "
-					             "taille (%.0f %.0f %.0f)",
+					VLOG( "SCN", "scenery: box (%.0f %.0f %.0f)-(%.0f %.0f %.0f) size (%.0f %.0f %.0f)",
 					      mn[0], mn[1], mn[2], mx[0], mx[1], mx[2],
 					      mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2] );
 				}
 			}
 			else
 			{
-				VLOG( "SCN", "rendu : %d maillages, PAS DE CAMERA (vue de repli)",
+				VLOG( "SCN", "render: %d meshes, NO CAMERA (fallback view)",
 				      s_num_world );
 			}
 
@@ -5499,12 +5564,12 @@ void RenderWorld( void )
 			if( p_sk )
 			{
 				const Mth::Vector &sp = p_sk->GetPos();
-				VLOG( "SCN", "skater : PRESENT en (%.0f %.0f %.0f)",
+				VLOG( "SCN", "skater: PRESENT at (%.0f %.0f %.0f)",
 				      sp[0], sp[1], sp[2] );
 			}
 			else
 			{
-				VLOG( "SCN", "skater : ABSENT (module=%p)", (void *)p_skate );
+				VLOG( "SCN", "skater: MISSING (module=%p)", (void *)p_skate );
 			}
 		}
 	}
@@ -5586,9 +5651,13 @@ void RenderWorld( void )
 			}
 			static int s_n = 0;
 			if(( ++s_n % 120 ) == 1 )
-				VLOG( "CAM", "meme frame : ecart orientation %.4f", sqrtf( d ));
+				VLOG( "CAM", "same frame: orientation offset %.4f", sqrtf( d ));
 			memcpy( v, s_view_models, sizeof( v ));
 		}
+#ifdef THUG_DESKTOP
+		else if( g_desktop_portrait_cam && s_cam_models_ok )
+			memcpy( v, s_view_models, sizeof( v ));
+#endif
 
 		glLoadMatrixf( v );
 		memcpy( s_cur_view, v, sizeof( s_cur_view ));
@@ -5601,8 +5670,7 @@ void RenderWorld( void )
 		{
 			static int s_v = 0;
 			if(( ++s_v % 120 ) == 1 )
-				VLOG( "SCN", "vue : X(%.2f %.2f %.2f) Y(%.2f %.2f %.2f) "
-				             "Z(%.2f %.2f %.2f) T(%.0f %.0f %.0f)",
+				VLOG( "SCN", "view: X(%.2f %.2f %.2f) Y(%.2f %.2f %.2f) Z(%.2f %.2f %.2f) T(%.0f %.0f %.0f)",
 				      v[0], v[4], v[8], v[1], v[5], v[9],
 				      v[2], v[6], v[10], v[12], v[13], v[14] );
 		}
@@ -5678,7 +5746,7 @@ void RenderWorld( void )
 		static int s_dits = 0;
 		if( s_dits < 4 )
 		{
-			VLOG( "ORD", "RenderWorld : %d modeles deja dessines cette frame",
+			VLOG( "ORD", "RenderWorld: %d models already drawn this frame",
 			      g_vita_ordre_modeles );
 			++s_dits;
 		}
@@ -5748,7 +5816,7 @@ void RenderWorld( void )
 		s_us_listes += sceKernelGetProcessTimeWide() - t_l0;
 		if(( pass == 0 ) && (( ++s_img_listes % 120 ) == 0 ))
 		{
-			VLOG( "SCN", "listes de dessin : %.2f ms/image pour %d maillages (%d candidats), attente du thread %.2f ms/image",
+			VLOG( "SCN", "draw lists: %.2f ms/frame for %d meshes (%d candidates), thread wait %.2f ms/frame",
 			      (float)s_us_listes / 120000.0f, s_num_world, s_cand_n,
 			      (float)s_us_attente_listes / 120000.0f );
 			s_us_attente_listes = 0;
@@ -5905,8 +5973,7 @@ void RenderWorld( void )
 			static int s_frames = 0;
 			if((( ++s_frames ) % 600 ) == 0 )
 			{
-				VLOG( "SCN", "passe triee : %d maillages, du plus loin "
-				             "(%.0f) au plus pres (%.0f)",
+				VLOG( "SCN", "sorted pass: %d meshes, from farthest (%.0f) to nearest (%.0f)",
 				      s_num_entrees_tri,
 				      s_num_entrees_tri ? s_entrees_tri[0].clef : 0.0f,
 				      s_num_entrees_tri
@@ -6042,12 +6109,10 @@ void RenderWorld( void )
 			s_n_lots  += n_appels_lots;
 			if(( pass == RANG_OPAQUE ) && (( ++s_img_lots % 120 ) == 0 ))
 			{
-				VLOG( "SHD", "lots opaques : %d appels/image, %.2f ms/image, "
-				             "%.1f us/appel (shader %s) | parcourus %d, dans le champ %d, "
-				             "non occultes %d, precalcules %d, plages parcourues %d",
+				VLOG( "SHD", "opaque batches: %d calls/frame, %.2f ms/frame, %.1f us/call (shader %s) | walked %d, in view %d, not occluded %d, precomputed %d, ranges walked %d",
 				      s_n_lots / 120, (float)s_us_lots / 120000.0f,
 				      s_n_lots ? (float)s_us_lots / s_n_lots : 0.0f,
-				      shd_mat ? "materiau" : ( shd ? "decor" : "non" ),
+				      shd_mat ? "material" : ( shd ? "scenery" : "no" ),
 				      s_cpt_lots[0] / 120, s_cpt_lots[1] / 120, s_cpt_lots[2] / 120,
 				      s_cpt_lots[3] / 120, s_cpt_plages / 120 );
 				s_cpt_plages = 0;
@@ -6079,9 +6144,7 @@ void RenderWorld( void )
 				ShaderDecorFin();
 			if(( pass == RANG_OPAQUE ) && ((( ++s_shd_img ) % 120 ) == 0 ))
 			{
-				VLOG( "SHD", "120 images : %d lots par shader, %d en erreur "
-				             "(dernier : texture %u, %d indices, glGetError 0x%x), "
-				             "%d maillages 2 couches par shader materiau",
+				VLOG( "SHD", "120 frames: %d batches by shader, %d with errors (last: texture %u, %d indices, glGetError 0x%x), %d 2-layer meshes by material shader",
 				      s_shd_lots, s_shd_err, s_shd_err_tex, s_shd_err_idx,
 				      s_shd_err_code, s_shd_materiaux );
 				s_shd_lots = s_shd_err = 0;
@@ -6161,8 +6224,7 @@ void RenderWorld( void )
 			s_n_des  += n;
 			if(( ++s_img % 120 ) == 0 )
 			{
-				VLOG( "SHD", "serie materiau : %d dessins/image, dessin %.1f us/dessin, "
-				             "tri %.0f us/image",
+				VLOG( "SHD", "material series: %d draws/frame, draw %.1f us/draw, sort %.0f us/frame",
 				      s_n_des / 120, s_n_des ? (float)s_us_des / s_n_des : 0.0f,
 				      (float)s_us_tri / 120.0f );
 				s_us_tri = s_us_des = 0;
@@ -6516,7 +6578,7 @@ void RenderWorld( void )
 			++s_vus;
 			if( s_dits < 6 )
 			{
-				VLOG( "SCN", "ciel : maillage dessine (texture %u, %d indices)",
+				VLOG( "SCN", "sky: mesh drawn (texture %u, %d indices)",
 				      (unsigned)p->texture, p->num_indices );
 				++s_dits;
 			}
@@ -6759,22 +6821,17 @@ void RenderWorld( void )
 		s_n[pass]  += drawn - drawn_avant;
 		if(( pass == 3 ) && (( ++s_img % 120 ) == 0 ))
 		{
-			VLOG( "SHD", "un par un (ms/image, dessins) : passe0 %.2f/%d  passe1 %.2f/%d  "
-			             "transp %.2f/%d  tri %.2f/%d",
+			VLOG( "SHD", "one by one (ms/frame, draws): pass0 %.2f/%d  pass1 %.2f/%d  transp %.2f/%d  sort %.2f/%d",
 			      s_us[0] / 120000.0f, s_n[0] / 120, s_us[1] / 120000.0f, s_n[1] / 120,
 			      s_us[2] / 120000.0f, s_n[2] / 120, s_us[3] / 120000.0f, s_n[3] / 120 );
-			VLOG( "SHD", "translucides : %d appels de lots, %d maillages seuls "
-			             "(%d hors lot, %d en GXM direct) par image ; %d maillages avec reflet",
+			VLOG( "SHD", "translucents: %d batch calls, %d single meshes (%d unbatched, %d direct GXM) per frame; %d meshes with reflection",
 			      s_appels_lots_transp / 120, s_transp_seuls / 120, s_transp_hors_lot / 120,
 			      s_transp_gxm / 120, s_env_dessines / 120 );
-			VLOG( "SHD", "UV wibble : %d maillages a une couche par image (GXM, #43)",
+			VLOG( "SHD", "UV wibble: %d single-layer meshes per frame (GXM, #43)",
 			      s_uvw_dessines / 120 );
 			// Issue #69 : translucides visibles hors lot, par critere de
 			// construire_lots (non exclusifs) ; variantes et etats GXM.
-			VLOG( "SHD", "translucides hors lot par image : z-bias %.1f (seule raison %.1f) | "
-			             "uvw %.1f | vcw %.1f | billboard %.1f | sans tex/uv/cbo %.1f | "
-			             "reflet 3+ passes %.1f | multi incomplet %.1f | ciel %.1f | autre %.1f "
-			             "| en lot multi (dessines seuls) %.1f",
+			VLOG( "SHD", "unbatched translucents per frame: z-bias %.1f (only reason %.1f) | uvw %.1f | vcw %.1f | billboard %.1f | no tex/uv/cbo %.1f | reflection 3+ passes %.1f | incomplete multi %.1f | sky %.1f | other %.1f | multi batched (drawn alone) %.1f",
 			      s_hl[HL_ZBIAS] / 120.0f, s_hl[HL_ZBIAS_SEUL] / 120.0f, s_hl[HL_UVW] / 120.0f,
 			      s_hl[HL_VCW] / 120.0f, s_hl[HL_BB] / 120.0f, s_hl[HL_SANS] / 120.0f,
 			      s_hl[HL_REFLET] / 120.0f, s_hl[HL_MULTI_INC] / 120.0f, s_hl[HL_CIEL] / 120.0f,
@@ -6784,30 +6841,23 @@ void RenderWorld( void )
 				int nv = 0, nr = 0, ns = 0, npv = 0;
 				ShaderMateriauStats( &nv, &nr, &ns, &npv );
 				const int npv_evit = ShaderMateriauPosesEvitees();		// « vpr », #69
-				VLOG( "SHD", "variantes : %d en table, %.1f recherches/image, %.1f sondes/recherche "
-				             "(vhs %d) | programme de sommets repose %.1f fois/image, "
-				             "reposes evitees %.1f (vpr %d) | "
-				             "changements z-bias %.1f, culling %.1f par image",
+				VLOG( "SHD", "variants: %d in table, %.1f lookups/frame, %.1f probes/lookup (vhs %d) | vertex program set %.1f times/frame, %.1f sets avoided (vpr %d) | z-bias changes %.1f, culling %.1f per frame",
 				      nv, nr / 120.0f, nr ? (float)ns / (float)nr : 0.0f, g_vita_var_hash ? 1 : 0,
 				      npv / 120.0f, npv_evit / 120.0f, g_vita_vpr ? 1 : 0,
 				      s_cpt_zb_chg / 120.0f, s_cpt_cull_chg / 120.0f );
 				s_cpt_zb_chg = s_cpt_cull_chg = 0;
 				// Issue #69 : appels des lots a z-bias (inclus dans les appels
 				// de lots ci-dessus).
-				VLOG( "SHD", "lots a z-bias (zbl %d) : %.1f appels translucides, %.1f opaques par image",
+				VLOG( "SHD", "z-bias batches (zbl %d): %.1f translucent calls, %.1f opaque per frame",
 				      s_zbl_applique ? 1 : 0, s_zbl_appels[1] / 120.0f, s_zbl_appels[0] / 120.0f );
 				s_zbl_appels[0] = s_zbl_appels[1] = 0;
-				VLOG( "SHD", "lots de billboards (bbl %d) : %.1f appels par image",
+				VLOG( "SHD", "billboard batches (bbl %d): %.1f calls per frame",
 				      s_bbl_applique ? 1 : 0, s_bbl_appels / 120.0f );
 				s_bbl_appels = 0;
 			}
 			// Translucides restes sur vitaGL (passes translucide + triee),
 			// par raison -- voir raison_vitagl. Base de « gxt ».
-			VLOG( "SHD", "translucides sur vitaGL par image : 1 couche %.1f (refus GXM %.1f ; "
-			             "z-bias %.1f, vcw %.1f, en lot %.1f, test alpha %.1f, alpha fixe %.1f, "
-			             "iva %.1f) | 2 couches hors GXM %.1f, refus GXM %.1f | sans texture %.1f "
-			             "| sans couleurs %.1f | reflet %.1f | uvw %.1f | debug %.1f "
-			             "| dont passe triee %.1f ; gxt %s : %.1f en GXM",
+			VLOG( "SHD", "translucents on vitaGL per frame: 1 layer %.1f (GXM refused %.1f; z-bias %.1f, vcw %.1f, batched %.1f, alpha test %.1f, fixed alpha %.1f, iva %.1f) | 2 layers off GXM %.1f, GXM refused %.1f | no texture %.1f | no colours %.1f | reflection %.1f | uvw %.1f | debug %.1f | of which sorted pass %.1f; gxt %s: %.1f on GXM",
 			      ( s_rx[RX_1C] + s_rx[RX_1C_REFUS] ) / 120.0f, s_rx[RX_1C_REFUS] / 120.0f,
 			      s_rx_zbias / 120.0f, s_rx_vcw / 120.0f, s_rx_lot / 120.0f,
 			      s_rx_test / 120.0f, s_rx_fixe / 120.0f, s_rx_iva / 120.0f,
@@ -6838,6 +6888,16 @@ void RenderWorld( void )
 	{
 		VitaMondeEtape( MW_OMBRE );
 		ombre_reception( true, RANG_TRANSP, RANG_TRI );
+#ifdef THUG_DESKTOP
+		// Ambient occlusion, then bloom and haze, once the whole world is
+		// down: roads, grass and decals are blended "opaques" drawn in the
+		// translucent passes, and after the opaque pass they missed it.
+		desktop_ssao();
+		// Building portraits: no bloom/haze; the grab comes after the
+		// models' translucent pieces (p_nx.cpp), which some heads are.
+		if( !g_desktop_portrait_cam )
+			desktop_post();
+#endif
 	}
 	if( pass == RANG_CIEL )
 	{

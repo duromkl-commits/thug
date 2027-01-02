@@ -242,8 +242,8 @@ bool CBaseMenu::PassTargetedEvent(Obj::CEvent *pEvent, bool broadcast)
 	if( pEvent->GetType() == Obj::CEvent::TYPE_PAD_UP ||
 	    pEvent->GetType() == Obj::CEvent::TYPE_PAD_DOWN )
 	{
-		VLOG( "MENU", "%s recu par menu 0x%08x : vertical=%d focus=%d pad_ok=%d index=%d/%d id=0x%08x",
-		      pEvent->GetType() == Obj::CEvent::TYPE_PAD_UP ? "HAUT" : "BAS",
+		VLOG( "MENU", "%s received by menu 0x%08x: vertical=%d focus=%d pad_ok=%d index=%d/%d id=0x%08x",
+		      pEvent->GetType() == Obj::CEvent::TYPE_PAD_UP ? "TOP" : "BOTTOM",
 		      (unsigned)m_id, (int)m_is_vertical_menu, (int)m_in_focus,
 		      (int)m_pad_handling_enabled, m_selected_index, CountChildren(),
 		      (unsigned)m_selected_id );
@@ -256,7 +256,7 @@ bool CBaseMenu::PassTargetedEvent(Obj::CEvent *pEvent, bool broadcast)
 		change_selection(-1);
 		pEvent->MarkHandled(m_id);
 #ifdef __PLAT_VITA__
-		VLOG( "MENU", "  -> change_selection(-1) : index=%d id=0x%08x",
+		VLOG( "MENU", "  -> change_selection(-1): index=%d id=0x%08x",
 		      m_selected_index, (unsigned)m_selected_id );
 #endif
 	}
@@ -267,7 +267,7 @@ bool CBaseMenu::PassTargetedEvent(Obj::CEvent *pEvent, bool broadcast)
 		change_selection(1);
 		pEvent->MarkHandled(m_id);
 #ifdef __PLAT_VITA__
-		VLOG( "MENU", "  -> change_selection(+1) : index=%d id=0x%08x",
+		VLOG( "MENU", "  -> change_selection(+1): index=%d id=0x%08x",
 		      m_selected_index, (unsigned)m_selected_id );
 #endif
 	}

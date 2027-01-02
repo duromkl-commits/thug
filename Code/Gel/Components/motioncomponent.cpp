@@ -2251,7 +2251,17 @@ bool CMotionComponent::Rotate( int rotAxis )
 		}
 		else
 		{
+#ifdef THUG_DESKTOP
+			// Toward the target speed either way: imported THAW scripts give
+			// a deceleration with a target speed above the current one
+			// (Foundry's soaker crane), which slowed it the wrong way for ever.
+			if( m_turn_speed[ rotAxis ] < m_turn_speed_target[ rotAxis ] )
+				m_turn_speed[ rotAxis ] += Mth::Abs( friction );
+			else
+				m_turn_speed[ rotAxis ] -= Mth::Abs( friction );
+#else
 			m_turn_speed[ rotAxis ] -= friction;
+#endif
 		}
 	}
 	float cur_turn_dist = m_turn_speed[ rotAxis ] * m_time;

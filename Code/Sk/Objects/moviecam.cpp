@@ -641,7 +641,7 @@ bool CMovieManager::Update()
 			s_vita_movie_debut = now;
 			{
 				Game::CGameMode *p_mode = Mdl::Skate::Instance()->GetGameMode();
-				VLOG( "MOV", "cinematique DEMARRE (mode %s, is_frontend %d)",
+				VLOG( "MOV", "cutscene STARTED (mode %s, is_frontend %d)",
 				      p_mode ? Script::FindChecksumName( p_mode->GetNameChecksum()) : "?",
 				      p_mode ? (int)p_mode->IsFrontEnd() : -1 );
 			}
@@ -704,8 +704,8 @@ bool CMovieManager::Update()
 		{
 			{
 				Game::CGameMode *p_mode = Mdl::Skate::Instance()->GetGameMode();
-				VLOG( "MOV", "cinematique abandonnee (%s) -- mode %s, is_frontend %d",
-				      jamais_demarree ? "jamais demarree" : "trop longue, hors menu",
+				VLOG( "MOV", "cutscene abandoned (%s) -- mode %s, is_frontend %d",
+				      jamais_demarree ? "never started" : "too long, not in the menu",
 				      p_mode ? Script::FindChecksumName( p_mode->GetNameChecksum()) : "?",
 				      p_mode ? (int)p_mode->IsFrontEnd() : -1 );
 			}
@@ -749,8 +749,7 @@ bool CMovieManager::Update()
 		// secondes : c'est ici que ca se decide. Reste a savoir si la
 		// cinematique s'acheve normalement (et que le script devrait en
 		// relancer une) ou si elle se termine trop tot.
-		VLOG( "MOV", "cinematique TERMINEE apres %.1f s -- la main revient a "
-		             "la camera de skate",
+		VLOG( "MOV", "cutscene FINISHED after %.1f s -- control back to the skate camera",
 		      (double)( sceKernelGetProcessTimeWide() - s_vita_movie_debut )
 		      / 1000000.0 );
 		sp_vita_last_movie = NULL;

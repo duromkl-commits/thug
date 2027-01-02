@@ -297,8 +297,7 @@ void CCompositeObject::Update()
 					{
 						static int s_n = 0;
 						if(( ++s_n % 400 ) == 1 )
-							VLOG( "MOVE", "objet 0x%08x deplace de %.2f par "
-							              "composant type 0x%08x",
+							VLOG( "MOVE", "object 0x%08x moved by %.2f by component type 0x%08x",
 							      (unsigned)GetID(), sqrtf( d2 ),
 							      (unsigned)pComponent->GetType() );
 					}
@@ -344,8 +343,7 @@ void CCompositeObject::Update()
 							if(( s_us[j] > 0 ) && (( best < 0 ) || ( s_us[j] > s_us[best] )))
 								best = j;
 						if( best < 0 ) break;
-						VLOG( "PROF", "composant #%d : type 0x%08x -> %.1f ms "
-						              "cumulees en %d appels (~%u vsync)",
+						VLOG( "PROF", "component #%d: type 0x%08x -> %.1f ms total over %d calls (~%u vsync)",
 						      rank + 1, (unsigned)s_type[best],
 						      s_us[best] / 1000.0, s_count[best], images );
 						s_us[best] = 0;
@@ -1033,6 +1031,19 @@ bool 	CCompositeObject::CallMemberFunction( uint32 Checksum, Script::CStruct *pP
 		}
 		p_component = p_component->GetNext();
 	}
+
+#ifdef THUG_DESKTOP
+	// THPS3's animals and crowd stands are static models here
+	// (th3_animals.py): no animation component. Obj_WaitAnimFinished then
+	// returned at once, and THPS3's "begin Obj_CycleAnim ... repeat"
+	// (Skater Island's crowds) looped forever within one frame (hang).
+	// It waits a second, about one THPS3 crowd anim cycle.
+	if ( Checksum == 0xb628a959 && pScript ) // Obj_WaitAnimFinished
+	{
+		pScript->WaitTime( 1000 );
+		return true;
+	}
+#endif
 	
 	return CObject::CallMemberFunction( Checksum, pParams, pScript );
 }

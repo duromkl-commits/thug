@@ -114,6 +114,9 @@ public:
 	void                Uninit( bool propogate = false, int recurse_level = 0 );
     bool                IsLocked();
     void                UnlockGoal();
+#ifdef THUG_DESKTOP
+	void				DesktopTH4Lock( bool lock, bool init );	// Pro Skater 4 career locks (desktop_th4_glue.cpp)
+#endif
     uint32              GetGoalId();
 	uint32              GetRootGoalId();
 	bool				IsEditedGoal();

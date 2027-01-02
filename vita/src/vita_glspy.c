@@ -44,10 +44,10 @@ void vita_glspy_bilan(void)
 		return;
 	s_t0 = t;
 	for (i = 0; i < s_n; ++i)
-		VLOG("GLSPY", "%s phase %d appelant %p : %d fois (5 s)",
+		VLOG("GLSPY", "%s phase %d caller %p: %d times (5 s)",
 		     s_t[i].f, s_t[i].phase, s_t[i].appelant, s_t[i].n);
 	if (s_n)
-		VLOG("GLSPY", "--- %d sites en cours d'image ---", s_n);
+		VLOG("GLSPY", "--- %d call sites mid-frame ---", s_n);
 	s_n = 0;
 }
 
@@ -87,7 +87,7 @@ const void *__wrap_sceShaccCgCompileProgram(const void *o, const void *c, int u)
 	SceUInt64 d = sceKernelGetProcessTimeWide() - t0;
 	static int n = 0;
 	++n;
-	VLOG("GLSPY", "compilation Cg n %d : %.2f ms (phase %d, image ouverte %d)", n, d / 1000.0,
+	VLOG("GLSPY", "Cg compile no. %d: %.2f ms (phase %d, frame open %d)", n, d / 1000.0,
 	     vita_glspy_phase, vita_glspy_ouverte);
 	return r;
 }
@@ -98,6 +98,6 @@ int __wrap_sceGxmShaderPatcherCreateVertexProgram(void *a, void *b, const void *
 	int r = __real_sceGxmShaderPatcherCreateVertexProgram(a, b, c, d, e, f, g);
 	SceUInt64 dd = sceKernelGetProcessTimeWide() - t0;
 	if (dd > 1000)
-		VLOG("GLSPY", "patch programme de sommets : %.2f ms", dd / 1000.0);
+		VLOG("GLSPY", "vertex program patch: %.2f ms", dd / 1000.0);
 	return r;
 }

@@ -89,7 +89,7 @@ void CSpriteElement::SetTexture(uint32 texture_checksum)
 	{
 		static int s_warned = 0;
 		if( s_warned++ < 10 )
-			VLOG( "2D", "texture absente 0x%08x pour un sprite -- ignoree",
+			VLOG( "2D", "texture 0x%08x missing for a sprite -- ignored",
 			      (unsigned)texture_checksum );
 		mp_sprite->SetTexture( NULL );
 		m_object_flags |= CScreenElement::vCHANGED_STATIC_PROPS;
@@ -178,12 +178,11 @@ void CSpriteElement::update()
 				// chargement parce que HideLoadingScreen tourne en boucle
 				// serait un raccourci -- le conteneur, lui, se mesure.
 				uint32 p1 = mp_parent ? mp_parent->GetID() : 0;
-				VLOG( "2D", "rideau : parent 0x%08x, texture 0x%08x",
+				VLOG( "2D", "curtain: parent 0x%08x, texture 0x%08x",
 				      (unsigned)p1, (unsigned)m_texture );
 			}
 			if( s_c % 120 == 1 )
-				VLOG( "2D", "grand element 0x%08x : %.0fx%.0f  alpha_summed=%.3f "
-				            "alpha_local=%d  cache=%d  bloc_maj=%d",
+				VLOG( "2D", "large element 0x%08x: %.0fx%.0f  alpha_summed=%.3f alpha_local=%d  hidden=%d  update_block=%d",
 				      (unsigned)m_id, ew, eh, m_summed_props.alpha,
 				      (int)m_local_props.GetRGBA().a, (int)hidden,
 				      (int)(( m_object_flags & CScreenElement::vDID_SUMMED_POS_CALC )

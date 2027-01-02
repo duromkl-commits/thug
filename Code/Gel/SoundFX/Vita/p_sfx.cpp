@@ -64,7 +64,8 @@ namespace
 struct SVoix
 {
 	const SSonVita	*p_son;
-	unsigned int	 position;		// virgule fixe 16.16 dans le son
+	unsigned long long position;	// virgule fixe 16.16 dans le son ; 64 bits : en 32, un son de plus
+								// de 65536 echantillons (1,5 s) revenait a 0 et ne finissait jamais
 	unsigned int	 pas;			// increment 16.16 par echantillon de sortie
 	int				 vol_g;			// 0..256
 	int				 vol_d;
@@ -150,8 +151,8 @@ static int thread_mixeur( SceSize, void * )
 
 			for( int i = 0; i < GRAIN; ++i )
 			{
-				const unsigned int idx = p_v->position >> 16;
-				if( (int)idx >= p_s->nb_echantillons )
+				const unsigned long long idx = p_v->position >> 16;
+				if( idx >= (unsigned long long)p_s->nb_echantillons )
 				{
 					if( p_v->boucle )
 					{
@@ -207,7 +208,7 @@ void InitSoundFX( CSfxManager * )
 	s_melange = (short *)memalign( 64, GRAIN * SORTIE_CANAUX * sizeof( short ));
 	if( !s_melange )
 	{
-		VLOG( "SFX", "pas d'effets : allocation du tampon impossible" );
+		VLOG( "SFX", "no sound effects: buffer allocation failed" );
 		return;
 	}
 
@@ -217,7 +218,7 @@ void InitSoundFX( CSfxManager * )
 	                              SORTIE_HZ, SCE_AUDIO_OUT_MODE_STEREO );
 	if( s_port < 0 )
 	{
-		VLOG( "SFX", "pas d'effets : port audio refuse (0x%08x)", s_port );
+		VLOG( "SFX", "no sound effects: audio port refused (0x%08x)", s_port );
 		return;
 	}
 
@@ -238,14 +239,14 @@ void InitSoundFX( CSfxManager * )
 		// succes, avec pour seul symptome un silence total.
 		const int r = sceKernelStartThread( s_thread, 0, NULL );
 		if( r < 0 )
-			VLOG( "SFX", "pas d'effets : demarrage refuse (0x%08x)", r );
+			VLOG( "SFX", "no sound effects: start refused (0x%08x)", r );
 	}
 	else
 	{
-		VLOG( "SFX", "pas d'effets : thread refuse (0x%08x)", s_thread );
+		VLOG( "SFX", "no sound effects: thread refused (0x%08x)", s_thread );
 	}
 
-	VLOG( "SFX", "effets prets : %d voix, melange logiciel a %d Hz",
+	VLOG( "SFX", "sound effects ready: %d voices, software mixing at %d Hz",
 	      (int)NUM_VOICES, (int)SORTIE_HZ );
 }
 
@@ -297,6 +298,10 @@ void ArreteThreadSfx( void )
 }
 
 
+#ifdef THUG_DESKTOP
+extern "C" int desktop_full_log( void );
+#endif
+
 bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
                       bool loadPerm )
 {
@@ -311,8 +316,21 @@ bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
 	// sait deja ouvrir de maniere transparente.
 	char chemin[256];
 	snprintf( chemin, sizeof( chemin ), "sounds\\pcm\\%s.pcm", sfxName );
+#ifdef THUG_DESKTOP
+	// "@path": a loose file named from data (Sound Salad's extra pool)
+	if( sfxName[0] == '@' ) snprintf( chemin, sizeof( chemin ), "%s", sfxName + 1 );
+#endif
 
 	void *p_fic = File::Open( chemin, "rb" );
+#ifdef THUG_DESKTOP
+	// Imported THPS4 levels: their sounds are plain 16-bit PCM .wav files the
+	// converter copies loose to sounds/wav (THUG's own .pcm wins if it has one).
+	if( !p_fic )
+	{
+		snprintf( chemin, sizeof( chemin ), "sounds\\wav\\%s.wav", sfxName );
+		p_fic = File::Open( chemin, "rb" );
+	}
+#endif
 	if( !p_fic )
 		return false;
 
@@ -341,7 +359,7 @@ bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
 	if(( memcmp( p_brut, "RIFF", 4 ) != 0 ) ||
 	   ( memcmp( p_brut + 8, "WAVE", 4 ) != 0 ))
 	{
-		VLOG( "SFX", "%s : ce n'est pas un RIFF/WAVE", sfxName );
+		VLOG( "SFX", "%s: not a RIFF/WAVE file", sfxName );
 		free( p_brut );
 		return false;
 	}
@@ -382,9 +400,42 @@ bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
 			++pos;
 	}
 
+#ifdef THUG_DESKTOP
+	// The loop flag as the Xbox reads it: CRiffChunk::Open (Xbox/p_sfx.cpp:373)
+	// steps chunk to chunk WITHOUT the RIFF word padding. After an odd-sized
+	// chunk it is lost and never finds 'smpl', so on the Xbox those sounds play
+	// once. Reading the padding found their 'smpl' and looped them forever
+	// (FallWater repeating after a fall into water).
+	{
+		bool boucle_xbox = false;
+		int p = 12;
+		while( p + 8 <= taille )
+		{
+			unsigned int t;
+			memcpy( &t, p_brut + p + 4, 4 );
+			if( memcmp( p_brut + p, "smpl", 4 ) == 0 )
+			{
+				if( p + 8 + 32 <= taille )
+				{
+					unsigned int n;
+					memcpy( &n, p_brut + p + 8 + 28, 4 );
+					boucle_xbox = ( n > 0 );
+				}
+				break;
+			}
+			if( t > (unsigned int)taille )
+				break;
+			p += 8 + (int)t;
+		}
+		if( boucle != boucle_xbox )
+			VLOG( "SFX", "%s : loop %d -> %d (Xbox chunk walk)", sfxName, (int)boucle, (int)boucle_xbox );
+		boucle = boucle_xbox;
+	}
+#endif
+
 	if(( off_fmt < 0 ) || ( off_data < 0 ))
 	{
-		VLOG( "SFX", "%s : bloc fmt ou data introuvable", sfxName );
+		VLOG( "SFX", "%s: fmt or data block not found", sfxName );
 		free( p_brut );
 		return false;
 	}
@@ -395,9 +446,44 @@ bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
 	memcpy( &hz, p_brut + off_fmt + 4, 4 );
 	const int    block  = (int)( p_brut[off_fmt + 12] | ( p_brut[off_fmt + 13] << 8 ));
 
+#ifdef THUG_DESKTOP
+	// 16-bit PCM (THPS4's .wav): keep the first channel, as below.
+	if(( tag == 0x0001 ) && ( canaux >= 1 ) && ( block == 2 * canaux ))
+	{
+		if( taille_data > ( taille - off_data ))
+			taille_data = taille - off_data;
+		const int n = taille_data / block;
+		short *p_pcm = ( n > 0 ) ? (short *)malloc( n * sizeof( short )) : NULL;
+		SSonVita *p_son = p_pcm ? (SSonVita *)malloc( sizeof( SSonVita )) : NULL;
+		if( !p_son )
+		{
+			free( p_pcm );
+			free( p_brut );
+			return false;
+		}
+		for( int i = 0; i < n; ++i )
+			memcpy( &p_pcm[i], p_brut + off_data + i * block, 2 );
+		free( p_brut );
+		p_son->p_echantillons  = p_pcm;
+		p_son->nb_echantillons = n;
+		p_son->hz              = hz;
+		p_son->boucle          = boucle;
+		const char *b = sfxName;
+		for( const char *q = sfxName; *q; ++q )
+			if(( *q == '\\' ) || ( *q == '/' ))
+				b = q + 1;
+		strncpy( p_son->nom, b, sizeof( p_son->nom ) - 1 );
+		p_son->nom[sizeof( p_son->nom ) - 1] = 0;
+		pInfo->p_sound_data = p_son;
+		pInfo->looping      = boucle;
+		pInfo->permanent    = loadPerm;
+		return true;
+	}
+#endif
+
 	if(( tag != 0x0069 ) || ( canaux < 1 ) || ( block < 8 ))
 	{
-		VLOG( "SFX", "%s : format 0x%04x non gere", sfxName, tag );
+		VLOG( "SFX", "%s: format 0x%04x not supported", sfxName, tag );
 		free( p_brut );
 		return false;
 	}
@@ -427,7 +513,7 @@ bool LoadSoundPlease( const char *sfxName, uint32, PlatformWaveInfo *pInfo,
 	// inattendu deborderait ce tampon et corromprait la pile.
 	if(( epb * canaux ) > 256 )
 	{
-		VLOG( "SFX", "%s : bloc de %d echantillons, trop grand", sfxName,
+		VLOG( "SFX", "%s: block of %d samples, too big", sfxName,
 		      epb * canaux );
 		free( p_brut );
 		return false;
@@ -496,6 +582,17 @@ int PlaySoundPlease( PlatformWaveInfo *pInfo, sVolume *p_vol, float pitch )
 	p_v->boucle   = pInfo->looping;
 	p_v->t_debut  = sceKernelGetProcessTimeWide();
 	p_v->signalee = false;
+#ifdef THUG_DESKTOP
+	// Every voice start, with full_log: tells a sound replayed by the engine
+	// from one looping in the mixer (College's repeating break sound).
+	if( desktop_full_log())
+	{
+		static int s_n = 0;
+		if( s_n++ < 3000 )
+			VLOG( "SND", "voice %d: '%s'%s, %d samples at %d Hz", v, p_v->p_son->nom,
+			      p_v->boucle ? " LOOPING" : "", p_v->p_son->nb_echantillons, p_v->p_son->hz );
+	}
+#endif
 
 	// Un seul pas porte le reechantillonnage ET le pitch : le son est a
 	// 44100 Hz, la sortie a 48000, et le jeu exprime le pitch en pourcentage.
@@ -565,7 +662,22 @@ void StopAllSoundFX( void )
 
 void PauseSoundsPlease( void )
 {
+#ifdef THUG_DESKTOP
+	// Xbox (p_sfx.cpp:1040) only turns playing voices down to silence: the
+	// skater's rolling loop and car engine loops keep their voice, and the
+	// engine's per-frame volume updates bring them back after unpausing.
+	// Stopping them left those loops dead (silent until re-triggered).
+	verrouille();
+	for( int i = 0; i < NUM_VOICES; ++i )
+		if( s_voix[i].active )
+		{
+			s_voix[i].vol_g = 0;
+			s_voix[i].vol_d = 0;
+		}
+	deverrouille();
+#else
 	StopAllSoundFX();
+#endif
 }
 
 
@@ -575,7 +687,7 @@ void SetVolumePlease( float volumeLevel )
 	if( v < 0 )		v = 0;
 	if( v > 256 )	v = 256;
 	if(( v == 0 ) && ( s_volume_global != 0 ))
-		VLOG( "SFX", "volume global mis a ZERO par le moteur" );
+		VLOG( "SFX", "master volume set to ZERO by the engine" );
 	s_volume_global = v;
 }
 
@@ -606,7 +718,7 @@ void PerFrameUpdate( void )
 				if( !s_voix[i].signalee && ( t - s_voix[i].t_debut > 20000000ULL ))
 				{
 					s_voix[i].signalee = true;
-					VLOG( "SND", "voix %d en boucle depuis %d s : '%s' (volumes %d/%d)",
+					VLOG( "SND", "voice %d looping for %d s: '%s' (volumes %d/%d)",
 					      i, (int)(( t - s_voix[i].t_debut ) / 1000000ULL ),
 					      s_voix[i].p_son ? s_voix[i].p_son->nom : "?",
 					      s_voix[i].vol_g, s_voix[i].vol_d );
@@ -616,7 +728,7 @@ void PerFrameUpdate( void )
 	if(( actives * 1000 + boucles ) != s_dernier )
 	{
 		s_dernier = actives * 1000 + boucles;
-		VLOG( "SND", "voix actives %d dont %d en boucle", actives, boucles );
+		VLOG( "SND", "active voices %d, of which %d looping", actives, boucles );
 	}
 }
 
@@ -628,13 +740,13 @@ void VitaListeVoix( void )
 		if( s_voix[i].active )
 		{
 			++n;
-			VLOG( "SND", "  voix %d : '%s'%s, volumes %d/%d, depuis %.1f s", i,
+			VLOG( "SND", "  voice %d: '%s'%s, volumes %d/%d, for %.1f s", i,
 			      s_voix[i].p_son ? s_voix[i].p_son->nom : "?",
-			      s_voix[i].boucle ? " EN BOUCLE" : "",
+			      s_voix[i].boucle ? " LOOPING" : "",
 			      s_voix[i].vol_g, s_voix[i].vol_d,
 			      (float)( t - s_voix[i].t_debut ) / 1000000.0f );
 		}
-	VLOG( "SND", "voix actives : %d", n );
+	VLOG( "SND", "active voices: %d", n );
 }
 
 // Le moteur s'en sert pour decider s'il peut charger d'autres sons. La Vita

@@ -123,7 +123,7 @@ void vita_memspy_niveau(void)
 	for (i = 0; i < na; ++i)
 		for (j = i + 1; j < na; ++j)
 			if (agg[j].octets > agg[i].octets) { SAgg t = agg[i]; agg[i] = agg[j]; agg[j] = t; }
-	VLOG("FUITE", "vidage %u : %u Ko alloues il y a 2 niveaux ou plus (hors demarrage) et toujours vivants", s_gen - 1, total >> 10);
+	VLOG("FUITE", "dump %u: %u KB allocated 2 or more levels ago (outside startup) and still alive", s_gen - 1, total >> 10);
 	for (i = 0; i < na && i < 15; ++i)
-		VLOG("FUITE", "  %p : %u Ko en %u blocs", agg[i].appelant, agg[i].octets >> 10, agg[i].n);
+		VLOG("FUITE", "  %p: %u KB in %u blocks", agg[i].appelant, agg[i].octets >> 10, agg[i].n);
 }

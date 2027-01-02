@@ -196,7 +196,7 @@ void		List::Process( bool time, uint mask )
 						s_sum += dt;
 						if( ++s_calls >= 20000 )
 						{
-							VLOG( "PROF", "taches : %d appels, %.1f ms cumulees, %d taches distinctes, repere vita_log_printf=%p",
+							VLOG( "PROF", "tasks: %d calls, %.1f ms total, %d distinct tasks, marker vita_log_printf=%p",
 							      s_calls, s_sum / 1000.0, s_ntab, (void *)&vita_log_printf );
 							for( int r = 0; r < 8; ++r )
 							{
@@ -206,7 +206,7 @@ void		List::Process( bool time, uint mask )
 										best = j;
 								if(( best < 0 ) || ( s_tab[best].n < 0 ))
 									break;
-								VLOG( "PROF", "  tache %p : %.1f ms (%.1f%%), %d appels",
+								VLOG( "PROF", "  task %p: %.1f ms (%.1f%%), %d calls",
 								      s_tab[best].code, s_tab[best].us / 1000.0,
 								      s_sum ? 100.0 * s_tab[best].us / s_sum : 0.0,
 								      s_tab[best].n );

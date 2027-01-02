@@ -69,7 +69,7 @@ static void write_bmp( const char *p_path, const unsigned char *p_rgba )
 	SceUID fd = sceIoOpen( p_path, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777 );
 	if( fd < 0 )
 	{
-		VLOG( "SHOT", "!! ouverture impossible : %s", p_path );
+		VLOG( "SHOT", "!! cannot open: %s", p_path );
 		return;
 	}
 	sceIoWrite( fd, hdr, sizeof( hdr ));
@@ -128,7 +128,7 @@ void MaybeGrabScreenshot( void )
 	unsigned char *p_pixels = (unsigned char *)malloc( SHOT_W * SHOT_H * 4 );
 	if( !p_pixels )
 	{
-		VLOG( "SHOT", "!! pas de memoire pour la capture" );
+		VLOG( "SHOT", "!! no memory for the capture" );
 		return;
 	}
 

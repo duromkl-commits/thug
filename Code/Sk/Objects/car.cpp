@@ -548,7 +548,7 @@ void CCar::DoGameLogic()
 		static int s_dits = 0;
 		if( s_dits < 5 )
 		{
-			VLOG( "VEH", "CCar::Update : should_animate=%d squelette=%p",
+			VLOG( "VEH", "CCar::Update: should_animate=%d skeleton=%p",
 			      (int)GetSuspendComponent()->should_animate(),
 			      (void *)this->GetSkeleton() );
 			++s_dits;

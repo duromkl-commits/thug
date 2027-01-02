@@ -74,7 +74,7 @@ void CheckForPossibleInfiniteLoops(uint32 scriptName, uint8 *p_token, const char
 	Script::CArray *p_blocking_functions=Script::GetArray(CRCD(0x215d13b9,"BlockingFunctions"));
 	
 			
-	while (*p_token!=ESCRIPTTOKEN_KEYWORD_ENDSCRIPT) 
+	while (*p_token!=ESCRIPTTOKEN_KEYWORD_ENDSCRIPT && *p_token!=ESCRIPTTOKEN_ENDOFFILE) 
 	{
 		switch (*p_token)
 		{
@@ -1445,7 +1445,7 @@ void PreProcessScript(uint8 *p_token)
 	// Skip over the default params
 	p_token=SkipToStartOfNextLine(p_token);
 	
-	while (*p_token!=ESCRIPTTOKEN_KEYWORD_ENDSCRIPT) 
+	while (*p_token!=ESCRIPTTOKEN_KEYWORD_ENDSCRIPT && *p_token!=ESCRIPTTOKEN_ENDOFFILE) 
 	{
 		switch (*p_token)
 		{
@@ -1855,7 +1855,7 @@ uint8 *SkipOverScript(uint8 *p_token)
 {
 	Dbg_MsgAssert(p_token,("NULL p_token"));
 	
-	while (*p_token!=ESCRIPTTOKEN_KEYWORD_ENDSCRIPT) 
+	while (*p_token!=ESCRIPTTOKEN_KEYWORD_ENDSCRIPT && *p_token!=ESCRIPTTOKEN_ENDOFFILE) 
 	{
 		p_token=SkipToken(p_token);
 	}	
@@ -2998,6 +2998,9 @@ uint8 *SkipToStartOfNextLine(uint8 *p_token)
 	
 	while (true)
 	{
+		// Imported (ReTHAWed) scripts can leave brackets unbalanced from the
+		// point of view of FindReferences; never run past the end of the script.
+		if (*p_token==ESCRIPTTOKEN_ENDOFFILE || *p_token==ESCRIPTTOKEN_KEYWORD_ENDSCRIPT) return p_token;
 		if (*p_token==ESCRIPTTOKEN_STARTSTRUCT) ++curly_bracket_count;
 		if (*p_token==ESCRIPTTOKEN_ENDSTRUCT) --curly_bracket_count;
 		Dbg_MsgAssert(curly_bracket_count>=0,("Negative curly_bracket_count ??"));
@@ -3333,7 +3336,7 @@ bool ScriptContainsName(uint8 *p_script, uint32 searchName)
 	//uint32 last_name=0;
 	
 	uint8 *p_token=p_script;
-	while (*p_token!=ESCRIPTTOKEN_KEYWORD_ENDSCRIPT) 
+	while (*p_token!=ESCRIPTTOKEN_KEYWORD_ENDSCRIPT && *p_token!=ESCRIPTTOKEN_ENDOFFILE) 
 	{
 		switch (*p_token)
 		{

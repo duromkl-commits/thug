@@ -217,7 +217,7 @@ void Server::service_handlers( void )
 						strcat( ligne, s_noms[b] );
 					}
 				}
-				VLOG( "INP", "appui: %s (type=%d mode=%d)", ligne,
+				VLOG( "INP", "press: %s (type=%d mode=%d)", ligne,
 				      (int)controller_type, (int)m_device->GetButtonMode());
 			}
 #endif
