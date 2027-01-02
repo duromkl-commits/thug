@@ -76,6 +76,7 @@
 #include <sk/objects/skater.h>
 #include <sk/objects/skatercareer.h>
 #include <sk/objects/skaterprofile.h>
+#include <sk/objects/playerprofilemanager.h>
 #include <sk/scripting/nodearray.h>
 #include <sys/timer.h>
 #include <sys/mem/memman.h>
@@ -416,6 +417,170 @@ static int   s_cimages = 0;			// frames in this phase (never stuck)
 
 static bool comp( void ) { return s_niv >= 0 && s_tab[s_niv].comp; }
 
+// ---- THPS1's competitions (PS1 SLUS_008.60, traced 2027-01-02; notes:
+// /mnt/project-files/thps1/comp-rules.md). Not THUG's CCompetition: THPS1
+// had 10 pros, a points-to-score curve of its own per level and opponents
+// that never skate (fixed tiers). Scores in tenths, 99.9 at most.
+//   comp start 0x800740b4, player's judges 0x80074350, opponents 0x80074b94,
+//   standings 0x80074d10. Level table 0x800a5398 words 6-8 = A/B/C points.
+
+enum { TH1_PROS = 10, TH1_JUGES = 5, TH1_MANCHES = 3 };
+
+// the PS1 skater table (0x800a4528), in its order
+static const char *s_th1_pros[TH1_PROS] = { "Tony Hawk", "Bob Burnquist", "Geoff Rowley", "Bucky Lasek", "Chad Muska",
+	"Kareem Campbell", "Andrew Reynolds", "Rune Glifberg", "Jamie Thomas", "Elissa Steamer" };
+
+struct Comp1 { int a, b, c; int g0, g1, g2, g3, bas; };		// level words 6-8; gp+0xf40..0xf48
+static const Comp1 *c1_params( int niv1 )
+{
+	// Roswell (PS1 level 8) gets its own judge set at comp start, every other comp the first
+	static const Comp1 chi = { 15000, 10000,  5000, 975, 920, 870, 820, 520 };
+	static const Comp1 bur = { 25000, 20000, 15000, 975, 920, 870, 820, 520 };
+	static const Comp1 ros = { 35000, 30000, 25000, 975, 935, 910, 860, 770 };
+	return niv1 == 3 ? &chi : niv1 == 6 ? &bur : niv1 == 8 ? &ros : NULL;
+}
+
+struct Cp1
+{
+	const Comp1 *p;
+	int   moi;						// the player's slot (0-9)
+	std::string noms[TH1_PROS];
+	int   rang[TH1_PROS];			// opponents' tier 0-8 (shuffled), player 0xff
+	int   fav[TH1_JUGES], bonus[TH1_JUGES], hai[TH1_JUGES], malus[TH1_JUGES];
+	int   manche[TH1_PROS][TH1_MANCHES];	// heat scores, tenths
+	int   juges[TH1_JUGES];			// the player's judges this heat
+	int   haut, bas;				// judge dropped high / low
+	int   faites;					// heats judged
+	int   bails;					// bails in the heat on
+	int   ordre[TH1_PROS];			// standings, best first
+};
+static Cp1 s_c1;
+
+static int c1_rnd( int n ) { return n > 0 ? Mth::Rnd( n ) : 0; }	// the exe's rand()%n (0x8004794c)
+
+// the board as it stands: the 2 best heats summed (after heat 1, heat 1)
+static int c1_total( int i )
+{
+	const int *h = s_c1.manche[i];
+	if( s_c1.faites <= 1 ) return h[0];
+	if( h[0] < h[1] && h[0] < h[2] ) return h[1] + h[2];
+	if( h[1] < h[0] && h[1] < h[2] ) return h[0] + h[2];
+	return h[0] + h[1];
+}
+
+static void c1_classe( void )
+{
+	for( int i = 0; i < TH1_PROS; ++i ) s_c1.ordre[i] = i;
+	for( int i = 1; i < TH1_PROS; ++i )		// insertion sort, ties keep their order (as the exe)
+		for( int k = i; k > 0 && c1_total( s_c1.ordre[k] ) > c1_total( s_c1.ordre[k - 1] ); --k )
+		{ int t = s_c1.ordre[k]; s_c1.ordre[k] = s_c1.ordre[k - 1]; s_c1.ordre[k - 1] = t; }
+}
+
+static int c1_place( void )
+{
+	for( int i = 0; i < TH1_PROS; ++i ) if( s_c1.ordre[i] == s_c1.moi ) return i + 1;
+	return TH1_PROS;
+}
+
+// comp start: the field, the judges' likes, the opponents' tiers
+static bool c1_debut( int niv1, const char *nom )
+{
+	memset( s_c1.rang, 0, sizeof( s_c1.rang ));
+	s_c1.p = c1_params( niv1 );
+	if( !s_c1.p ) return false;
+	// the player skates in their own pro's slot; anyone else (Officer Dick in
+	// THPS1, here every non-THPS1 skater) takes a random pro's
+	s_c1.moi = -1;
+	for( int i = 0; i < TH1_PROS; ++i )
+	{
+		s_c1.noms[i] = s_th1_pros[i];
+		if( nom && !strcasecmp( nom, s_th1_pros[i] )) s_c1.moi = i;
+	}
+	if( s_c1.moi < 0 ) s_c1.moi = c1_rnd( TH1_PROS );
+	if( nom && *nom ) s_c1.noms[s_c1.moi] = nom;
+	for( int j = 0; j < TH1_JUGES; ++j )
+	{
+		s_c1.fav[j] = c1_rnd( 10 ); s_c1.hai[j] = c1_rnd( 10 );
+		s_c1.bonus[j] = c1_rnd( 30 ); s_c1.malus[j] = c1_rnd( 30 );
+	}
+	// ranks: a shuffle of 0-9 with the 9 dealt to the player's slot swapped out
+	int r[TH1_PROS];
+	for( int i = 0; i < TH1_PROS; ++i ) r[i] = -1;
+	for( int k = 0; k < TH1_PROS; ++k )
+	{
+		int n = c1_rnd( TH1_PROS - k ), i = -1;
+		while( n >= 0 ) { ++i; if( r[i] < 0 ) --n; }
+		r[i] = k;
+	}
+	for( int i = 0; i < TH1_PROS; ++i ) if( r[i] == 9 ) r[i] = r[s_c1.moi];
+	r[s_c1.moi] = 0xff;
+	for( int i = 0; i < TH1_PROS; ++i ) s_c1.rang[i] = r[i];
+	memset( s_c1.manche, 0, sizeof( s_c1.manche ));
+	s_c1.faites = 0;
+	s_c1.bails = 0;
+	c1_classe();
+	return true;
+}
+
+// one judge's score for s points (tenths): the curve, then bails, a wobble
+// and the judge's likes (0x800743c0..0x80074610)
+static int c1_juge( int j, int s )
+{
+	const Comp1 &p = *s_c1.p;
+	int v;
+	if( s > 2 * p.a )      v = p.g0 + (int)((int64)( 1000 - p.g0 ) * ( s - 2 * p.a ) / ( 3 * p.a ));
+	else if( s > p.a )     v = p.g1 + ( p.g0 - p.g1 ) * (int64)( s - p.a ) / p.a;
+	else if( s > p.b )     v = p.g2 + ( p.g1 - p.g2 ) * (int64)( s - p.b ) / ( p.a - p.b );
+	else if( s > p.c )     v = p.g3 + ( p.g2 - p.g3 ) * (int64)( s - p.c ) / ( p.b - p.c );
+	else                   v = 300 + ( p.g3 - 300 ) * (int64)s / p.c;
+	int b = s_c1.bails * ( c1_rnd( 15 ) + 10 );
+	if( b > 300 ) b = 300;
+	v = v > b ? v - b : 0;
+	v -= c1_rnd( 8 );
+	if( s_c1.fav[j] == s_c1.moi ) v += s_c1.bonus[j];
+	if( s_c1.hai[j] == s_c1.moi && v > s_c1.malus[j] ) v -= s_c1.malus[j];
+	if( v < 0 ) v = 0;
+	if( v >= 1000 ) v = 999;
+	if( s == 0 ) v = 0;
+	return v;
+}
+
+// a heat judged: the player's 5 judges (high + low dropped, the middle 3
+// averaged) and every opponent's heat (0x80074b94)
+static void c1_manche( int s )
+{
+	if( s_c1.faites >= TH1_MANCHES ) return;
+	const Comp1 &p = *s_c1.p;
+	const int h = s_c1.faites;
+	for( int j = 0; j < TH1_JUGES; ++j ) s_c1.juges[j] = c1_juge( j, s );
+	s_c1.haut = 0;
+	for( int j = 0; j < TH1_JUGES; ++j ) if( s_c1.juges[j] > s_c1.juges[s_c1.haut] ) s_c1.haut = j;
+	s_c1.bas = s_c1.haut ? 0 : 1;
+	for( int j = 0; j < TH1_JUGES; ++j ) if( j != s_c1.haut && s_c1.juges[j] < s_c1.juges[s_c1.bas] ) s_c1.bas = j;
+	int t = 0;
+	for( int j = 0; j < TH1_JUGES; ++j ) if( j != s_c1.haut && j != s_c1.bas ) t += s_c1.juges[j];
+	s_c1.manche[s_c1.moi][h] = t / 3;
+	for( int i = 0; i < TH1_PROS; ++i )
+	{
+		if( i == s_c1.moi ) continue;
+		const int r = s_c1.rang[i];
+		int v = r == 0 ? p.g1 : r == 1 ? p.g2 : r == 2 ? p.g3 : p.bas + c1_rnd( p.g3 - p.bas );
+		v -= c1_rnd( 18 );
+		for( int j = 0; j < TH1_JUGES; ++j )
+		{
+			if( s_c1.fav[j] == i ) v += s_c1.bonus[j];
+			if( s_c1.hai[j] == i ) v -= s_c1.malus[j];
+		}
+		s_c1.manche[i][h] = v < 0 ? 0 : v;
+	}
+	s_c1.faites = h + 1;
+	s_c1.bails = 0;
+	c1_classe();
+}
+
+// a Pro Skater 1 competition is on (its own scorer, not CCompetition)
+static bool comp1( void ) { return s_jeu == 1 && comp(); }
+
 static void drapeaux( bool on )
 {
 	Obj::CSkaterCareer *c = Mdl::Skate::Instance()->GetCareer();
@@ -747,7 +912,15 @@ static void comp_attente( void )
 	comp_phase( CP_ATTENTE );
 	static const char *t[3] = { "First Run", "Second Run", "Final Run" };
 	Script::CStruct p;
-	p.AddString( "text", t[( s_manche - 1 ) % 3] );
+	if( comp1())
+	{
+		// THPS1: "%s %s - HEAT %d" with the level table's name and city (0x80076858)
+		static const char *ville[NB_NIV] = { NULL, NULL, NULL, "Chicago", NULL, NULL, "Portland", NULL, "New Mexico" };
+		char b[64];
+		snprintf( b, sizeof( b ), "%s %s - HEAT %d", s_tab[s_niv].nom, ville[s_niv] ? ville[s_niv] : "", s_manche );
+		p.AddString( "text", b );
+	}
+	else p.AddString( "text", t[( s_manche - 1 ) % 3] );
 	Script::SpawnScript( "desktop_th3_comp_wait", &p );
 	VLOG( "PS3", "%s: heat %d, waiting for X", s_tab[s_niv].nom, s_manche );
 }
@@ -755,6 +928,21 @@ static void comp_attente( void )
 // GameFlow_Startup: StartCompetition <Level>CompParams <Level>ScoreParams
 static void comp_debut( void )
 {
+	if( comp1())
+	{
+		Obj::CSkaterProfile *pr = Mdl::Skate::Instance()->GetPlayerProfileManager()->GetCurrentProfile();
+		if( !c1_debut( s_niv, pr ? pr->GetDisplayName() : NULL ))
+		{
+			VLOG( "PS1", "%s: no THPS1 competition numbers", s_tab[s_niv].nom );
+			return;
+		}
+		s_manche = 1;
+		s_cfin = false;
+		VLOG( "PS1", "%s competition starts (A/B/C %d/%d/%d, judges %d/%d/%d/%d, %s in slot %d)", s_tab[s_niv].nom,
+		      s_c1.p->a, s_c1.p->b, s_c1.p->c, s_c1.p->g0, s_c1.p->g1, s_c1.p->g2, s_c1.p->g3, s_c1.noms[s_c1.moi].c_str(), s_c1.moi );
+		comp_attente();
+		return;
+	}
 	const Comp3 &k = s_comps[s_niv];
 	const Niveau3 &l = s_tab[s_niv];
 	Mdl::CCompetition *c = cpt();
@@ -779,7 +967,7 @@ static bool comp_fin_demandee( Game::CGoal *g )
 	s_auto = false;
 	if( s_cphase == CP_AUCUN || s_cphase == CP_FINI || s_cfin ) return false;
 	s_cfin = true;
-	cpt()->EndCompetition();
+	if( !comp1()) cpt()->EndCompetition();
 	VLOG( "PS3", "End Competition (heat %d, phase %d)", s_manche, s_cphase );
 	if( g && g->IsActive()) { g->SetTimer( 0 ); return true; }
 	if( s_cphase == CP_ATTENTE )
@@ -807,6 +995,25 @@ static void comp_manche_finie( void )
 	}
 	Mdl::CCompetition *c = cpt();
 	if( getenv( "THUG_PS3_TEST" ) && getenv( "THUG_PS3_SCORE" )) s_meilleur = atoi( getenv( "THUG_PS3_SCORE" ));	// rig: a heat's score
+	if( comp1())
+	{
+		if( !s_cfin )
+		{
+			c1_manche( s_meilleur );
+			const int me = s_c1.manche[s_c1.moi][s_c1.faites - 1];
+			VLOG( "PS1", "%s heat %d: %d points -> judges %d %d %d %d %d (dropped %d, %d), score %d.%d, place %d", s_tab[s_niv].nom, s_manche, s_meilleur,
+			      s_c1.juges[0], s_c1.juges[1], s_c1.juges[2], s_c1.juges[3], s_c1.juges[4], s_c1.haut + 1, s_c1.bas + 1, me / 10, me % 10, c1_place());
+		}
+		else VLOG( "PS1", "%s: competition ended in heat %d", s_tab[s_niv].nom, s_manche );
+		comp_phase( CP_JUGES );
+		Script::CStruct p;
+		if( s_cfin ) p.AddChecksum( NONAME, crc( "leaders_only" ));
+		char t[32];
+		snprintf( t, sizeof( t ), "HEAT %d OVER!", s_manche );
+		p.AddString( "title", t );
+		Script::SpawnScript( "desktop_th3_comp_judged", &p );
+		return;
+	}
 	if( !s_cfin )
 	{
 		Mem::Manager::sHandle().PushContext( Mem::Manager::sHandle().SkaterInfoHeap());
@@ -829,6 +1036,31 @@ static void comp_manche_finie( void )
 // GameFlow_End: placing_screen
 static void comp_placement( void )
 {
+	if( comp1())
+	{
+		// THPS1: "%s: 1st place" .. and "You win the Gold!" .., or "You lose!"
+		c1_classe();
+		const int pl = c1_place();
+		comp_phase( CP_PLACE );
+		Script::CStruct p;
+		if( pl >= 1 && pl <= 3 )
+		{
+			static const char *pt[3] = { "%s: 1st place", "%s: 2nd place", "%s: 3rd place" };
+			static const char *ct[3] = { "You win the Gold!", "You win the Silver!", "You win the Bronze!" };
+			char b[64];
+			snprintf( b, sizeof( b ), pt[pl - 1], s_c1.noms[s_c1.moi].c_str());
+			p.AddString( "place_text", b );
+			p.AddString( "congrats", ct[pl - 1] );
+		}
+		else
+		{
+			p.AddChecksum( NONAME, crc( "lose" ));
+			p.AddString( "lose_text", "You lose!" );
+		}
+		Script::SpawnScript( "desktop_th3_comp_place", &p );
+		VLOG( "PS1", "%s competition over: place %d", s_tab[s_niv].nom, pl );
+		return;
+	}
 	Mdl::CCompetition *c = cpt();
 	c->EndCompetition();		// the standings now total every heat
 	c->DesktopPlacing();
@@ -844,7 +1076,11 @@ static void comp_placement( void )
 		p.AddString( "congrats", ct[pl - 1] );
 		p.AddChecksum( "podium", crc( pl == 1 ? "Waypoint_Skater_1st" : pl == 2 ? "Waypoint_Skater_2nd" : "Waypoint_Skater_3rd" ));
 	}
-	else p.AddChecksum( NONAME, crc( "lose" ));
+	else
+	{
+		p.AddChecksum( NONAME, crc( "lose" ));
+		p.AddString( "lose_text", "You Did Not Place.\\nMaybe next time." );
+	}
 	Script::SpawnScript( "desktop_th3_comp_place", &p );
 	VLOG( "PS3", "%s competition over: place %d", s_tab[s_niv].nom, pl );
 }
@@ -853,7 +1089,7 @@ static void comp_placement( void )
 // SetGoal GOAL_GOLD.., EndRun_CheckForLevelsOpen), then the end-of-run menu
 static void comp_medaille( void )
 {
-	const int pl = cpt()->DesktopPlace();
+	const int pl = comp1() ? c1_place() : cpt()->DesktopPlace();
 	const int m = ( pl >= 1 && pl <= 3 ) ? 4 - pl : 0;
 	Car3 &c = car();
 	if( m > c.medaille[s_niv] )
@@ -890,8 +1126,10 @@ static void ligne( const char *id, const char *t, float x, float y, int just, bo
 }
 
 // judges.qb new_judge_screen_gameflow_task: five judges, the top three lit
+static void ecran_juges1( const char *titre );
 static void ecran_juges( const char *titre )
 {
+	if( comp1()) { ecran_juges1( titre ); return; }
 	Mdl::CCompetition *c = cpt();
 	char b[32], id[24];
 	ligne( "desktop_th3_cj_t", titre, 320, 80, 0, false, false, 1.4f );
@@ -914,8 +1152,10 @@ static void ecran_juges( const char *titre )
 // the standings (SetupJudgeText's leader board as THPS3 drew it): name,
 // the three heats ("-" for one not skated yet; after the last one the
 // heat that doesn't count is dimmed) and the total of the best two
+static void ecran_classement1( void );
 static void ecran_classement( void )
 {
+	if( comp1()) { ecran_classement1(); return; }
 	Mdl::CCompetition *c = cpt();
 	const int r = c->CompetitionEnded() ? 2 : c->DesktopRound();
 	char b[32], id[28];
@@ -943,6 +1183,60 @@ static void ecran_classement( void )
 			ligne( id, b, 330 + 70 * k, y, 1, moi, r == 2 && k == petit, 0.8f );
 		}
 		dixiemes( b, sizeof( b ), const_cast<Mdl::CLeaderBoardEntry &>( e ).GetTotalScore( r ));
+		snprintf( id, sizeof( id ), "desktop_th3_cl_%d_t", i );
+		ligne( id, b, 540, y, 1, moi, false, 0.8f );
+	}
+}
+
+// THPS1's judges screen (0x800747b0): "HEAT %d OVER!", "JUDGES SCORES",
+// "JUDGE %d     %d.%d" for the five, the two that don't count dimmed, then
+// "HEAT %d SCORE - " and the heat's score
+static void ecran_juges1( const char *titre )
+{
+	char b[48], id[24];
+	ligne( "desktop_th3_cj_t", titre, 320, 80, 0, false, false, 1.4f );
+	ligne( "desktop_th3_cj_h1", "JUDGES SCORES", 320, 125, 0, false, false );
+	for( int j = 0; j < TH1_JUGES; ++j )
+	{
+		const bool hors = j == s_c1.haut || j == s_c1.bas;
+		const int v = s_c1.juges[j];
+		snprintf( b, sizeof( b ), "JUDGE %d     %d.%d", j + 1, v / 10, v % 10 );
+		snprintf( id, sizeof( id ), "desktop_th3_cj_n%d", j );
+		ligne( id, b, 320, 160 + 25 * j, 0, false, hors );
+	}
+	const int h = s_c1.faites > 0 ? s_c1.manche[s_c1.moi][s_c1.faites - 1] : 0;
+	snprintf( b, sizeof( b ), "HEAT %d SCORE - %d.%d", s_c1.faites, h / 10, h % 10 );
+	ligne( "desktop_th3_cj_st", b, 320, 300, 0, true, false, 1.0f );
+}
+
+// THPS1's standings (0x80074d10): "COMPETITION STANDINGS", the heats
+// 1 2 3 and the total of the best two, all ten skaters, the player lit
+static void ecran_classement1( void )
+{
+	char b[48], id[28];
+	ligne( "desktop_th3_cl_t", "COMPETITION STANDINGS", 320, 60, 0, false, false, 1.2f );
+	static const char *h[4] = { "1", "2", "3", "Total" };
+	ligne( "desktop_th3_cl_hh", "Heat", 400, 88, 0, false, true, 0.8f );
+	for( int k = 0; k < 4; ++k )
+	{
+		snprintf( id, sizeof( id ), "desktop_th3_cl_h%d", k );
+		ligne( id, h[k], 330 + 70 * k, 108, 1, false, true, 0.8f );
+	}
+	for( int i = 0; i < TH1_PROS; ++i )
+	{
+		const int e = s_c1.ordre[i];
+		const bool moi = e == s_c1.moi;
+		const float y = 132 + 22 * i;
+		snprintf( b, sizeof( b ), "%d. %.20s", i + 1, s_c1.noms[e].c_str());
+		snprintf( id, sizeof( id ), "desktop_th3_cl_n%d", i );
+		ligne( id, b, 60, y, -1, moi, false, 0.8f );
+		for( int k = 0; k < TH1_MANCHES; ++k )
+		{
+			if( k < s_c1.faites ) dixiemes( b, sizeof( b ), s_c1.manche[e][k] ); else snprintf( b, sizeof( b ), "-" );
+			snprintf( id, sizeof( id ), "desktop_th3_cl_%d_%d", i, k );
+			ligne( id, b, 330 + 70 * k, y, 1, moi, false, 0.8f );
+		}
+		dixiemes( b, sizeof( b ), c1_total( e ));
 		snprintf( id, sizeof( id ), "desktop_th3_cl_%d_t", i );
 		ligne( id, b, 540, y, 1, moi, false, 0.8f );
 	}
@@ -978,7 +1272,8 @@ static std::string liste_buts( void )
 	if( comp())
 	{
 		// THPS3's competition rules (CompIntroSequence2's list)
-		t = "Each Run Is 1 Minute\\nSkaters Get 3 Runs\\nBails Hurt Scores\\nAverage Of Top 2 Runs Is Your Final Score\\nFinish Top 3 For A Medal";
+		if( s_jeu == 1 ) t = "3 Heats Of 1 Minute\\nBails Hurt Scores\\nTop 2 Heats Are Your Total\\nFinish Top 3 For A Medal";
+		else t = "Each Run Is 1 Minute\\nSkaters Get 3 Runs\\nBails Hurt Scores\\nAverage Of Top 2 Runs Is Your Final Score\\nFinish Top 3 For A Medal";
 		const int md = car().medaille[s_niv];
 		snprintf( b, sizeof( b ), "\\n\\nMEDAL WON: %s", md ? s_medailles[md] : "NONE YET" );
 		t += b;
@@ -1027,7 +1322,8 @@ extern "C" int desktop_th3_game( void )
 void desktop_th3_bail( void )
 {
 	if( !s_choix || s_niv < 0 || !comp() || s_cphase != CP_MANCHE || !s_course ) return;
-	cpt()->Bail();
+	if( comp1()) ++s_c1.bails;
+	else cpt()->Bail();
 	VLOG( "PS3", "bail in heat %d", s_manche );
 }
 
@@ -1158,7 +1454,7 @@ void DesktopTH3Update( Skate &mdl )
 		// THUG's own levels (Pro Skater 1's School, Downhill Jam) have no ReTHAWed camera
 		if( !strncmp( s_tab[s_niv].dossier, "rt_", 3 ))
 			p.AddChecksum( "cam", crc( s_tab[s_niv].dossier ) == crc( "rt_crushp" ) ? 0x4c76b88b : 0x76e68820 );
-		Script::SpawnScript( comp() ? "desktop_th3_intro_comp" : "desktop_th3_intro", &p );
+		Script::SpawnScript( comp() && s_jeu != 1 ? "desktop_th3_intro_comp" : "desktop_th3_intro", &p );	// THPS1 had no comp rules intro
 		VLOG( "PS3", "%s intro", s_tab[s_niv].nom );
 	}
 	if( s_intro )
@@ -1522,6 +1818,7 @@ bool ScriptDesktopTH3Comp( Script::CStruct *pParams, Script::CScript *pScript )
 	uint32 v = 0;
 	if( pParams->ContainsFlag( crc( "params" )))
 	{
+		if( comp1()) return false;	// THPS1's levels have no CompParams (no comp cameras / waypoints)
 		Script::CStruct *cp = comp_params();
 		if( !cp ) { VLOG( "PS3", "%s has no %s", s_tab[s_niv].nom, s_comps[s_niv].params ); return false; }
 		Script::CStruct *o = pScript->GetParams();
@@ -1571,7 +1868,8 @@ bool ScriptDesktopTH3Comp( Script::CStruct *pParams, Script::CScript *pScript )
 		Game::CGoal *g = gm ? gm->GetGoal( crc( "trickattack" ), false ) : NULL;
 		if( !g ) return false;
 		comp_phase( CP_MANCHE );
-		cpt()->StartRun();
+		if( comp1()) s_c1.bails = 0;
+		else cpt()->StartRun();
 		// quick_start: the heat's end puts the skater back at the start
 		// instead of THUG's high scores (THPS3 judges it instead)
 		g->SetQuickStartFlag();
