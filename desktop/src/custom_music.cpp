@@ -2094,6 +2094,15 @@ static const char *s_demented_scripts =
 	"<name> : Obj_Hover Amp = 6 Freq = 2\n"
 	"<name> : Obj_RotY speed = 200\n"
 	"endscript\n"
+	// Pro Skater 1's goal objects (Warehouse boxes...): they stand still, no
+	// hover or spin like the letters (PS1: static level objects)
+	"script desktop_th1_obj\n"
+	"if ObjectExists id = <name>\n"
+	"<name> : Die\n"
+	"endif\n"
+	"CreateCompositeObject { Components = [ { component = motion } { component = model model = <model> } ] Params = { name = <name> } }\n"
+	"<name> : Obj_SetPosition Position = <pos>\n"
+	"endscript\n"
 	"script desktop_th3_obj_kill\n"
 	"if ObjectExists id = <name>\n"
 	"<name> : Die\n"

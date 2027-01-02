@@ -513,7 +513,7 @@ static void th1_objet( int i, bool on )
 		const Th1 &e = s_th1[s_niv];
 		p.AddString( "model", e.modele[i] );
 		p.AddVector( "pos", e.obj[i][0], e.obj[i][1], e.obj[i][2] );
-		Script::RunScript( "desktop_th3_obj", &p );
+		Script::RunScript( "desktop_th1_obj", &p );	// static: no hover/spin like the letters
 	}
 	else Script::RunScript( "desktop_th3_obj_kill", &p );
 }
@@ -1223,7 +1223,7 @@ void DesktopTH3Update( Skate &mdl )
 		}
 		// THUG_PS3_WATCH="a,b": log each named object's state every second;
 		// THUG_PS3_SCRIPTS="a,b": spawn those scripts, one every 3 s once the run is on;
-		// THUG_PS3_GOTO="x y z;x y z": teleport there, one every 4 s once the run is on (instead of the walk)
+		// THUG_PS3_GOTO="x y z;x y z;score N": teleport there (or set the total score), one every 4 s once the run is on (instead of the walk)
 		static Tmr::Time xt = 0, st = 0, gt = 0; static int si = 0, gi = 0;
 		if( const char *w = getenv( "THUG_PS3_WATCH" )) if( Tmr::GetTime() - xt > 1000 )
 		{
@@ -1272,6 +1272,14 @@ void DesktopTH3Update( Skate &mdl )
 					size_t b = l.find( ';', a ); if( b == std::string::npos ) b = l.size();
 					const std::string n = l.substr( a, b - a ); a = b + 1;
 					float x, y, z;
+					int v;
+					// "score N": set the skater's total score (score goals)
+					if( k == gi && sscanf( n.c_str(), "score %d", &v ) == 1 && mdl.GetLocalSkater()->GetScoreObject())
+					{
+						VLOG( "PS3", "test: score %d", v );
+						mdl.GetLocalSkater()->GetScoreObject()->SetTotalScore( v );
+						continue;
+					}
 					if( k != gi || sscanf( n.c_str(), "%f %f %f", &x, &y, &z ) != 3 ) continue;
 					VLOG( "PS3", "test: goto %.0f %.0f %.0f", x, y, z );
 					mdl.GetLocalSkater()->VitaTeleport( Mth::Vector( x, y, z ), 0.0f );
