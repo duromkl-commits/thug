@@ -792,7 +792,7 @@ def convert_level(pak, L, dst):
     snd = terrain_load(next(b for t, n, b in files if t == T_COL), already) + snd
     roots = {c: v for t, c, v in Q.QB(main).items if isinstance(v, Q.Struct)}
     cams = load_cameras(pak, L, o)
-    th3 = th3_level(L, dst)
+    th3 = th3_level(L, dst, zone_scripts(qbs.values()))
     if th3 and th3.sounds:
         snd = (snd or b'') + th3.sounds		# THPS3's own level sounds (<Lv>_Startup)
     peds, models, keep = (th3.peds, th3.models, th3.keep) if th3 else (None, None, None)

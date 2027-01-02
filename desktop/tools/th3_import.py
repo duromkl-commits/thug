@@ -27,6 +27,26 @@ C_NODEARRAY, C_NAME, C_CLASS, C_TYPE = crc('NodeArray'), crc('Name'), crc('Class
 C_TRIGGER, C_CREATED, C_PED = crc('TriggerScript'), crc('CreatedAtStart'), crc('Pedestrian')
 ANIM_SET = 'animload_th3_ped'
 
+# THPS3 scripts a level's goals need beyond its peds and controllers: they
+# replace ReTHAWed's guesses of the same name (ReTHAWed's run goals through
+# THAW goal flags THPS3's peds never see). Airport: the restart nodes' loading
+# script (creates the ticket controller, pickpockets, start peds, choppers),
+# the ticket pickup and the country flags (flags sent to THPS3's counters).
+# A name ending in * takes every THPS3 level script it begins.
+LEVEL_SCRIPTS = {
+    'rt_th3ap': ['CPF_AP_LoadingScript', 'CPF_AP_GotTicket', 'CPF_AP_FLAG_COUNTER',
+                 'APTRGP_EndArea_Flag_*',	# (ReTHAWed calls it with country = X)
+                 # trigger planes ReTHAWed emptied: they create and kill the
+                 # terminal's peds, pickpockets, family and security guards
+                 'APTRGP_Create*', 'APTRGP_Kill*', 'APTRGP_Security*'],
+}
+
+# THPS3 goal-object scripts the Pro Skater 3 career does itself
+# (desktop_th3_glue.cpp: S-K-A-T-E, the secret tape; decks and stat points
+# are skipped): never imported, so THPS3's loading scripts skip them.
+GLUE_OWNED = {crc(n) for n in ('SetUpSkaterDefaults', 'CreateSkateLines', 'CreateDeckIcon',
+                               'CreateSecretTape', 'CreateTrickPoints')}
+
 
 def top_items(d):
     """THPS3/THUG binary qb -> {checksum: item bytes} for scripts and globals."""
@@ -209,6 +229,35 @@ def node_triggers(d):
 NOT_TAKEN = {crc(n) for n in ('Goal_Stat_Point', 'Goal_Deck_Icon', 'SkaterWaitForRunIn')}
 
 
+# Levels whose THPS3 scripts hide and show whole areas by prefix as the
+# skater moves (Airport: Invisible prefix = "StartMidArea"...). That was
+# THPS3's draw-distance culling for the PS2; the converted level draws all of
+# it, and one missed trigger would leave an area invisible. Those lines go.
+NO_CULL = {'rt_th3ap'}
+C_VISIBLE, C_INVISIBLE, C_PREFIX = crc('Visible'), crc('Invisible'), crc('prefix')
+
+
+def drop_culling(b):
+    """Script body with its 'Visible/Invisible prefix = ...' lines blanked
+    (same length, end-of-line tokens, so every jump offset still holds)."""
+    b = bytearray(b)
+    i, start = 0, 0
+    while i < len(b) and b[i] != 0x24:
+        if b[i] in (1, 2):
+            start = skip(b, i, 4)
+        elif b[i] == 0x16 and i == start and struct.unpack_from('<I', b, i + 1)[0] in (C_VISIBLE, C_INVISIBLE):
+            j, pre = i, False
+            while j < len(b) and b[j] not in (1, 2):
+                pre |= b[j] == 0x16 and struct.unpack_from('<I', b, j + 1)[0] == C_PREFIX
+                j = skip(b, j, 4)
+            if pre:
+                b[i:j] = b'\x01' * (j - i)
+            i = j
+            continue
+        i = skip(b, i, 4)
+    return bytes(b)
+
+
 def refs(b):
     i, out = 0, set()
     while i < len(b):
@@ -259,6 +308,7 @@ class Level:
 
     def __init__(self, th3_data, thug_scripts, L):
         lv = LEVELS[L]
+        self.L = L
         sc = os.path.join(th3_data, 'Scripts')
         pool = {}
         for f in sorted(os.listdir(sc)):
@@ -274,7 +324,11 @@ class Level:
         self.thug = thug = defined_names(thug_scripts) | cfunc_names() | runtime_names()
         todo = [s for _, s, _ in self.peds.values() if s in pool] + \
             [s for s, _ in self.controllers.values() if s in pool] + \
-            [s for s in level_take(L) if s in pool]
+            [s for s in level_take(L) if s in pool] + \
+            [crc(n) for n in LEVEL_SCRIPTS.get(L, ()) if crc(n) in pool] + \
+            [c for n in LEVEL_SCRIPTS.get(L, ()) if n.endswith('*') for c, m in self.names.items()
+             if c in pool and m.lower().startswith(n[:-1].lower())]
+        thug |= GLUE_OWNED
         self.sounds = startup_sounds(pool.get(crc(lv + '_Startup')))
         self.items = {}
         self.thug_kept = set()
@@ -334,6 +388,11 @@ class Level:
             self.items[c] = b
             todo += [r for r in refs(b[6:] if b[0] == 0x23 else b[5:]) if r in pool]
 
+        if self.L in NO_CULL:
+            for c, b in list(self.items.items()):
+                if b[0] == 0x23:
+                    self.items[c] = b[:6] + drop_culling(b[6:])
+
     def rename(self, renames):
         """Calls by checksum, in the imported scripts."""
         for c, b in self.items.items():
@@ -356,7 +415,19 @@ def anim_set_script(names):
     """script animload_th3_ped: THPS3's ped animations by their THPS3 names,
     under their own reference checksum (the peds' AnimName)."""
     from thps4_to_thug import script_bytes
-    return script_bytes(ANIM_SET, ANIM_SET, [('anims\\th3ped\\%s.ska' % n.lower(), crc(n)) for n in names])
+    have = {n.lower() for n in names}
+    alias = [('anims\\th3ped\\%s.ska' % m, crc(f)) for f, m in FEM_FALLBACK.items()
+             if f.lower() not in have and m in have]
+    return script_bytes(ANIM_SET, ANIM_SET, [('anims\\th3ped\\%s.ska' % n.lower(), crc(n)) for n in names] + alias)
+
+
+# THPS3's women (PedFem_A..: Airport's families and ticket agent, Cruise Ship)
+# play their own set, Anims\pedfem_a\pedfem_a_<Name>.ska, which the THPS3 data
+# the converter has doesn't carry yet: until it does, the men's take of each
+# move stands in, so they idle, turn and walk instead of holding a T-pose.
+FEM_FALLBACK = {'Idle1': 'idle', 'Idle2': 'idle2', 'Idle1ToIdle2': 'idletoidle2', 'Idle2ToIdle1': 'idle2toidle',
+                'Idle1Rotate': 'rotateleft', 'Idle1ToWalk': 'idletowalk', 'Idle1ToRun': 'idletorun',
+                'RunToIdle1': 'runtoidle'}
 
 
 def level_anims_script():
