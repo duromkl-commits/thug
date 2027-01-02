@@ -32,13 +32,14 @@
 
 bool desktop_th4_active( void );			// desktop_th4_glue.cpp
 extern "C" bool desktop_th3_classic( void );	// desktop_th3_glue.cpp
+extern "C" int desktop_th3_game( void );
 
 // Whose rules the level in progress plays by: 1-4 = that Pro Skater's
 // career, 0 = THUG's.
 int desktop_rules_game( void )
 {
 	if( desktop_th4_active()) return 4;
-	if( desktop_th3_classic()) return 3;
+	if( desktop_th3_classic()) return desktop_th3_game();
 	return 0;
 }
 

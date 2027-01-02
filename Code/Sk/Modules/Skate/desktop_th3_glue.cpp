@@ -3,6 +3,7 @@
 **  Code/Sk/Modules/Skate/desktop_th3_glue.cpp                              **
 **                                                                          **
 **  Story Mode > PRO SKATER 3 > Play Career > pick a skater > Play Level    **
+**  (and PRO SKATER 1 the same way: s_jeu = 1, s_tab1, thps1_career.txt)   **
 **  lists THPS3's nine career levels (the ReTHAWed conversions, rt_*), each **
 **  open by THPS3's own rules (goal_scripts.qb EndRun_CheckForLevelsOpen).  **
 **  A level plays as THPS3 did: two-minute runs (THUG's Single Session) with **
@@ -94,7 +95,8 @@ namespace
 static inline uint32 crc( const char *s ) { return Script::GenerateCRC( s ); }
 
 enum { G_HIGH, G_PRO, G_SICK, G_SKATE, G_TAPE, G_TS, G_S1, G_S2, G_S3, NB_G };
-enum { NB_NIV = 9, DRAPEAU3 = 480, TEMPS_COMP = 60 };
+enum { NB_NIV = 9, DRAPEAU3_ = 480, DRAPEAU1 = 490, TEMPS_COMP = 60 };
+#define DRAPEAU3 ( s_jeu == 1 ? DRAPEAU1 : DRAPEAU3_ )
 
 struct Id3 { const char *nom; int but; int drapeaux; };	// ReTHAWed goal -> THPS3 goal, flags it needs
 
@@ -107,9 +109,11 @@ struct Niveau3
 	Id3 ids[3];
 };
 
+static int s_jeu = 3;	// whose career: 3 = Pro Skater 3, 1 = Pro Skater 1
+
 // THPS3's texts and scores (goal_scripts.qb <Level>ScoreParams, the designer
 // scripts' <Level>GoalParams), in THPS3's career order.
-static const Niveau3 s_tab[NB_NIV] = {
+static const Niveau3 s_tab3[NB_NIV] = {
 	{ "rt_found", "found", "Foundry", false, { 10000, 30000, 60000 },
 	  "50-50 TC's Rail", "Cannonball Over the Half Pipe",
 	  { "Grind the Molten Bucket", "Un-Jam 5 Valves", "Soak the Foreman" },
@@ -142,6 +146,90 @@ static const Niveau3 s_tab[NB_NIV] = {
 	  { { "collect2", G_S1, 1 }, { "collect3", G_S2, 1 }, { "collect", G_S3, 7 } } },
 };
 
+// Pro Skater 1: its PS1 exe's own level table (SLUS_008.60 at 0x95b98: name,
+// object noun, high / pro score) in its career order. Five tapes a level:
+// HI SCORE, PRO SCORE, S-K-A-T-E, 5 <objects> (G_S1) and the HIDDEN TAPE; the
+// Skate Park, Burnside and Roswell are competitions. School and Downhill Jam
+// are THUG's own (Old School, Old Downhill Jam); Streets (rt_th1sf) is
+// converted from the PS1 disc, ReTHAWed never remade it.
+// The letters, tape and object positions come from thps1_career.txt (the
+// level threads' findings, see th1_data below), not from this table.
+static const Niveau3 s_tab1[NB_NIV] = {
+	{ "rt_ware", "ware", "Warehouse", false, { 5000, 15000, 0 }, NULL, NULL, { "boxes", NULL, NULL }, { { NULL, 0, 0 }, { NULL, 0, 0 }, { NULL, 0, 0 } } },
+	{ "SC", "sc", "School", false, { 7500, 25000, 0 }, NULL, NULL, { "lunch tables", NULL, NULL }, { { NULL, 0, 0 }, { NULL, 0, 0 }, { NULL, 0, 0 } } },
+	{ "rt_ma", "ma", "Mall", false, { 10000, 30000, 0 }, NULL, NULL, { "mall directories", NULL, NULL }, { { NULL, 0, 0 }, { NULL, 0, 0 }, { NULL, 0, 0 } } },
+	{ "rt_ch", "ch", "Skate Park", true, { 0, 0, 0 }, NULL, NULL, { NULL, NULL, NULL }, { { NULL, 0, 0 }, { NULL, 0, 0 }, { NULL, 0, 0 } } },
+	{ "rt_dn", "dn", "Downtown", false, { 15000, 40000, 0 }, NULL, NULL, { "signs", NULL, NULL }, { { NULL, 0, 0 }, { NULL, 0, 0 }, { NULL, 0, 0 } } },
+	{ "DJ", "dj", "Downhill Jam", false, { 20000, 40000, 0 }, NULL, NULL, { "valves", NULL, NULL }, { { NULL, 0, 0 }, { NULL, 0, 0 }, { NULL, 0, 0 } } },
+	{ "rt_burn", "burn", "Burnside", true, { 0, 0, 0 }, NULL, NULL, { NULL, NULL, NULL }, { { NULL, 0, 0 }, { NULL, 0, 0 }, { NULL, 0, 0 } } },
+	{ "rt_th1sf", "th1sf", "Streets", false, { 25000, 50000, 0 }, NULL, NULL, { "cop cars", NULL, NULL }, { { NULL, 0, 0 }, { NULL, 0, 0 }, { NULL, 0, 0 } } },
+	{ "rt_ros", "ros", "Roswell", true, { 0, 0, 0 }, NULL, NULL, { NULL, NULL, NULL }, { { NULL, 0, 0 }, { NULL, 0, 0 }, { NULL, 0, 0 } } },
+};
+#define s_tab ( s_jeu == 1 ? s_tab1 : s_tab3 )
+
+// Pro Skater 1's per-level data, read from thps1_career.txt next to the game:
+//   <folder> S|K|A|T|E|tape x y z     a pickup, in the level's coordinates
+//   <folder> object x y z [model|-] [radius]  one of the 5 objects (within
+//                                     radius, 96 by default = got); with a
+//                                     model, it stands there until then
+//   unlock <folder> <tapes> <medals>  what opens that level
+// Levels with no line for a pickup simply don't have it yet.
+struct Th1 { bool a[6]; float p[6][3]; int nobj; float obj[8][3]; char modele[8][96]; float rayon[8]; int tapes, medals; };
+static Th1 s_th1[NB_NIV];
+static bool s_th1_lu = false;
+
+static void th1_data( void )
+{
+	if( s_th1_lu ) return;
+	s_th1_lu = true;
+	memset( s_th1, 0, sizeof( s_th1 ));
+	for( int i = 1; i < NB_NIV; ++i ) s_th1[i].tapes = 999;	// closed until the file says
+	unsigned n = 0;
+	char *t = (char *)extras_file_read( "thps1_career.txt", &n );
+	if( !t ) { VLOG( "PS1", "thps1_career.txt not found" ); return; }
+	std::string tout( t, n );
+	free( t );
+	size_t d = 0;
+	int lignes = 0;
+	while( d < tout.size())
+	{
+		size_t f = tout.find( '\n', d );
+		if( f == std::string::npos ) f = tout.size();
+		const std::string l = tout.substr( d, f - d );
+		d = f + 1;
+		char a[32], b[32];
+		float x, y, z;
+		int u, v;
+		if( l.empty() || l[0] == '#' ) continue;
+		int niv = -1;
+		if( sscanf( l.c_str(), "unlock %31s %d %d", a, &u, &v ) == 3 )
+		{
+			for( int i = 0; i < NB_NIV; ++i ) if( s_tab1[i].dossier && !strcasecmp( a, s_tab1[i].dossier )) niv = i;
+			if( niv >= 0 ) { s_th1[niv].tapes = u; s_th1[niv].medals = v; ++lignes; }
+			continue;
+		}
+		if( sscanf( l.c_str(), "%31s %31s %f %f %f", a, b, &x, &y, &z ) != 5 ) continue;
+		for( int i = 0; i < NB_NIV; ++i ) if( s_tab1[i].dossier && !strcasecmp( a, s_tab1[i].dossier )) niv = i;
+		if( niv < 0 ) continue;
+		Th1 &e = s_th1[niv];
+		static const char *k[6] = { "S", "K", "A", "T", "E", "tape" };
+		for( int j = 0; j < 6; ++j )
+			if( !strcasecmp( b, k[j] )) { e.a[j] = true; e.p[j][0] = x; e.p[j][1] = y; e.p[j][2] = z; ++lignes; }
+		if( !strcasecmp( b, "object" ) && e.nobj < 8 )
+		{
+			e.obj[e.nobj][0] = x; e.obj[e.nobj][1] = y; e.obj[e.nobj][2] = z;
+			char mo[96] = "";
+			float r = 96.0f;
+			const int k2 = sscanf( l.c_str(), "%*s %*s %*f %*f %*f %95s %f", mo, &r );
+			if( k2 < 1 || !strcmp( mo, "-" )) mo[0] = 0;
+			strcpy( e.modele[e.nobj], mo );
+			e.rayon[e.nobj] = r > 0 ? r : 96.0f;
+			++e.nobj; ++lignes;
+		}
+	}
+	VLOG( "PS1", "thps1_career.txt: %d lines used", lignes );
+}
+
 // The secret tapes: ReTHAWed dropped THPS3's TRG_Goal_Secret_Tape nodes;
 // their THPS3 positions (Foun/Can/Sub/Ap/LA/Shp.qb, Z negated like every node)
 static const float s_cassettes[NB_NIV][3] = {
@@ -160,7 +248,7 @@ static const char *s_medailles[4] = { "", "BRONZE", "SILVER", "GOLD" };
 struct Car3 { uint16 buts[NB_NIV]; uint8 medaille[NB_NIV]; };	// medaille 0 none, 1-3 bronze-gold
 static std::map<uint32, Car3> s_car;
 static bool s_lu = false;
-static const char *s_fichier = "thug_ps3_career.dat";
+#define s_fichier ( s_jeu == 1 ? "thug_ps1_career.dat" : "thug_ps3_career.dat" )
 
 static uint32 cle( void )
 {
@@ -172,6 +260,7 @@ static void lit( void )
 {
 	if( s_lu ) return;
 	s_lu = true;
+	s_car.clear();	// this game's careers only
 	unsigned n = 0;
 	char *t = (char *)extras_file_read( s_fichier, &n );
 	if( !t ) return;
@@ -244,6 +333,15 @@ static int nb_medailles( const Car3 &c )
 static int ouverts( const Car3 &c )
 {
 	const int g = nb_buts( c ), m = nb_medailles( c );
+	if( s_jeu == 1 )
+	{
+		// Pro Skater 1: each level by its tapes / medals (thps1_career.txt)
+		th1_data();
+		int o = 1;
+		for( int i = 1; i < NB_NIV; ++i )
+			if( s_tab1[i].dossier && g >= s_th1[i].tapes && m >= s_th1[i].medals ) o |= 1 << i;
+		return o;
+	}
 	int o = 1;							// Foundry
 	if( g >= 3 ) { o |= 1 << 1;					// Canada
 	 if( g >= 10 ) { o |= 1 << 2;					// Rio
@@ -295,6 +393,7 @@ static bool  s_course = false;		// a run is on
 static bool  s_fini = false;		// a run is over: the end-of-run menu is up until the next run starts
 static int   s_flags[NB_G];		// ReTHAWed goal flags this run (bit per got_N)
 static bool  s_pris[6];			// S K A T E, tape: picked up this run
+static bool  s_obj[8];			// Pro Skater 1: its 5 objects got this run
 static bool  s_place[6];
 static bool  s_existe[6];
 static Mth::Vector s_pos[6];
@@ -340,7 +439,9 @@ static int niveau( uint32 load_script )
 	char t[48];
 	for( int i = 0; i < NB_NIV; ++i )
 	{
-		snprintf( t, sizeof( t ), "load_TH4_%s", s_tab[i].dossier );
+		if( !s_tab[i].dossier ) continue;
+		// ReTHAWed's levels load as load_TH4_rt_*, THUG's own as load_<folder>
+		snprintf( t, sizeof( t ), strncmp( s_tab[i].dossier, "rt_", 3 ) ? "load_%s" : "load_TH4_%s", s_tab[i].dossier );
 		if( crc( t ) == load_script ) return i;
 	}
 	return -1;
@@ -399,9 +500,62 @@ static void obj_tue( int i )
 	s_place[i] = false;
 }
 
+// Pro Skater 1's objects that have a model (the boxes...): up while the
+// objects goal is still to get, one by one gone as the skater hits them
+static void th1_objet( int i, bool on )
+{
+	char nom[32];
+	snprintf( nom, sizeof( nom ), "desktop_th1_obj%d", i );
+	Script::CStruct p;
+	p.AddChecksum( "name", crc( nom ));
+	if( on )
+	{
+		const Th1 &e = s_th1[s_niv];
+		p.AddString( "model", e.modele[i] );
+		p.AddVector( "pos", e.obj[i][0], e.obj[i][1], e.obj[i][2] );
+		Script::RunScript( "desktop_th3_obj", &p );
+	}
+	else Script::RunScript( "desktop_th3_obj_kill", &p );
+}
+
+static bool gagne_deja( int g );
+
+static void th1_objets( bool on )
+{
+	if( s_niv < 0 ) return;
+	const Th1 &e = s_th1[s_niv];
+	for( int i = 0; i < e.nobj; ++i )
+		if( e.modele[i][0] ) th1_objet( i, on && !gagne_deja( G_S1 ));
+}
+
 static const char *texte_but( int niv, int g, char *o, int n )
 {
 	const Niveau3 &l = s_tab[niv];
+	if( s_jeu == 1 )
+	{
+		// Pro Skater 1's own tape names (its exe: HI SCORE TAPE!, 5 %s TAPE!...)
+		switch( g )
+		{
+		case G_HIGH: case G_PRO:
+		{
+			const int v = l.s[g];
+			snprintf( o, n, "%s: %d,%03d", g == G_HIGH ? "HI SCORE TAPE" : "PRO SCORE TAPE", v / 1000, v % 1000 );
+			return o;
+		}
+		case G_SKATE: return "S-K-A-T-E TAPE";
+		case G_TAPE: return "HIDDEN TAPE";
+		case G_S1:
+		{
+			if( !l.sc[0] ) return NULL;
+			char u[40];
+			snprintf( u, sizeof( u ), "%s", l.sc[0] );
+			for( char *c = u; *c; ++c ) *c = (char)toupper( *c );
+			snprintf( o, n, "5 %s TAPE", u );
+			return o;
+		}
+		default: return NULL;	// no Sick score, trickspot or scripted goals
+		}
+	}
 	switch( g )
 	{
 	case G_HIGH: case G_PRO: case G_SICK:
@@ -477,6 +631,7 @@ static void debut_course( void )
 	s_meilleur = 0;
 	memset( s_flags, 0, sizeof( s_flags ));
 	memset( s_pris, 0, sizeof( s_pris ));
+	memset( s_obj, 0, sizeof( s_obj ));
 	// THPS3's run lengths: 2:00, a competition heat 1:00
 	{
 		Game::CGoalManager *gm = Game::GetGoalManager();
@@ -495,6 +650,19 @@ static void debut_course( void )
 	// S-K-A-T-E at THPS3's line for this skater, the tape; only what's still to get
 	const int l = ligne_skate();
 	static const char *ls = "SKATE";
+	if( s_jeu == 1 )
+	{
+		// Pro Skater 1: one set of letters a level, where its .trg had them
+		th1_data();
+		const Th1 &e = s_th1[s_niv];
+		for( int i = 0; i < 6; ++i )
+		{
+			s_existe[i] = e.a[i];
+			if( e.a[i] ) s_pos[i].Set( e.p[i][0], e.p[i][1], e.p[i][2] );
+			else VLOG( "PS1", "%s: no position for pickup %d", s_tab[s_niv].nom, i );
+		}
+	}
+	else
 	for( int i = 0; i < 6; ++i )
 	{
 		char n[40];
@@ -512,6 +680,7 @@ static void debut_course( void )
 	}
 	for( int i = 0; i < 6; ++i )
 		if( !gagne_deja( i < 5 ? G_SKATE : G_TAPE )) obj_cree( i );
+	if( s_jeu == 1 ) th1_objets( true );
 	// the goals still to get, for a few seconds (THPS3 listed them in its pause menu)
 	std::string liste;
 	int reste = 0;
@@ -847,6 +1016,12 @@ extern "C" bool desktop_th3_classic( void )
 	return s_choix && s_niv >= 0;
 }
 
+// desktop_rules.cpp: whose rules the career level in progress plays by (1 or 3)
+extern "C" int desktop_th3_game( void )
+{
+	return s_jeu;
+}
+
 // GoalManager.cpp CGoalManager::Bail: THPS3's competitions take points
 // off a heat for each bail (CCompetition::Bail, <Level>ScoreParams Bail)
 void desktop_th3_bail( void )
@@ -980,7 +1155,9 @@ void DesktopTH3Update( Skate &mdl )
 		Script::CStruct p;
 		p.AddString( "title", s_tab[s_niv].nom );
 		p.AddString( "text", liste_buts().c_str());
-		p.AddChecksum( "cam", crc( s_tab[s_niv].dossier ) == crc( "rt_crushp" ) ? 0x4c76b88b : 0x76e68820 );
+		// THUG's own levels (Pro Skater 1's School, Downhill Jam) have no ReTHAWed camera
+		if( !strncmp( s_tab[s_niv].dossier, "rt_", 3 ))
+			p.AddChecksum( "cam", crc( s_tab[s_niv].dossier ) == crc( "rt_crushp" ) ? 0x4c76b88b : 0x76e68820 );
 		Script::SpawnScript( comp() ? "desktop_th3_intro_comp" : "desktop_th3_intro", &p );
 		VLOG( "PS3", "%s intro", s_tab[s_niv].nom );
 	}
@@ -1132,7 +1309,7 @@ void DesktopTH3Update( Skate &mdl )
 	const int pts = sc ? sc->GetTotalScore() : 0;
 	if( pts > s_meilleur ) s_meilleur = pts;
 	if( comp()) return;
-	for( int i = 0; i < 3; ++i ) if( pts >= s_tab[s_niv].s[i] ) gagne( G_HIGH + i );
+	for( int i = 0; i < 3; ++i ) if( s_tab[s_niv].s[i] > 0 && pts >= s_tab[s_niv].s[i] ) gagne( G_HIGH + i );
 	const Mth::Vector &p = sk->GetPos();
 	for( int i = 0; i < 6; ++i )
 	{
@@ -1159,6 +1336,33 @@ void DesktopTH3Update( Skate &mdl )
 			}
 		}
 	}
+	// Pro Skater 1's 5 objects (boxes, lunch tables...): each counts once a run
+	// when the skater goes through it
+	if( s_jeu == 1 && !gagne_deja( G_S1 ))
+	{
+		const Th1 &e = s_th1[s_niv];
+		for( int i = 0; i < e.nobj; ++i )
+		{
+			if( s_obj[i] ) continue;
+			Mth::Vector d = p - Mth::Vector( e.obj[i][0], e.obj[i][1], e.obj[i][2] );
+			if( d.Length() > e.rayon[i] ) continue;
+			s_obj[i] = true;
+			if( e.modele[i][0] ) th1_objet( i, false );
+			int k = 0;
+			for( int j = 0; j < e.nobj; ++j ) if( s_obj[j] ) ++k;
+			VLOG( "PS1", "%s: object %d (%d of %d)", s_tab[s_niv].nom, i, k, e.nobj );
+			if( k >= 5 || k == e.nobj ) gagne( G_S1 );
+			else
+			{
+				// its exe: "%d OF 5 VALVES"
+				char t[64], u[40];
+				snprintf( u, sizeof( u ), "%s", s_tab[s_niv].sc[0] ? s_tab[s_niv].sc[0] : "" );
+				for( char *c = u; *c; ++c ) *c = (char)toupper( *c );
+				snprintf( t, sizeof( t ), "%d OF 5 %s", k, u );
+				message( t, 0, 60 );
+			}
+		}
+	}
 }
 } // namespace Mdl
 
@@ -1171,11 +1375,15 @@ static bool th3_career( Script::CStruct *pParams, Script::CScript *pScript )
 {
 	if( pParams->ContainsFlag( crc( "pick" )))
 	{
+		int jeu = 3;
+		pParams->GetInteger( crc( "game" ), &jeu, Script::NO_ASSERT );
+		if( s_choix && jeu != s_jeu ) quitte();
+		s_jeu = jeu == 1 ? 1 : 3;
 		s_choix = true;
 		s_niv = -1;
 		s_lu = false;
 		drapeaux( true );
-		VLOG( "PS3", "Pro Skater 3 career picked" );
+		VLOG( "PS3", "Pro Skater %d career picked", s_jeu );
 	}
 	else if( pParams->ContainsFlag( crc( "unpick" ))) quitte();
 	else if( pParams->ContainsFlag( crc( "picking" ))) return s_choix;
@@ -1408,7 +1616,7 @@ bool ScriptDesktopTH3Level( Script::CStruct *pParams, Script::CScript *pScript )
 	{
 		int n = 0;
 		for( int g = 0; g < NB_G; ++g ) if( c.buts[i] & ( 1 << g )) ++n;
-		snprintf( t, sizeof( t ), "%s (%d/9)", s_tab[i].nom, n );
+		snprintf( t, sizeof( t ), "%s (%d/%d)", s_tab[i].nom, n, s_jeu == 1 ? 5 : 9 );
 	}
 	pScript->GetParams()->AddString( "th3_text", t );
 	return true;

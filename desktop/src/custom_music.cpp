@@ -2954,6 +2954,7 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 		// skater select, then Play Career (desktop_th4_glue.cpp).
 		const bool th4 = niveau_installe( "Sch" );
 		const bool th3 = niveau_installe( "rt_found" );
+		const bool th1 = niveau_installe( "rt_ware" );
 		Ecrit w0;
 		compile_q( w0,
 			// headless level tests (desktop_extras_glue.cpp DesktopAutoLevelUpdate)
@@ -3423,7 +3424,11 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			"endif\n"
 			"endscript\n"
 			"script desktop_th3_autolevel\n"
-			"DesktopTH3Career pick\n"
+			// (the runtime compiler has no default parameters)
+			"if NOT GotParam game\n"
+			"<game> = 3\n"
+			"endif\n"
+			"DesktopTH3Career pick game = <game>\n"
 			"SetGameType singlesession\n"
 			"SetCurrentGameType\n"
 			"change_level level = <level>\n"
@@ -3440,8 +3445,13 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			"endscript\n"
 			// Pro Skater 3: THPS3's two-minute runs (Single Session) on the
 			// THPS3 levels, the career's goals answered in desktop_th3_glue.cpp
+			"script desktop_th1_pick\n"
+			"DesktopTH3Career pick game = 1\n"
+			"change_gamemode_singlesession\n"
+			"launch_select_skater_menu\n"
+			"endscript\n"
 			"script desktop_th3_pick\n"
-			"DesktopTH3Career pick\n"
+			"DesktopTH3Career pick game = 3\n"
 			"change_gamemode_singlesession\n"
 			"launch_select_skater_menu\n"
 			"endscript\n"
@@ -3493,6 +3503,13 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			: "if ( <desktop_game> = 4 )\n"
 			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
 			  "endif\n" );
+		compile_q( w, th1
+			? "if ( <desktop_game> = 1 )\n"
+			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th1_pick kill_all } }\n"
+			  "endif\n"
+			: "if ( <desktop_game> = 1 )\n"
+			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
+			  "endif\n" );
 		compile_q( w, th3
 			? "if ( <desktop_game> = 3 )\n"
 			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = career_options_menu_exit pad_choose_params = { new_menu_script = desktop_th3_pick kill_all } }\n"
@@ -3501,10 +3518,12 @@ static void patch_histoire( const unsigned char *qb, const std::vector<Jeton> &j
 			  "make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
 			  "endif\n" );
 		compile_q( w,
+			"if NOT ( <desktop_game> = 1 )\n"
 			"if NOT ( <desktop_game> = 3 )\n"
 			"if NOT ( <desktop_game> = 4 )\n"
 			"if NOT ( <desktop_game> = 5 )\n"
 			"make_main_menu_item { text = \"Play Career\" pad_choose_script = null_script not_focusable = not_focusable }\n"
+			"endif\n"
 			"endif\n"
 			"endif\n"
 			"endif\n"
