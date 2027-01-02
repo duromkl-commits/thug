@@ -1,0 +1,12 @@
+# THPS3 Cruise Ship (Levels\Shp\shp.qb, Scripts\bdj_scripts.qb): level scripts
+# taken from THPS3 over ReTHAWed's versions (th3_import.level_take).
+
+# The trickspots. THPS3: grind the awnings (StreetTrickGoal gap) with a
+# Noseblunt Slide, and lip the high wires (The Flagline Spectacular) with an
+# Invert (StartGapTrick). ReTHAWed left BDJ_SHP_GotStreetTrick undefined,
+# checked the awning trick through a THAW call THUG lacks, and took any lip.
+BDJ_SHP_GotStreetTrick
+BDJ_SHP_GotStreetTrick2
+BDJ_SHP_GotVertTrick
+BDJ_SHP_GapFlagLineLip
+BDJ_SHP_EndGapRailingToAwning
