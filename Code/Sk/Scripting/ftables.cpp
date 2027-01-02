@@ -746,6 +746,7 @@ SCFunction CFunctionLookupTable[]=
 	{"DesktopTH3UnSetFlag",		CFuncs::ScriptDesktopTH3UnSetFlag},
 	{"DesktopTH3GetFlag",		CFuncs::ScriptDesktopTH3GetFlag},
 	{"DesktopTH3Run",		CFuncs::ScriptDesktopTH3Run},
+	{"DesktopTH3Comp",		CFuncs::ScriptDesktopTH3Comp},
 	// THAW goal_utilities functions ReTHAWed's THPS3 level scripts call,
 	// by checksum (names unknown; RegisterCFunctions reads "#hex")
 	{"#ae79efc9",			CFuncs::ScriptDesktopTH3TrickspotIds},

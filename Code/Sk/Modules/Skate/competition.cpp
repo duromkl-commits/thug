@@ -79,6 +79,12 @@ namespace Mdl
 CCompetition::CCompetition( Script::CStruct* pParams )
 {
 	mp_params = new Script::CStruct();
+#ifdef THUG_DESKTOP
+	m_tenths = false;
+	m_place = 0;
+	m_current_round = -1;
+	m_end_competition = true;
+#endif
 }
 
 CCompetition::~CCompetition()
@@ -291,6 +297,15 @@ void	   CCompetition::StartCompetition(float bronze, float silver, float gold, f
 		// m_leader_board[player].m_score[pos2] = (int)(score2*10.0f);
 		m_leader_board[player].m_score[pos1] = (int)Mth::Round(score1);
 		m_leader_board[player].m_score[pos2] = (int)Mth::Round(score2);
+#ifdef THUG_DESKTOP
+		if ( m_tenths )		// THPS3's own (the lines above, commented out)
+		{
+			for (int round = 0;round <vNUM_ROUNDS;round++)
+				m_leader_board[player].m_score[round] = (int)(10.0f*(lower - 2.0f + Mth::PlusOrMinus(1.9f)));
+			m_leader_board[player].m_score[pos1] = (int)(score1*10.0f);
+			m_leader_board[player].m_score[pos2] = (int)(score2*10.0f);
+		}
+#endif
 	}
 
 	printf ("\n\n");	
@@ -443,6 +458,18 @@ void CCompetition::EndRun(int score)
 	m_score[1] = (float)( (int) (m_score[1] * 10.0f)) /10.0f + 0.0001f;
 	m_score[2] = (float)( (int) (m_score[2] * 10.0f)) /10.0f + 0.0001f;
 	
+#ifdef THUG_DESKTOP
+	if ( m_tenths )
+	{
+		// THPS3: tenths, the run's score the average of the three top judges
+		m_total_score = ( m_score[0] + m_score[1] + m_score[2] ) / 3.0f;
+		m_judge_score[m_current_round] = (int)(10.0f * m_total_score + 0.5f);
+		if ( m_judge_score[m_current_round] > 999 )
+			m_judge_score[m_current_round] = 999;
+	}
+	else
+	{
+#endif
 	m_score[0] = (int)Mth::Round(m_score[0]);
 	m_score[1] = (int)Mth::Round(m_score[1]);
 	m_score[2] = (int)Mth::Round(m_score[2]);
@@ -461,6 +488,9 @@ void CCompetition::EndRun(int score)
 		m_total_score = 99;
 	// m_judge_score[m_current_round] = (int)(10.0f * m_total_score + 0.5f);
 	m_judge_score[m_current_round] = (int)m_total_score;
+#ifdef THUG_DESKTOP
+	}
+#endif
 
 	printf ("3 scores are %f,%f,%f, total is %f\n",m_score[0],m_score[1],m_score[2],m_total_score);
 
@@ -806,6 +836,20 @@ bool CCompetition::IsTopJudge(int judge)
 	return false;
 }
 
+
+#ifdef THUG_DESKTOP
+void CCompetition::DesktopPlacing()
+{
+	Sort();
+	for (int i = 0;i<vMAX_PLAYERS;i++)
+	{
+		if (m_leader_board[i].m_player_number == 0)
+		{
+			m_place = i+1;
+		}
+	}
+}
+#endif
 
 bool CCompetition::PlaceIs(int place)
 {

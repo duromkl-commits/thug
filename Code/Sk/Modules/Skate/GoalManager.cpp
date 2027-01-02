@@ -20,6 +20,7 @@ void desktop_th4_relock( void );
 bool desktop_th4_active( void );
 namespace Script { class CStruct; class CScript; }
 int  desktop_th3_goal_hook( int kind, Script::CStruct *p, Script::CScript *s );	// desktop_th3_glue.cpp: ReTHAWed's THPS3 goal names
+void desktop_th3_bail( void );	// desktop_th3_glue.cpp: a bail in a THPS3 competition heat costs points
 #endif
 #include <sk/modules/skate/goalmanager.h>
 
@@ -3179,6 +3180,9 @@ void CGoalManager::Land()
 	
 void CGoalManager::Bail()
 {
+#ifdef THUG_DESKTOP
+	desktop_th3_bail();
+#endif
 	int numGoals = GetNumGoals();
 	for ( int i = 0; i < numGoals; i++ )
 	{
