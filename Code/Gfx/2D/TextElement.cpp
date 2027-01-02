@@ -160,8 +160,25 @@ void CTextElement::SetMorph(Script::CStruct *pProps)
 /*                                                                */
 /******************************************************************/
 
+#ifdef THUG_DESKTOP
+// desktop: imported THPS3 scripts name fonts THUG doesn't load (LA's
+// "EarthQuake!!" panel message): fall back to THUG's small font instead of
+// crashing on a NULL font.
+static uint32 desktop_font_or_default( uint32 font_checksum )
+{
+	if( Nx::CFontManager::sGetFont( font_checksum )) return font_checksum;
+	static const char *s_repli[] = { "small", "dialog", "text_font" };
+	for( unsigned i = 0; i < sizeof( s_repli ) / sizeof( s_repli[0] ); ++i )
+		if( Nx::CFontManager::sGetFont( Script::GenerateCRC( s_repli[i] ))) return Script::GenerateCRC( s_repli[i] );
+	return font_checksum;
+}
+#endif
+
 void CTextElement::SetFont(uint32 font_checksum)
 {
+#ifdef THUG_DESKTOP
+	font_checksum = desktop_font_or_default( font_checksum );
+#endif
 	m_font_checksum = font_checksum;
 	mp_font = Nx::CFontManager::sGetFont(m_font_checksum);
 	Dbg_MsgAssert(Nx::CFontManager::sTestFontLoaded(m_font_checksum), ("font %s isn't loaded", Script::FindChecksumName(m_font_checksum)));
@@ -870,6 +887,9 @@ void CTextBlockElement::SetMorph(Script::CStruct *pProps)
 void CTextBlockElement::SetFont(uint32 font_checksum)
 {
 	Dbg_MsgAssert(!m_font, ("font already set"));
+#ifdef THUG_DESKTOP
+	font_checksum = desktop_font_or_default( font_checksum );
+#endif
 	m_font = font_checksum;
 	Dbg_MsgAssert(Nx::CFontManager::sTestFontLoaded(m_font), ("font %s isn't loaded", Script::FindChecksumName(m_font)));
 

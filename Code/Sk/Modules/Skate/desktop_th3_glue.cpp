@@ -777,6 +777,59 @@ void DesktopTH3Update( Skate &mdl )
 				VLOG( "PS3", "test: BucketOp_Norm %d (%d dead), BucketOp_Rant %d (%d dead)", ns[0].n, ns[0].dead, ns[1].n, ns[1].dead );
 			}
 		}
+		// THUG_PS3_WATCH="a,b": log each named object's state every second;
+		// THUG_PS3_SCRIPTS="a,b": spawn those scripts, one every 3 s once the run is on;
+		// THUG_PS3_GOTO="x y z;x y z": teleport there, one every 4 s once the run is on (instead of the walk)
+		static Tmr::Time xt = 0, st = 0, gt = 0; static int si = 0, gi = 0;
+		if( const char *w = getenv( "THUG_PS3_WATCH" )) if( Tmr::GetTime() - xt > 1000 )
+		{
+			xt = Tmr::GetTime();
+			std::string l = w, r;
+			for( size_t a = 0; a <= l.size(); )
+			{
+				size_t b = l.find( ',', a ); if( b == std::string::npos ) b = l.size();
+				const std::string n = l.substr( a, b - a ); a = b + 1;
+				if( n.empty()) continue;
+				Obj::CObject *o = Obj::CCompositeObjectManager::Instance()->GetObjectByID( crc( n.c_str()));
+				char t[96];
+				snprintf( t, sizeof( t ), " %s=%s", n.c_str(), !o ? "none" : o->IsDead() ? "dead" : "alive" );
+				r += t;
+			}
+			VLOG( "PS3", "test: watch%s", r.c_str());
+		}
+		if( const char *sl = getenv( "THUG_PS3_SCRIPTS" )) if( actif && Tmr::GetTime() - st > 3000 )
+		{
+			st = Tmr::GetTime();
+			std::string l = sl; int k = 0;
+			for( size_t a = 0; a <= l.size(); ++k )
+			{
+				size_t b = l.find( ',', a ); if( b == std::string::npos ) b = l.size();
+				const std::string n = l.substr( a, b - a ); a = b + 1;
+				if( k != si ) continue;
+				VLOG( "PS3", "test: spawn %s", n.c_str());
+				Script::SpawnScript( crc( n.c_str()));
+			}
+			++si;
+		}
+		if( const char *gl = getenv( "THUG_PS3_GOTO" ))
+		{
+			if( actif && Tmr::GetTime() - gt > 4000 && mdl.GetLocalSkater())
+			{
+				gt = Tmr::GetTime();
+				std::string l = gl; int k = 0;
+				for( size_t a = 0; a <= l.size(); ++k )
+				{
+					size_t b = l.find( ';', a ); if( b == std::string::npos ) b = l.size();
+					const std::string n = l.substr( a, b - a ); a = b + 1;
+					float x, y, z;
+					if( k != gi || sscanf( n.c_str(), "%f %f %f", &x, &y, &z ) != 3 ) continue;
+					VLOG( "PS3", "test: goto %.0f %.0f %.0f", x, y, z );
+					mdl.GetLocalSkater()->VitaTeleport( Mth::Vector( x, y, z ), 0.0f );
+				}
+				++gi;
+			}
+		}
+		else {
 		// THUG_PS3_WALK: visit each object that watches the skater's distance (peds), one every 2 s
 		static Tmr::Time wt = 0; static int wi = 0;
 		if( getenv( "THUG_PS3_WALK" ) && Tmr::GetTime() - wt > 2000 && mdl.GetLocalSkater())
@@ -794,6 +847,7 @@ void DesktopTH3Update( Skate &mdl )
 				VLOG( "PS3", "walk %d: %s at %.0f %.0f %.0f", wi, Script::FindChecksumName( o->GetID()), q[X], q[Y], q[Z] );
 				mdl.GetLocalSkater()->VitaTeleport( q, 0.0f );
 			}
+		}
 		}
 	}
 	if( actif && !s_course ) debut_course();
