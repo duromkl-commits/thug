@@ -317,7 +317,10 @@ def drop_classic_guards(b):
 
 # THAW script functions THUG doesn't have, and THUG's equivalent.
 THAW_ONLY = {crc('SpawnScriptNow'): crc('SpawnScript'), crc('SpawnScriptLater'): crc('SpawnScript'),
-             crc('Obj_SpawnScriptNow'): crc('Obj_SpawnScript'), crc('Obj_SpawnScriptLater'): crc('Obj_SpawnScript')}
+             crc('Obj_SpawnScriptNow'): crc('Obj_SpawnScript'), crc('Obj_SpawnScriptLater'): crc('Obj_SpawnScript'),
+             # ReTHAWed's water kill (Tokyo's fountains and the sea beyond the
+             # streets): THPS3 calls SK3_KillSkater_Water there, which THUG has
+             0x90214b5b: crc('SK3_KillSkater_Water')}
 
 
 def fix_code(code):
@@ -717,9 +720,13 @@ def th3_level(L, dst):
     r.live = sum(1 for t, _, _ in lv.peds.values() if t in r.models)
     r.keep = lambda t, c, v: c not in lv.items
     # THPS3's career questions, answered by the Pro Skater 3 career
-    lv.rename({crc('IsCareerMode'): crc('DesktopTH3InCareer'), crc('GetGoal'): crc('DesktopTH3GetGoal')})
+    # and its career flags (Tokyo's TOK_SECRET_AREA_OPEN): THPS3 numbers, not THUG's story flags
+    lv.rename({crc('IsCareerMode'): crc('DesktopTH3InCareer'), crc('GetGoal'): crc('DesktopTH3GetGoal'),
+               crc('SetFlag'): crc('DesktopTH3SetFlag'), crc('GetFlag'): crc('DesktopTH3GetFlag'),
+               crc('UnSetFlag'): crc('DesktopTH3UnSetFlag')})
     r.scripts_code = lv.code()
     r.level_code = TH3.anim_set_script(r.anims) + TH3.level_anims_script()
+    r.sounds = lv.sounds
     return r
 
 
@@ -746,6 +753,8 @@ def convert_level(pak, L, dst):
     roots = {c: v for t, c, v in Q.QB(main).items if isinstance(v, Q.Struct)}
     cams = load_cameras(pak, L, o)
     th3 = th3_level(L, dst)
+    if th3 and th3.sounds:
+        snd = (snd or b'') + th3.sounds		# THPS3's own level sounds (<Lv>_Startup)
     peds, models, keep = (th3.peds, th3.models, th3.keep) if th3 else (None, None, None)
     ctl = th3.lv.controllers if th3 else None
     q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl)},

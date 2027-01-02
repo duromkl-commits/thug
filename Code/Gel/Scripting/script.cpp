@@ -1990,6 +1990,7 @@ bool CScript::execute_command()
 			// of warning messages when running the load sound scripts.
 			//#else
 			printf ("WARNING: script %s not found, ignoring in default level.\n",FindChecksumName(name));
+			VLOG( "QB", "missing script 0x%08x called from 0x%08x", name, mScriptChecksum );
 			//#endif
 			return true;
 		}

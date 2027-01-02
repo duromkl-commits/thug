@@ -164,6 +164,42 @@ def refs(b):
     return out
 
 
+def level_take(L):
+    """th3_levels/<L>.txt: THPS3 scripts a level takes over from ReTHAWed's
+    (one name a line, # comments): its level events ReTHAWed stubbed out,
+    changed or left undefined. What they call comes along, as for the peds."""
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'th3_levels', L + '.txt')
+    if not os.path.exists(f):
+        return []
+    return [crc(l.split('#')[0].strip()) for l in open(f) if l.split('#')[0].strip()]
+
+
+C_LOADSOUND = crc('LoadSound')
+
+
+def startup_sounds(b):
+    """THPS3's <Lv>_Startup LoadSound lines (the level's own sounds, with their
+    volume, dropoff and pitch) -> the same lines for THPS3's loose files,
+    "@thps3\\data\\Sounds\\Tok\\Tok_jet.wav" (THUG's own sound wins when it
+    has one of that name: LoadSound skips a loaded name)."""
+    if not b or b[0] != 0x23:
+        return b''
+    out, i, n = bytearray(), 6, len(b)
+    while i < n and b[i] != 0x24:
+        if b[i] == 0x16 and struct.unpack_from('<I', b, i + 1)[0] == C_LOADSOUND and b[i + 5] == 0x1b:
+            j = i
+            while j < n and b[j] not in (1, 2, 0x24):
+                j = skip(b, j, 4)
+            ln = struct.unpack_from('<I', b, i + 6)[0]
+            path = b[i + 10:i + 9 + ln].decode('latin1')
+            np_ = ('@thps3\\data\\Sounds\\%s.wav' % path).encode() + b'\0'
+            out += b'\x01' + b[i:i + 5] + b'\x1b' + struct.pack('<I', len(np_)) + np_ + b[i + 10 + ln:j]
+            i = j
+            continue
+        i = skip(b, i, 4)
+    return bytes(out + b'\x01') if out else b''
+
+
 class Level:
     """What a converted level takes from THPS3 (see the module notes)."""
 
@@ -181,7 +217,9 @@ class Level:
         self.controllers = controller_nodes(lq)
         thug = defined_names(thug_scripts) | cfunc_names()
         todo = [s for _, s, _ in self.peds.values() if s in pool] + \
-            [s for s, _ in self.controllers.values() if s in pool]
+            [s for s, _ in self.controllers.values() if s in pool] + \
+            [s for s in level_take(L) if s in pool]
+        self.sounds = startup_sounds(pool.get(crc(lv + '_Startup')))
         self.items = {}
         self.thug_kept = set()
         while todo:
