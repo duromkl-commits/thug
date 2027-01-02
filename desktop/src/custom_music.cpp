@@ -1982,7 +1982,7 @@ static const char *s_demented_scripts =
 	"if GotParam lose\n"
 	"PlaySkaterCamAnim skater = 0 name = <CameraSkaterJudged> play_hold\n"
 	"wait 1 second\n"
-	"desktop_th3_comp_msg id = desktop_th3_comp_c text = \"You Did Not Place.\\nMaybe next time.\" pos = (320,300) scale = 1.2\n"
+	"desktop_th3_comp_msg id = desktop_th3_comp_c text = <lose_text> pos = (320,300) scale = 1.2\n"
 	"else\n"
 	"PlaySkaterCamAnim skater = 0 name = <CameraCompEnd_Win>\n"
 	"wait 30 gameframes\n"
