@@ -74,6 +74,29 @@ def cfunc_names():
     return {crc(n) for n in re.findall(r'\{\s*"([A-Za-z_0-9]+)"\s*,', open(f).read())}
 
 
+def runtime_names():
+    """Scripts the desktop build compiles at boot (desktop/src/*.cpp,
+    "script <name>" lines): a level qb's script of the same name would
+    replace them (ParseQB), so THPS3's own versions are not imported. THPS3's
+    Got_TrickSpot / Got_ScriptedN are such bridges to the Pro Skater 3 career
+    (DesktopTH3Got): THPS3's copies call THUG's SetGoal, which never counts."""
+    import re
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src')
+    out = set()
+    for f in os.listdir(d):
+        if f.endswith('.cpp'):
+            out |= {crc(n) for n in re.findall(r'"script ([A-Za-z_0-9]+)\\n"', open(os.path.join(d, f), errors='replace').read())}
+    return out
+
+
+def member_names():
+    """THUG's object member functions (ftables.cpp's name list: Obj_*,
+    TriggerType, Vibrate...), which scripts call like C functions."""
+    import re
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Code', 'Sk', 'Scripting', 'ftables.cpp')
+    return {crc(n) for n in re.findall(r'^\s*"([A-Za-z_0-9]+)",', open(f).read(), re.M)}
+
+
 def ped_nodes(d):
     """THPS3 level qb -> {node name: (type, TriggerScript, CreatedAtStart)}
     for its Pedestrian nodes."""
@@ -155,6 +178,37 @@ def controller_nodes(d):
     return out
 
 
+def node_triggers(d):
+    """THPS3 level qb -> {node name: (class, TriggerScript)} for every node with one."""
+    i = d.find(b'\x16' + struct.pack('<I', C_NODEARRAY) + b'\x07')
+    out = {}
+    if i < 0:
+        return out
+    i += 6
+    depth, f = 0, None
+    while i < len(d) and d[i]:
+        t = d[i]
+        if t == 3:
+            depth += 1
+            if depth == 1: f = {}
+        elif t == 4:
+            if depth == 1 and C_NAME in f and C_TRIGGER in f:
+                out[f[C_NAME]] = (f.get(C_CLASS), f[C_TRIGGER])
+            depth -= 1
+        elif t == 6 and depth == 0:
+            break
+        elif t == 0x16 and depth == 1 and d[i + 5] == 7 and d[i + 6] == 0x16:
+            f[struct.unpack_from('<I', d, i + 1)[0]] = struct.unpack_from('<I', d, i + 7)[0]
+        i = skip(d, i, 4)
+    return out
+
+
+# THPS3 globals a converted level must not take: stat points and deck icons
+# are left out of the Pro Skater 3 career; the competition's run-in is the
+# competition system's.
+NOT_TAKEN = {crc(n) for n in ('Goal_Stat_Point', 'Goal_Deck_Icon', 'SkaterWaitForRunIn')}
+
+
 def refs(b):
     i, out = 0, set()
     while i < len(b):
@@ -162,6 +216,42 @@ def refs(b):
             out.add(struct.unpack_from('<I', b, i + 1)[0])
         i = skip(b, i, 4)
     return out
+
+
+def level_take(L):
+    """th3_levels/<L>.txt: THPS3 scripts a level takes over from ReTHAWed's
+    (one name a line, # comments): its level events ReTHAWed stubbed out,
+    changed or left undefined. What they call comes along, as for the peds."""
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'th3_levels', L + '.txt')
+    if not os.path.exists(f):
+        return []
+    return [crc(l.split('#')[0].strip()) for l in open(f) if l.split('#')[0].strip()]
+
+
+C_LOADSOUND = crc('LoadSound')
+
+
+def startup_sounds(b):
+    """THPS3's <Lv>_Startup LoadSound lines (the level's own sounds, with their
+    volume, dropoff and pitch) -> the same lines for THPS3's loose files,
+    "@thps3\\data\\Sounds\\Tok\\Tok_jet.wav" (THUG's own sound wins when it
+    has one of that name: LoadSound skips a loaded name)."""
+    if not b or b[0] != 0x23:
+        return b''
+    out, i, n = bytearray(), 6, len(b)
+    while i < n and b[i] != 0x24:
+        if b[i] == 0x16 and struct.unpack_from('<I', b, i + 1)[0] == C_LOADSOUND and b[i + 5] == 0x1b:
+            j = i
+            while j < n and b[j] not in (1, 2, 0x24):
+                j = skip(b, j, 4)
+            ln = struct.unpack_from('<I', b, i + 6)[0]
+            path = b[i + 10:i + 9 + ln].decode('latin1')
+            np_ = ('@thps3\\data\\Sounds\\%s.wav' % path).encode() + b'\0'
+            out += b'\x01' + b[i:i + 5] + b'\x1b' + struct.pack('<I', len(np_)) + np_ + b[i + 10 + ln:j]
+            i = j
+            continue
+        i = skip(b, i, 4)
+    return bytes(out + b'\x01') if out else b''
 
 
 class Level:
@@ -179,14 +269,60 @@ class Level:
         self.peds = ped_nodes(lq)
         self.names = name_strings(lq)
         self.controllers = controller_nodes(lq)
-        thug = defined_names(thug_scripts) | cfunc_names()
+        self.triggers = node_triggers(lq)
+        self.pool = pool
+        self.thug = thug = defined_names(thug_scripts) | cfunc_names() | runtime_names()
         todo = [s for _, s, _ in self.peds.values() if s in pool] + \
-            [s for s, _ in self.controllers.values() if s in pool]
+            [s for s, _ in self.controllers.values() if s in pool] + \
+            [s for s in level_take(L) if s in pool]
+        self.sounds = startup_sounds(pool.get(crc(lv + '_Startup')))
         self.items = {}
         self.thug_kept = set()
+        self.take(todo)
+
+    def replace_stubs(self, rt_scripts, rt_defined, rt_refs, is_stub, rt_calls=None):
+        """THPS3's own scripts where ReTHAWed's are stubs or missing.
+
+        ReTHAWed made every proximity trigger 'return' first (Skater
+        Island's sharks, crowds, judges, fish and ocean sounds were never
+        created), emptied or Die'd some node scripts (crowds, trash cans) and
+        left out scripts its own ones still call (Skater Island's sprinklers,
+        crowds, reverb zones, career door/cannon flags). rt_scripts: the zone's
+        scripts {checksum: THAW code}; rt_defined: every name the zone
+        defines; rt_refs: every name its scripts use; rt_calls: {script:
+        names it calls}. A ReTHAWed script that calls what neither THUG nor
+        the zone nor THPS3 has (THAW's particle functions in Skater
+        Island's cannon scripts: THUG ends a script there), or calls such a
+        script of the zone, is THPS3's own too."""
+        todo = []
+        known = self.thug | member_names() | rt_defined | set(self.pool)
+        bad = {c for c, calls in (rt_calls or {}).items() if calls - known}
+        grew = True
+        while grew:
+            grew = False
+            for c, calls in (rt_calls or {}).items():
+                if c not in bad and calls & bad:
+                    bad.add(c); grew = True
+        self.broken = bad
+        todo += [c for c in bad if c in self.pool and c not in self.thug and len(self.pool[c]) > 8]
+        for cls, c in self.triggers.values():
+            if c not in self.pool or c in self.thug:
+                continue
+            # (THPS3's own empty ones are left as they are)
+            if c in rt_scripts and is_stub(rt_scripts[c]) and len(self.pool[c]) > 8:
+                todo.append(c)
+        for c in rt_refs:
+            if c in self.pool and c not in rt_defined and c not in self.thug and c not in NOT_TAKEN:
+                todo.append(c)
+        n = len(self.items)
+        self.take(todo)
+        return len(self.items) - n
+
+    def take(self, todo):
+        pool, thug = self.pool, self.thug
         while todo:
             c = todo.pop()
-            if c in self.items:
+            if c in self.items or c in NOT_TAKEN:
                 continue
             if c in thug:
                 self.thug_kept.add(c)

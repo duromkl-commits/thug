@@ -317,7 +317,10 @@ def drop_classic_guards(b):
 
 # THAW script functions THUG doesn't have, and THUG's equivalent.
 THAW_ONLY = {crc('SpawnScriptNow'): crc('SpawnScript'), crc('SpawnScriptLater'): crc('SpawnScript'),
-             crc('Obj_SpawnScriptNow'): crc('Obj_SpawnScript'), crc('Obj_SpawnScriptLater'): crc('Obj_SpawnScript')}
+             crc('Obj_SpawnScriptNow'): crc('Obj_SpawnScript'), crc('Obj_SpawnScriptLater'): crc('Obj_SpawnScript'),
+             # ReTHAWed's water kill (Tokyo's fountains and the sea beyond the
+             # streets): THPS3 calls SK3_KillSkater_Water there, which THUG has
+             0x90214b5b: crc('SK3_KillSkater_Water')}
 
 
 def fix_code(code):
@@ -647,15 +650,15 @@ def th3_ped(fields, ped, model):
 def th3_controller(fields, ctl):
     """A ReTHAWed game object made THPS3's script-only controller."""
     script, created = ctl
-    drop = {crc('Model'), crc('TriggerScript')}
+    drop = {crc('Model'), crc('TriggerScript'), crc('Class'), crc('CollisionMode')}
     e = [(k, v) for k, v in fields if k not in drop and not (k == 0 and v == crc('CreatedAtStart'))]
-    e.append((crc('TriggerScript'), Q.Key(script)))
+    e += [(crc('Class'), Q.Key(crc('GameObject'))), (crc('TriggerScript'), Q.Key(script))]
     if created:
         e.append((0, Q.Key(crc('CreatedAtStart'))))
     return e
 
 
-def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl=None):
+def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl=None, solid=None):
     """Node array fix-up: THAW's node compression and model objects.
 
     Bigger zones store shared node fields once, as root structs
@@ -672,6 +675,9 @@ def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl
                 e.append((k, v))
         return e
 
+    if solid is None:
+        solid = sectors
+
     def fix(nodes):
         out = []
         for n in nodes:
@@ -682,7 +688,12 @@ def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl
             if ped and ped[0] in (th3_models or {}):
                 out.append(Q.Struct(th3_ped(e, ped, th3_models[ped[0]])))
                 continue
-            if cls == crc('GameObject') and nm in (th3_ctl or {}) and nm not in sectors:
+            # THPS3's model-less GameObjects are script controllers unless
+            # their sector has geometry (a mover). ReTHAWed gives LA's quake
+            # controllers (Quake_Checker, Quake_North...) empty sectors, and
+            # makes some (TRG_Quaker, which starts the earthquake) sector-less
+            # LevelObjects.
+            if cls in (crc('GameObject'), crc('LevelObject')) and nm in (th3_ctl or {}) and nm not in solid:
                 out.append(Q.Struct(th3_controller(e, th3_ctl[nm])))
                 continue
             if cls in INERT_CLASSES or (cls == crc('LevelObject') and nm not in sectors):
@@ -697,8 +708,39 @@ class TH3Level:
     pass
 
 
-def th3_level(L, dst):
-    """THPS3's peds for a THPS3 level (th3_import.py), when its data is set."""
+def is_stub(code):
+    """A ReTHAWed script that does nothing: empty, 'return' first, or only Die."""
+    toks = [(t, b) for i, t, b in Q.tokens(code) if t not in (1, 2)]
+    if toks and toks[-1][0] == 0x24:
+        toks = toks[:-1]
+    if not toks or toks[0][0] == 0x29:
+        return True
+    return len(toks) == 1 and toks[0][0] == 0x16 and struct.unpack_from('<I', toks[0][1], 1)[0] == crc('Die')
+
+
+def zone_scripts(qbs):
+    """The zone's scripts {checksum: THAW code}, every name it defines
+    (scripts and globals), every name its scripts use and {script: names it
+    calls} (a name first on a line, or after if / NOT)."""
+    scripts, defined, used, calls = {}, set(), set(), {}
+    for b in qbs:
+        for t, c, v in Q.QB(b).items:
+            defined.add(c)
+            if isinstance(v, Q.Script):
+                scripts[c] = v.code
+                used |= {struct.unpack_from('<I', tb, 1)[0] for i, tk, tb in Q.tokens(v.code) if tk == 0x16}
+                cs, prev = set(), 1
+                for i, tk, tb in Q.tokens(v.code):
+                    if tk == 0x16 and prev in (1, 2, 0x25, 0x47, 0x39, 0x26, 0x48):
+                        cs.add(struct.unpack_from('<I', tb, 1)[0])
+                    prev = tk
+                calls[c] = cs
+    return scripts, defined, used, calls
+
+
+def th3_level(L, dst, zone=None):
+    """THPS3's peds for a THPS3 level (th3_import.py), when its data is set.
+    zone: zone_scripts() of the ReTHAWed zone, for replace_stubs."""
     th3_data, thug_scripts = os.environ.get('THPS3_DATA'), os.environ.get('THUG_SCRIPTS')
     if L not in TH3.LEVELS or not th3_data or not thug_scripts:
         return None
@@ -713,13 +755,18 @@ def th3_level(L, dst):
             # THPS3 names some ped types with a letter ReTHAWed's model lacks
             # (Canada's bullies: Ped_Bully_A, model ped_bully)
             r.models.setdefault(crc(d[4:] + '_a'), r.models[crc(d[4:])])
+    r.stubs = lv.replace_stubs(*zone[:3], is_stub, zone[3]) if zone else 0
     r.peds = lv.peds
     r.live = sum(1 for t, _, _ in lv.peds.values() if t in r.models)
     r.keep = lambda t, c, v: c not in lv.items
     # THPS3's career questions, answered by the Pro Skater 3 career
-    lv.rename({crc('IsCareerMode'): crc('DesktopTH3InCareer'), crc('GetGoal'): crc('DesktopTH3GetGoal')})
+    # and its career flags (Tokyo's TOK_SECRET_AREA_OPEN): THPS3 numbers, not THUG's story flags
+    lv.rename({crc('IsCareerMode'): crc('DesktopTH3InCareer'), crc('GetGoal'): crc('DesktopTH3GetGoal'),
+               crc('SetFlag'): crc('DesktopTH3SetFlag'), crc('GetFlag'): crc('DesktopTH3GetFlag'),
+               crc('UnSetFlag'): crc('DesktopTH3UnSetFlag')})
     r.scripts_code = lv.code()
     r.level_code = TH3.anim_set_script(r.anims) + TH3.level_anims_script()
+    r.sounds = lv.sounds
     return r
 
 
@@ -746,9 +793,12 @@ def convert_level(pak, L, dst):
     roots = {c: v for t, c, v in Q.QB(main).items if isinstance(v, Q.Struct)}
     cams = load_cameras(pak, L, o)
     th3 = th3_level(L, dst)
+    if th3 and th3.sounds:
+        snd = (snd or b'') + th3.sounds		# THPS3's own level sounds (<Lv>_Startup)
     peds, models, keep = (th3.peds, th3.models, th3.keep) if th3 else (None, None, None)
     ctl = th3.lv.controllers if th3 else None
-    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl)},
+    solid = set(sector_geometry(next(b for t, n, b in files if t == T_SCN))) if th3 else None
+    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl, solid)},
                       keep=keep, extra={crc('LoadTerrain'): snd} if snd else None,
                       add={crc('LoadTerrain'): default_load_terrain() + (snd or b'') + b'\x24',
                            **({crc('LoadCameras'): cams} if cams else {})})
@@ -769,8 +819,8 @@ def convert_level(pak, L, dst):
     s, _ = qb_to_thug(sc, {crc(zone + '_setup'): crc(L + '_setup')}, keep=keep) if sc else (b'\x01\x00', None)
     if th3:
         s = s[:-1] + th3.scripts_code + b'\x00'
-        print('  THPS3: %d peds live, %d controllers, %d scripts and globals, %d animations' % (
-            th3.live, len(th3.lv.controllers), len(th3.lv.items), len(th3.anims)))
+        print('  THPS3: %d peds live, %d controllers, %d scripts and globals (%d for ReTHAWed stubs), %d animations' % (
+            th3.live, len(th3.lv.controllers), len(th3.lv.items), th3.stubs, len(th3.anims)))
     s = drop_classic_guards(s)
     open(os.path.join(o, L + '_scripts.qb'), 'wb').write(s)
     print('%s: %d sectors, %d bytes scene, %d bytes collision -> %s' % (L, len(sectors), len(scn), len(col), o))

@@ -5968,6 +5968,32 @@ bool DoNodeAction( Script::CStruct *pParams, Script::CScript *pScript, int actio
 	if ( pParams->ContainsFlag( 0x2e7d5ee7 ) || // checksum 'links'
 		( useCurrentLinks = pParams->ContainsFlag( 0xbceb479a ) ) ) // checksum 'currentlinks'
 	{
+#ifdef THUG_DESKTOP
+		// THPS3's level scripts still use it: a proximity trigger's
+		// "if inside Create Links else Kill Links" (Skater Island's sharks,
+		// crowds, judges, fish and ocean sounds). The nodes linked from the
+		// named node, or from the node the script runs for.
+		{
+			int n = -1;
+			if ( pParams->GetChecksumOrStringChecksum( 0xa1dc81f9, &nameChecksum ) ) // checksum 'name'
+				n = SkateScript::FindNamedNode( nameChecksum );
+			else if ( pScript )
+				n = pScript->mNode;
+			Script::CStruct *pn = n >= 0 ? SkateScript::GetNode( n ) : NULL;
+			if ( !pn )
+			{
+				VLOG( "LVL", "%s links: no node (%s)", action == NODE_ACTION_CREATE ? "Create" : "Kill",
+					pScript ? Script::FindChecksumName( pScript->mScriptChecksum ) : "?" );
+				return ( false );
+			}
+			const int nl = SkateScript::GetNumLinks( pn );
+			for ( i = 0; i < nl; i++ )
+				if ( DoNodeActionFromNodeNum( SkateScript::GetLink( pn, i ), action, pScript, pParams )
+					&& action == NODE_ACTION_CHECK_IF_ALIVE )
+					return ( true );
+			return ( action != NODE_ACTION_CHECK_IF_ALIVE );
+		}
+#endif
 		Dbg_MsgAssert(0,("%s:  DoNodeAction with links or currentlinks is deprecated",pScript->GetScriptInfo()));
 	
 		/*
@@ -9802,8 +9828,14 @@ bool ScriptDoFlash( Script::CStruct *pParams, Script::CScript *pScript )
 			{
 				// No skater parameter provided, so assume running from a skater script.
 				Obj::CSkater* p_skater = static_cast <Obj::CSkater*>( pScript->mpObject.Convert() );
+#ifdef THUG_DESKTOP
+				// THPS3's level scripts flash from object-less scripts too
+				// (Skater Island's cannons): the first skater then
+				skater_num = p_skater ? p_skater->GetSkaterNumber() : 0;
+#else
 				Dbg_Assert( p_skater );
 				skater_num = p_skater->GetSkaterNumber();
+#endif
 			}
 		}
 

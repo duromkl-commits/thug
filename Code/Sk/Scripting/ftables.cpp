@@ -736,7 +736,11 @@ SCFunction CFunctionLookupTable[]=
 	{"Obj_VarInc",			CFuncs::ScriptDesktopTH3VarInc},
 	{"Obj_VarGE",			CFuncs::ScriptDesktopTH3VarGE},
 	{"DesktopTH3InCareer",		CFuncs::ScriptDesktopTH3InCareer},
+	{"DesktopClassicRules",		CFuncs::ScriptDesktopClassicRules},
 	{"DesktopTH3GetGoal",		CFuncs::ScriptDesktopTH3GetGoal},
+	{"DesktopTH3SetFlag",		CFuncs::ScriptDesktopTH3SetFlag},
+	{"DesktopTH3UnSetFlag",		CFuncs::ScriptDesktopTH3UnSetFlag},
+	{"DesktopTH3GetFlag",		CFuncs::ScriptDesktopTH3GetFlag},
 	{"DesktopTH3Run",		CFuncs::ScriptDesktopTH3Run},
 	// THAW goal_utilities functions ReTHAWed's THPS3 level scripts call,
 	// by checksum (names unknown; RegisterCFunctions reads "#hex")

@@ -49,6 +49,8 @@
 #include <math.h>
 #include <map>
 #include <deque>
+#include <vector>
+#include <string>
 
 #include <gel/scripting/script.h>
 #include <gel/scripting/struct.h>
@@ -72,6 +74,8 @@
 #include "vita_log.h"
 
 #include <string>
+
+void desktop_rules_selftest( void );	// desktop_rules.cpp
 
 namespace
 {
@@ -465,6 +469,7 @@ static void debut_course( void )
 		          s_tab[s_niv].s[2] / 1000, s_tab[s_niv].s[2] % 1000 );
 		message( t );
 		VLOG( "PS3", "%s competition run starts", s_tab[s_niv].nom );
+		if( getenv( "THUG_PS3_TEST" )) Script::SpawnScript( "desktop_th3_selftest" );	// headless test runs only
 		return;
 	}
 	// S-K-A-T-E at THPS3's line for this skater, the tape; only what's still to get
@@ -506,6 +511,7 @@ static void debut_course( void )
 	}
 	VLOG( "PS3", "%s run starts (SKATE line %d)", s_tab[s_niv].nom, l );
 	if( getenv( "THUG_PS3_TEST" )) Script::SpawnScript( "desktop_th3_selftest" );	// headless test runs only
+	if( getenv( "THUG_PS3_TEST" )) desktop_rules_selftest();
 }
 
 static void fin_course( void )
@@ -771,6 +777,59 @@ void DesktopTH3Update( Skate &mdl )
 				VLOG( "PS3", "test: BucketOp_Norm %d (%d dead), BucketOp_Rant %d (%d dead)", ns[0].n, ns[0].dead, ns[1].n, ns[1].dead );
 			}
 		}
+		// THUG_PS3_WATCH="a,b": log each named object's state every second;
+		// THUG_PS3_SCRIPTS="a,b": spawn those scripts, one every 3 s once the run is on;
+		// THUG_PS3_GOTO="x y z;x y z": teleport there, one every 4 s once the run is on (instead of the walk)
+		static Tmr::Time xt = 0, st = 0, gt = 0; static int si = 0, gi = 0;
+		if( const char *w = getenv( "THUG_PS3_WATCH" )) if( Tmr::GetTime() - xt > 1000 )
+		{
+			xt = Tmr::GetTime();
+			std::string l = w, r;
+			for( size_t a = 0; a <= l.size(); )
+			{
+				size_t b = l.find( ',', a ); if( b == std::string::npos ) b = l.size();
+				const std::string n = l.substr( a, b - a ); a = b + 1;
+				if( n.empty()) continue;
+				Obj::CObject *o = Obj::CCompositeObjectManager::Instance()->GetObjectByID( crc( n.c_str()));
+				char t[96];
+				snprintf( t, sizeof( t ), " %s=%s", n.c_str(), !o ? "none" : o->IsDead() ? "dead" : "alive" );
+				r += t;
+			}
+			VLOG( "PS3", "test: watch%s", r.c_str());
+		}
+		if( const char *sl = getenv( "THUG_PS3_SCRIPTS" )) if( actif && Tmr::GetTime() - st > 3000 )
+		{
+			st = Tmr::GetTime();
+			std::string l = sl; int k = 0;
+			for( size_t a = 0; a <= l.size(); ++k )
+			{
+				size_t b = l.find( ',', a ); if( b == std::string::npos ) b = l.size();
+				const std::string n = l.substr( a, b - a ); a = b + 1;
+				if( k != si ) continue;
+				VLOG( "PS3", "test: spawn %s", n.c_str());
+				Script::SpawnScript( crc( n.c_str()));
+			}
+			++si;
+		}
+		if( const char *gl = getenv( "THUG_PS3_GOTO" ))
+		{
+			if( actif && Tmr::GetTime() - gt > 4000 && mdl.GetLocalSkater())
+			{
+				gt = Tmr::GetTime();
+				std::string l = gl; int k = 0;
+				for( size_t a = 0; a <= l.size(); ++k )
+				{
+					size_t b = l.find( ';', a ); if( b == std::string::npos ) b = l.size();
+					const std::string n = l.substr( a, b - a ); a = b + 1;
+					float x, y, z;
+					if( k != gi || sscanf( n.c_str(), "%f %f %f", &x, &y, &z ) != 3 ) continue;
+					VLOG( "PS3", "test: goto %.0f %.0f %.0f", x, y, z );
+					mdl.GetLocalSkater()->VitaTeleport( Mth::Vector( x, y, z ), 0.0f );
+				}
+				++gi;
+			}
+		}
+		else {
 		// THUG_PS3_WALK: visit each object that watches the skater's distance (peds), one every 2 s
 		static Tmr::Time wt = 0; static int wi = 0;
 		if( getenv( "THUG_PS3_WALK" ) && Tmr::GetTime() - wt > 2000 && mdl.GetLocalSkater())
@@ -788,6 +847,7 @@ void DesktopTH3Update( Skate &mdl )
 				VLOG( "PS3", "walk %d: %s at %.0f %.0f %.0f", wi, Script::FindChecksumName( o->GetID()), q[X], q[Y], q[Z] );
 				mdl.GetLocalSkater()->VitaTeleport( q, 0.0f );
 			}
+		}
 		}
 	}
 	if( actif && !s_course ) debut_course();
@@ -992,6 +1052,111 @@ bool ScriptDesktopTH3TrickspotStyle( Script::CStruct *pParams, Script::CScript *
 bool ScriptDesktopTH3InCareer( Script::CStruct *pParams, Script::CScript *pScript )
 {
 	return s_choix && s_niv >= 0;
+}
+
+// THPS3's level flags (SetFlag flag = n, 0-31 per level: Tokyo's
+// TOK_SECRET_AREA_OPEN, Canada's LEVEL_FLAG_PED_n_IMPRESSED): THPS3 keeps them
+// in the career, per level. THUG's SetFlag is its own story's, so the
+// converter points THPS3's scripts here. In a Pro Skater 3 career they are kept
+// per skater in thug_ps3_flags.dat; anywhere else only until the level changes.
+static std::map<uint32, std::vector<uint32> > s_dr3;
+static bool s_dr3_lu = false;
+static uint32 s_dr3_libre = 0, s_dr3_libre_niv = 0;
+static const char *s_dr3_fichier = "thug_ps3_flags.dat";
+
+static uint32 *drapeaux3( void )
+{
+	if( !s_choix || s_niv < 0 )
+	{
+		const uint32 l = Mdl::Skate::Instance()->m_cur_level;
+		if( l != s_dr3_libre_niv ) { s_dr3_libre_niv = l; s_dr3_libre = 0; }
+		return &s_dr3_libre;
+	}
+	if( !s_dr3_lu )
+	{
+		s_dr3_lu = true;
+		unsigned n = 0;
+		char *t = (char *)extras_file_read( s_dr3_fichier, &n );
+		if( t )
+		{
+			std::string tout( t, n );
+			free( t );
+			size_t d = 0;
+			while( d < tout.size())
+			{
+				size_t f = tout.find( '\n', d );
+				if( f == std::string::npos ) f = tout.size();
+				const std::string ligne = tout.substr( d, f - d );
+				d = f + 1;
+				unsigned k = 0, v[NB_NIV];
+				if( sscanf( ligne.c_str(), "%x %x %x %x %x %x %x %x %x %x", &k,
+				            &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8] ) == 1 + NB_NIV )
+					s_dr3[k].assign( v, v + NB_NIV );
+			}
+		}
+	}
+	std::vector<uint32> &v = s_dr3[cle()];
+	if( v.size() != NB_NIV ) v.assign( NB_NIV, 0u );
+	return &v[s_niv];
+}
+
+static void drapeaux3_ecrit( void )
+{
+	if( !s_choix || s_niv < 0 ) return;
+	std::string t;
+	for( std::map<uint32, std::vector<uint32> >::const_iterator i = s_dr3.begin(); i != s_dr3.end(); ++i )
+	{
+		if( i->second.size() != NB_NIV ) continue;
+		char l[160];
+		const uint32 *v = &i->second[0];
+		snprintf( l, sizeof( l ), "%08x %x %x %x %x %x %x %x %x %x\n", (unsigned)i->first,
+		          v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] );
+		t += l;
+	}
+	extras_file_write( s_dr3_fichier, t.data(), (unsigned)t.size());
+}
+
+static int drapeau3_num( Script::CStruct *pParams )
+{
+	int f = -1;
+	pParams->GetInteger( crc( "flag" ), &f, Script::NO_ASSERT );
+	return ( f >= 0 && f < 32 ) ? f : -1;
+}
+
+// @script | DesktopTH3SetFlag | desktop: THPS3's SetFlag flag = n (a THPS3 level flag)
+bool ScriptDesktopTH3SetFlag( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	const int f = drapeau3_num( pParams );
+	if( f < 0 ) return true;
+	uint32 *d = drapeaux3();
+	if( !( *d & ( 1u << f )))
+	{
+		*d |= 1u << f;
+		VLOG( "PS3", "THPS3 level flag %d set", f );
+		drapeaux3_ecrit();
+	}
+	return true;
+}
+
+// @script | DesktopTH3UnSetFlag | desktop: THPS3's UnSetFlag flag = n
+bool ScriptDesktopTH3UnSetFlag( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	const int f = drapeau3_num( pParams );
+	if( f < 0 ) return true;
+	uint32 *d = drapeaux3();
+	if( *d & ( 1u << f ))
+	{
+		*d &= ~( 1u << f );
+		drapeaux3_ecrit();
+	}
+	return true;
+}
+
+// @script | DesktopTH3GetFlag | desktop: THPS3's GetFlag flag = n: true when set
+bool ScriptDesktopTH3GetFlag( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	const int f = drapeau3_num( pParams );
+	return f >= 0 && ( *drapeaux3() & ( 1u << f ));
 }
 
 // @script | DesktopTH3GetGoal | desktop: THPS3's GetGoal goal = n (THPS3's
