@@ -682,6 +682,10 @@ def th3_controller(fields, ctl):
 # Classes whose CreatedAtStart follows THPS3's in a th3_import.FULL level
 # (ProximNode: ReTHAWed dropped CreatedAtStart from Skater Island's 20
 # perched-bird proximity nodes, so the birds were never made)
+# ProximNode: ReTHAWed dropped its CreatedAtStart, and THUG runs an inactive
+# proximity node's script once as 'outside' at load (Proxim_AddNode ->
+# SetActive(false)): Canada's bully, snowball victim, Chuck's laughers, birds
+# and snowmobiles were all killed before the run began.
 TH3_CREATED_CLASSES = {crc('LevelGeometry'), crc('LevelObject'), crc('RailNode'), crc('ProximNode')}
 
 

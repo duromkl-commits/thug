@@ -924,7 +924,8 @@ bool ScriptDesktopTH3Career( Script::CStruct *pParams, Script::CScript *pScript 
 // End Competition: the clock goes to 0:00, so the run ends once the skater
 // lands, as at time-up (true); with no run on, the run is just over (false).
 // retry: a fresh run from the level's start (the one on is dropped).
-// unload: a level is about to load. goals: adds title and text, the View Goals List text.
+// unload: a level is about to load. clock_pause / clock_resume: THPS3's
+// PauseClock / UnPauseClock. goals: adds title and text, the View Goals List text.
 bool ScriptDesktopTH3Run( Script::CStruct *pParams, Script::CScript *pScript )
 {
 	if( !s_choix || s_niv < 0 ) return false;
@@ -946,6 +947,15 @@ bool ScriptDesktopTH3Run( Script::CStruct *pParams, Script::CScript *pScript )
 		return true;
 	}
 	if( pParams->ContainsFlag( crc( "comp" ))) return comp();
+	// THPS3's PauseClock / UnPauseClock (Canada's snow-dump camera, the log
+	// loader): the run's clock stops while a goal's camera plays
+	if( pParams->ContainsFlag( crc( "clock_pause" )) || pParams->ContainsFlag( crc( "clock_resume" )))
+	{
+		if( !g || !g->IsActive()) return false;
+		if( pParams->ContainsFlag( crc( "clock_pause" ))) g->PauseGoal(); else g->UnPauseGoal();
+		VLOG( "PS3", "clock %s", g->IsPaused() ? "paused" : "running" );
+		return true;
+	}
 	if( pParams->ContainsFlag( crc( "intro_on" ))) return s_intro;
 	if( pParams->ContainsFlag( crc( "intro_done" )))
 	{

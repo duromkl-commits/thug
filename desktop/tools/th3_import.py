@@ -29,7 +29,9 @@ LEVELS = {'rt_found': 'Foun', 'rt_th3can': 'Can', 'rt_rio': 'Rio', 'rt_sub': 'Su
 # their goal objects (Suburbia's axe, boards, branches) to its own goal
 # scripts, which never run in the Pro Skater 3 career.
 def level_options(L):
-    """th3_levels/<L>.txt '+option' lines (+all_triggers, +thps3_created)."""
+    """th3_levels/<L>.txt '+option' lines (+all_triggers, +thps3_created,
+    +keep_startup: with +all_triggers, restarts and goal pickups keep
+    ReTHAWed's scripts, see startup_node)."""
     f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'th3_levels', L + '.txt')
     return {l.split('#')[0].strip()[1:] for l in open(f) if l.startswith('+')} if os.path.exists(f) else set()
 
@@ -293,21 +295,22 @@ C_VISIBLE, C_INVISIBLE, C_PREFIX = crc('Visible'), crc('Invisible'), crc('prefix
 def drop_culling(b):
     """Script body with its 'Visible/Invisible prefix = ...' lines blanked
     (same length, end-of-line tokens, so every jump offset still holds)."""
+    # (runs on take()'s scripts: their Randoms are THUG's 6-byte items)
     b = bytearray(b)
     i, start = 0, 0
     while i < len(b) and b[i] != 0x24:
         if b[i] in (1, 2):
-            start = skip(b, i, 4)
+            start = skip(b, i, 6)
         elif b[i] == 0x16 and i == start and struct.unpack_from('<I', b, i + 1)[0] in (C_VISIBLE, C_INVISIBLE):
             j, pre = i, False
             while j < len(b) and b[j] not in (1, 2):
                 pre |= b[j] == 0x16 and struct.unpack_from('<I', b, j + 1)[0] == C_PREFIX
-                j = skip(b, j, 4)
+                j = skip(b, j, 6)
             if pre:
                 b[i:j] = b'\x01' * (j - i)
             i = j
             continue
-        i = skip(b, i, 4)
+        i = skip(b, i, 6)
     return bytes(b)
 
 
@@ -367,12 +370,29 @@ def kill_nodes(triggers, pool):
     return {n for n, (_, s) in triggers.items() if s in k}
 
 
-def refs(b):
+C_RESTART = crc('Restart')
+
+
+def startup_node(f, names):
+    """A restart, goal pickup (TRG_Goal_*: letters, tape, decks) or stat
+    point node (its fields): THPS3's scripts there are its career's own
+    startup (Canada's restarts run AJC_Script_Can_Loading_Script:
+    SetUpSkaterDefaults, letters, tape, MakeSkaterGoto StartSkating1), which
+    the Pro Skater 3 career does itself. Option +keep_startup."""
+    return f.get(C_CLASS) == C_RESTART or \
+        names.get(f.get(C_NAME), '').startswith(('TRG_Goal_', 'TRG_Stat_Point'))
+
+
+def refs(b, rnd=4):
+    """Names a script body or global uses. rnd: bytes per Random item (4 as
+    THPS3 writes them, 6 once fix_randoms made them THUG's: read as 4, a
+    script was misread past its first Random, so Canada's
+    AJC_Can_Script_Goal_Finished kept THPS3's IsCareerMode unrenamed)."""
     i, out = 0, set()
     while i < len(b):
         if b[i] == 0x16:
             out.add(struct.unpack_from('<I', b, i + 1)[0])
-        i = skip(b, i, 4)
+        i = skip(b, i, rnd)
     return out
 
 
@@ -457,11 +477,12 @@ class Level:
                      and n.lower().startswith(tuple(p.lower() for p in THPS3_SCRIPTS[L]))]
         # {node name: CreatedAtStart} in THPS3, for FULL levels
         self.created = {}
+        opts = level_options(L)
         if L in FULL:
             for f in node_fields(lq):
                 if C_NAME in f:
                     self.created[f[C_NAME]] = C_CREATED in f
-                if f.get(C_TRIGGER) in pool:
+                if f.get(C_TRIGGER) in pool and not ('keep_startup' in opts and startup_node(f, self.names)):
                     todo.append(f[C_TRIGGER])
         # Every level: ReTHAWed dropped CreatedAtStart from proximity nodes
         # THPS3 has it on (Skater Island's 20 perched birds were never made)
@@ -523,7 +544,7 @@ class Level:
                 body, _ = fix_randoms(b[6:])
                 b = b[:6] + body
             self.items[c] = b
-            todo += [r for r in refs(b[6:] if b[0] == 0x23 else b[5:]) if r in pool]
+            todo += [r for r in (refs(b[6:], 6) if b[0] == 0x23 else refs(b[5:])) if r in pool]
 
         if self.L in NO_CULL:
             for c, b in list(self.items.items()):
@@ -540,7 +561,7 @@ class Level:
             while i < len(b):
                 if b[i] == 0x16 and struct.unpack_from('<I', b, i + 1)[0] in renames:
                     struct.pack_into('<I', b, i + 1, renames[struct.unpack_from('<I', b, i + 1)[0]])
-                i = skip(b, i, 4)
+                i = skip(b, i, 6)		# take() made its Randoms THUG's
             self.items[c] = bytes(b)
 
     def code(self):
