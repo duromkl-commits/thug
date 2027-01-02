@@ -174,8 +174,10 @@ static const Niveau3 s_tab1[NB_NIV] = {
 //                                     radius, 96 by default = got); with a
 //                                     model, it stands there until then
 //   unlock <folder> <tapes> <medals>  what opens that level
+//   <folder> start x y z heading        where THPS1 starts a run (heading in
+//                                     degrees, like a restart node's Angles Y)
 // Levels with no line for a pickup simply don't have it yet.
-struct Th1 { bool a[6]; float p[6][3]; int nobj; float obj[8][3]; char modele[8][96]; float rayon[8]; int tapes, medals; };
+struct Th1 { bool a[6]; float p[6][3]; int nobj; float obj[8][3]; char modele[8][96]; float rayon[8]; int tapes, medals; bool depart; float dep[4]; };
 static Th1 s_th1[NB_NIV];
 static bool s_th1_lu = false;
 
@@ -213,6 +215,13 @@ static void th1_data( void )
 		for( int i = 0; i < NB_NIV; ++i ) if( s_tab1[i].dossier && !strcasecmp( a, s_tab1[i].dossier )) niv = i;
 		if( niv < 0 ) continue;
 		Th1 &e = s_th1[niv];
+		if( !strcasecmp( b, "start" ))
+		{
+			float h = 0.0f;
+			sscanf( l.c_str(), "%*s %*s %*f %*f %*f %f", &h );
+			e.depart = true; e.dep[0] = x; e.dep[1] = y; e.dep[2] = z; e.dep[3] = h; ++lignes;
+			continue;
+		}
 		static const char *k[6] = { "S", "K", "A", "T", "E", "tape" };
 		for( int j = 0; j < 6; ++j )
 			if( !strcasecmp( b, k[j] )) { e.a[j] = true; e.p[j][0] = x; e.p[j][1] = y; e.p[j][2] = z; ++lignes; }
@@ -678,7 +687,7 @@ static void th1_objet( int i, bool on )
 		const Th1 &e = s_th1[s_niv];
 		p.AddString( "model", e.modele[i] );
 		p.AddVector( "pos", e.obj[i][0], e.obj[i][1], e.obj[i][2] );
-		Script::RunScript( "desktop_th3_obj", &p );
+		Script::RunScript( "desktop_th1_obj", &p );	// static: no hover/spin like the letters
 	}
 	else Script::RunScript( "desktop_th3_obj_kill", &p );
 }
@@ -787,6 +796,22 @@ static int but_de( uint32 id, int *req )
 	return -1;
 }
 
+// Pro Skater 1: a run or comp heat starts where THPS1 started it (its .trg's
+// Re_Start_Skate, thps1_career.txt "start"), not at ReTHAWed's restart.
+// False when the level has no start line.
+static bool th1_depart( void )
+{
+	if( s_jeu != 1 || s_niv < 0 ) return false;
+	th1_data();
+	if( !s_th1[s_niv].depart ) return false;
+	Obj::CSkater *sk = Mdl::Skate::Instance()->GetLocalSkater();
+	if( !sk ) return false;
+	const float *d = s_th1[s_niv].dep;
+	sk->VitaTeleport( Mth::Vector( d[0], d[1], d[2] ), d[3] );
+	VLOG( "PS1", "%s: run starts at %.0f %.0f %.0f heading %.0f", s_tab[s_niv].nom, d[0], d[1], d[2], d[3] );
+	return true;
+}
+
 static int nb_bits( int v ) { int n = 0; for( ; v; v &= v - 1 ) ++n; return n; }
 
 static void debut_course( void )
@@ -846,6 +871,7 @@ static void debut_course( void )
 	for( int i = 0; i < 6; ++i )
 		if( !gagne_deja( i < 5 ? G_SKATE : G_TAPE )) obj_cree( i );
 	if( s_jeu == 1 ) th1_objets( true );
+	th1_depart();	// Pro Skater 1: every run from THPS1's own start
 	// the goals still to get, for a few seconds (THPS3 listed them in its pause menu)
 	std::string liste;
 	int reste = 0;
@@ -921,6 +947,7 @@ static void comp_attente( void )
 		p.AddString( "text", b );
 	}
 	else p.AddString( "text", t[( s_manche - 1 ) % 3] );
+	th1_depart();	// Pro Skater 1: each heat waits at THPS1's own start
 	Script::SpawnScript( "desktop_th3_comp_wait", &p );
 	VLOG( "PS3", "%s: heat %d, waiting for X", s_tab[s_niv].nom, s_manche );
 }
@@ -1519,7 +1546,7 @@ void DesktopTH3Update( Skate &mdl )
 		}
 		// THUG_PS3_WATCH="a,b": log each named object's state every second;
 		// THUG_PS3_SCRIPTS="a,b": spawn those scripts, one every 3 s once the run is on;
-		// THUG_PS3_GOTO="x y z;x y z": teleport there, one every 4 s once the run is on (instead of the walk)
+		// THUG_PS3_GOTO="x y z;x y z;score N": teleport there (or set the total score), one every 4 s once the run is on (instead of the walk)
 		static Tmr::Time xt = 0, st = 0, gt = 0; static int si = 0, gi = 0;
 		if( const char *w = getenv( "THUG_PS3_WATCH" )) if( Tmr::GetTime() - xt > 1000 )
 		{
@@ -1568,6 +1595,14 @@ void DesktopTH3Update( Skate &mdl )
 					size_t b = l.find( ';', a ); if( b == std::string::npos ) b = l.size();
 					const std::string n = l.substr( a, b - a ); a = b + 1;
 					float x, y, z;
+					int v;
+					// "score N": set the skater's total score (score goals)
+					if( k == gi && sscanf( n.c_str(), "score %d", &v ) == 1 && mdl.GetLocalSkater()->GetScoreObject())
+					{
+						VLOG( "PS3", "test: score %d", v );
+						mdl.GetLocalSkater()->GetScoreObject()->SetTotalScore( v );
+						continue;
+					}
 					if( k != gi || sscanf( n.c_str(), "%f %f %f", &x, &y, &z ) != 3 ) continue;
 					VLOG( "PS3", "test: goto %.0f %.0f %.0f", x, y, z );
 					mdl.GetLocalSkater()->VitaTeleport( Mth::Vector( x, y, z ), 0.0f );
@@ -1845,6 +1880,8 @@ bool ScriptDesktopTH3Comp( Script::CStruct *pParams, Script::CScript *pScript )
 		}
 		return true;
 	}
+	// Pro Skater 1 heats: THPS1's own start (its comps have no CompWaypointStart)
+	if( s_jeu == 1 && pParams->ContainsComponentNamed( crc( "skater" )) && th1_depart()) return true;
 	if( pParams->GetChecksum( crc( "skater" ), &v, Script::NO_ASSERT ))
 	{
 		const int nd = SkateScript::FindNamedNode( v, false );
