@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import thaw_qb as Q  # noqa: E402
 import th3_import as TH3  # noqa: E402
 import th3_ped_anims  # noqa: E402
+import th3_animals  # noqa: E402
 from thaw_qb import crc  # noqa: E402
 
 
@@ -679,7 +680,9 @@ def th3_controller(fields, ctl):
 
 
 # Classes whose CreatedAtStart follows THPS3's in a th3_import.FULL level
-TH3_CREATED_CLASSES = {crc('LevelGeometry'), crc('LevelObject'), crc('RailNode')}
+# (ProximNode: ReTHAWed dropped CreatedAtStart from Skater Island's 20
+# perched-bird proximity nodes, so the birds were never made)
+TH3_CREATED_CLASSES = {crc('LevelGeometry'), crc('LevelObject'), crc('RailNode'), crc('ProximNode')}
 
 
 def th3_created(e, created):
@@ -688,7 +691,27 @@ def th3_created(e, created):
     return e + [(0, Q.Key(crc('CreatedAtStart')))] if created else e
 
 
-def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl=None, th3_made=None, solid=None, th3_veh=None):
+def th3_animal(fields, animal, model):
+    """A ReTHAWed animal or crowd node (Skater Island's sharks and birds:
+    ReTHAWed made them peds with a THAW skeleton and anims THUG lacks; its
+    crowd stands stayed AnimatingObjects) made THPS3's AnimatingObject as a
+    THUG game object with a static model (th3_animals.py) and THPS3's own
+    TriggerScript and CreatedAtStart."""
+    _, script, created = animal
+    drop = {crc('Class'), crc('Model'), crc('profile'), crc('SkeletonName'), crc('AnimName'),
+            crc('TriggerScript'), 0xe4279ba2}
+    e = [(k, v) for k, v in fields if k not in drop
+         and not (k == 0 and v in (crc('CreatedAtStart'), crc('NoPedLogic')))]
+    e += [(crc('Class'), Q.Key(crc('GameObject'))), (crc('Model'), model)]
+    if script:
+        e.append((crc('TriggerScript'), Q.Key(script)))
+    if created:
+        e.append((0, Q.Key(crc('CreatedAtStart'))))
+    return e
+
+
+def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl=None, th3_made=None, solid=None, th3_veh=None,
+               th3_animals_=None, th3_animal_models=None):
     """Node array fix-up: THAW's node compression and model objects.
 
     Bigger zones store shared node fields once, as root structs
@@ -717,6 +740,10 @@ def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl
             ped = (th3_peds or {}).get(nm) if cls == crc('Pedestrian') else None
             if ped and ped[0] in (th3_models or {}):
                 out.append(Q.Struct(th3_ped(e, ped, th3_models[ped[0]])))
+                continue
+            animal = (th3_animals_ or {}).get(nm)
+            if animal and animal[0] in (th3_animal_models or {}):
+                out.append(Q.Struct(th3_animal(e, animal, th3_animal_models[animal[0]])))
                 continue
             # THPS3's model-less GameObjects are script controllers unless
             # their sector has geometry (a mover). ReTHAWed gives LA's quake
@@ -901,6 +928,8 @@ def th3_level(L, dst, zone=None):
             r.models.setdefault(crc(d[4:] + '_a'), r.models[crc(d[4:])])
     r.stubs = lv.replace_stubs(*zone[:3], is_stub, zone[3]) if zone else 0
     r.peds = lv.peds
+    r.animals = lv.animals
+    r.animal_models = th3_animals.model_paths(dst)
     r.live = sum(1 for t, _, _ in lv.peds.values() if t in r.models)
     r.keep = lambda t, c, v: c not in lv.items
     # THPS3's career questions, answered by the Pro Skater 3 career
@@ -934,6 +963,10 @@ def convert_level(pak, L, dst):
     snd = terrain_load(next(b for t, n, b in files if t == T_COL), already) + snd
     roots = {c: v for t, c, v in Q.QB(main).items if isinstance(v, Q.Struct)}
     cams = load_cameras(pak, L, o)
+    # THPS3's animals and crowd stands, from the zone's main and ped paks
+    ped_pak = pak[:-len('.pak.wpc')] + 'ped.pak.wpc' if pak.endswith('.pak.wpc') else None
+    if L in TH3.LEVELS:
+        th3_animals.convert(dst, [pak] + ([ped_pak] if ped_pak and os.path.isfile(ped_pak) else []), quiet=True)
     th3 = th3_level(L, dst, zone_scripts(qbs.values()))
     # THPS3's kill zones trip their trigger: ReTHAWed left the flag off some
     # (Tokyo's outer canals Jow_ExtB_X_Water00-07, the secret area's pools)
@@ -951,7 +984,8 @@ def convert_level(pak, L, dst):
         print('  THPS3: %d of %d vehicles live' % (len(veh), len(th3.lv.vehicles)))
     solid = set(sector_geometry(next(b for t, n, b in files if t == T_SCN))) if th3 else None
     made = th3.lv.created if th3 else None
-    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl, made, solid, veh)},
+    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl, made, solid, veh,
+                                                                  *((th3.animals, th3.animal_models) if th3 else ()))},
                       keep=keep, extra={crc('LoadTerrain'): snd} if snd else None,
                       add={crc('LoadTerrain'): default_load_terrain() + (snd or b'') + b'\x24',
                            **({crc('LoadCameras'): cams} if cams else {})})
@@ -972,8 +1006,9 @@ def convert_level(pak, L, dst):
     s, _ = qb_to_thug(sc, {crc(zone + '_setup'): crc(L + '_setup')}, keep=keep) if sc else (b'\x01\x00', None)
     if th3:
         s = s[:-1] + th3.scripts_code + b'\x00'
-        print('  THPS3: %d peds live, %d controllers, %d scripts and globals (%d for ReTHAWed stubs), %d animations' % (
-            th3.live, len(th3.lv.controllers), len(th3.lv.items), th3.stubs, len(th3.anims)))
+        print('  THPS3: %d peds live, %d animals, %d controllers, %d scripts and globals (%d for ReTHAWed stubs), %d animations' % (
+            th3.live, sum(1 for t, _, _ in th3.animals.values() if t in th3.animal_models),
+            len(th3.lv.controllers), len(th3.lv.items), th3.stubs, len(th3.anims)))
     s = drop_classic_guards(s)
     open(os.path.join(o, L + '_scripts.qb'), 'wb').write(s)
     print('%s: %d sectors, %d bytes scene, %d bytes collision -> %s' % (L, len(sectors), len(scn), len(col), o))

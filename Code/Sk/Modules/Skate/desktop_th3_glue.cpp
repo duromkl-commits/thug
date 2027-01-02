@@ -791,8 +791,14 @@ void DesktopTH3Update( Skate &mdl )
 				const std::string n = l.substr( a, b - a ); a = b + 1;
 				if( n.empty()) continue;
 				Obj::CObject *o = Obj::CCompositeObjectManager::Instance()->GetObjectByID( crc( n.c_str()));
-				char t[96];
-				snprintf( t, sizeof( t ), " %s=%s", n.c_str(), !o ? "none" : o->IsDead() ? "dead" : "alive" );
+				char t[128];
+				if( o && !o->IsDead())
+				{
+					const Mth::Vector q = static_cast< Obj::CCompositeObject* >( o )->GetPos();
+					snprintf( t, sizeof( t ), " %s=alive@%.0f,%.0f,%.0f", n.c_str(), q[X], q[Y], q[Z] );
+				}
+				else
+					snprintf( t, sizeof( t ), " %s=%s", n.c_str(), !o ? "none" : "dead" );
 				r += t;
 			}
 			VLOG( "PS3", "test: watch%s", r.c_str());

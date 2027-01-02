@@ -141,9 +141,9 @@ def member_names():
     return {crc(n) for n in re.findall(r'^\s*"([A-Za-z_0-9]+)",', open(f).read(), re.M)}
 
 
-def ped_nodes(d):
+def ped_nodes(d, cls=C_PED):
     """THPS3 level qb -> {node name: (type, TriggerScript, CreatedAtStart)}
-    for its Pedestrian nodes."""
+    for its Pedestrian nodes (or its nodes of class cls)."""
     i = d.find(b'\x16' + struct.pack('<I', C_NODEARRAY) + b'\x07')
     out = {}
     if i < 0:
@@ -156,7 +156,7 @@ def ped_nodes(d):
             depth += 1
             if depth == 1: f = {}
         elif t == 4:
-            if depth == 1 and f.get(C_CLASS) == C_PED and C_NAME in f:
+            if depth == 1 and f.get(C_CLASS) == cls and C_NAME in f:
                 out[f[C_NAME]] = (f.get(C_TYPE), f.get(C_TRIGGER), C_CREATED in f)
             depth -= 1
         elif t == 6 and depth == 0:
@@ -427,6 +427,9 @@ class Level:
         lq = open(os.path.join(th3_data, 'Levels', lv, lv.lower() + '.qb'), 'rb').read()
         pool.update(top_items(lq))
         self.peds = ped_nodes(lq)
+        # THPS3's animals and crowd stands (Skater Island's sharks, birds,
+        # crowds): static models from th3_animals.py
+        self.animals = ped_nodes(lq, crc('AnimatingObject'))
         self.names = name_strings(lq)
         self.controllers = controller_nodes(lq)
         self.vehicles = vehicle_nodes(lq)
@@ -440,7 +443,8 @@ class Level:
             [crc(n) for n in LEVEL_SCRIPTS.get(L, ()) if crc(n) in pool] + \
             [c for n in LEVEL_SCRIPTS.get(L, ()) if n.endswith('*') for c, m in self.names.items()
              if c in pool and m.lower().startswith(n[:-1].lower())] + \
-            [s for _, s, _ in self.vehicles.values() if s in pool]
+            [s for _, s, _ in self.vehicles.values() if s in pool] + \
+            [s for _, s, _ in self.animals.values() if s in pool]
         thug |= GLUE_OWNED
         self.sounds = startup_sounds(pool.get(crc(lv + '_Startup')))
         if L in THPS3_SCRIPTS:
@@ -459,6 +463,10 @@ class Level:
                     self.created[f[C_NAME]] = C_CREATED in f
                 if f.get(C_TRIGGER) in pool:
                     todo.append(f[C_TRIGGER])
+        # Every level: ReTHAWed dropped CreatedAtStart from proximity nodes
+        # THPS3 has it on (Skater Island's 20 perched birds were never made)
+        for n, (_, _, c) in ped_nodes(lq, crc('ProximNode')).items():
+            self.created.setdefault(n, c)
         self.items = {}
         self.thug_kept = set()
         self.take(todo)

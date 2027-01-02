@@ -1031,6 +1031,19 @@ bool 	CCompositeObject::CallMemberFunction( uint32 Checksum, Script::CStruct *pP
 		}
 		p_component = p_component->GetNext();
 	}
+
+#ifdef THUG_DESKTOP
+	// THPS3's animals and crowd stands are static models here
+	// (th3_animals.py): no animation component. Obj_WaitAnimFinished then
+	// returned at once, and THPS3's "begin Obj_CycleAnim ... repeat"
+	// (Skater Island's crowds) looped forever within one frame (hang).
+	// It waits a second, about one THPS3 crowd anim cycle.
+	if ( Checksum == 0xb628a959 && pScript ) // Obj_WaitAnimFinished
+	{
+		pScript->WaitTime( 1000 );
+		return true;
+	}
+#endif
 	
 	return CObject::CallMemberFunction( Checksum, pParams, pScript );
 }
