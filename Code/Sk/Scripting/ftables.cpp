@@ -736,6 +736,7 @@ SCFunction CFunctionLookupTable[]=
 	{"Obj_VarInc",			CFuncs::ScriptDesktopTH3VarInc},
 	{"Obj_VarGE",			CFuncs::ScriptDesktopTH3VarGE},
 	{"DesktopTH3InCareer",		CFuncs::ScriptDesktopTH3InCareer},
+	{"DesktopClassicRules",		CFuncs::ScriptDesktopClassicRules},
 	{"DesktopTH3GetGoal",		CFuncs::ScriptDesktopTH3GetGoal},
 	{"DesktopTH3Run",		CFuncs::ScriptDesktopTH3Run},
 	// THAW goal_utilities functions ReTHAWed's THPS3 level scripts call,

@@ -94,14 +94,14 @@ static void opts_lire( void )
 	free( d );
 }
 
-bool desktop_th4_active( void );	// desktop_th4_glue.cpp: the Pro Skater 4 career is on
+int desktop_rules_game( void );	// desktop_rules.cpp: 1-4 = that Pro Skater's career is on
 
 extern "C" int desktop_control_opt( int i )
 {
 	opts_lire();
-	// Pro Skater 4 career: THPS4 controls, so no THUG wallplants and no
-	// THUG2 flips/rolls (Marcus 2026-11-28)
-	if(( i == 1 || i == 2 ) && desktop_th4_active()) return 1;
+	// Pro Skater careers: that game's controls, so no THUG wallplants and
+	// no THUG2 flips/rolls (Marcus 2026-11-28, 2027-01-01)
+	if(( i == 1 || i == 2 ) && desktop_rules_game()) return 1;
 	return i >= 0 && i < DESKTOP_NB_OPTS ? s_opts[i] : 0;
 }
 
@@ -109,7 +109,7 @@ extern "C" int desktop_control_opt( int i )
 // 2026-11-28). 1/2 as above, 3 = the game's own No Walking.
 extern "C" int desktop_control_opt_forced( int i )
 {
-	return ( i == 1 || i == 2 || i == 3 ) && desktop_th4_active();
+	return ( i == 1 || i == 2 || i == 3 ) && desktop_rules_game();
 }
 
 extern "C" int desktop_control_opt_toggle( int i )

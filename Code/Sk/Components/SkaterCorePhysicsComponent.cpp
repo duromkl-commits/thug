@@ -9,7 +9,8 @@
 #include "vita_log.h"
 #ifdef THUG_DESKTOP
 extern "C" int desktop_control_opt( int i );	// desktop_extras.cpp: 2 = No Wallplants
-bool desktop_th4_active( void );	// desktop_th4_glue.cpp: the Pro Skater 4 career is on
+int desktop_rules_game( void );		// desktop_rules.cpp: 1-4 = that Pro Skater's career is on
+bool desktop_rules_classic( void );	// Pro Skater 1-3
 #endif
 extern "C" float desktop_demented_gravity( void );	// desktop_demented.cpp
 #endif
@@ -267,7 +268,7 @@ void CSkaterCorePhysicsComponent::Update()
 			// = a still grind, no balance, until you ollie off
 			if (!m_desk_on_rail)
 			{
-				m_desk_stall = (mp_input_component->GetInputMask() & Inp::Data::mA_R2) != 0 && !desktop_th4_active();	// THPS4 career: THPS4 controls
+				m_desk_stall = (mp_input_component->GetInputMask() & Inp::Data::mA_R2) != 0 && desktop_rules_game() == 0;	// Pro Skater careers: their own controls
 				m_desk_on_rail = true;
 			}
 #endif
@@ -3069,6 +3070,9 @@ void CSkaterCorePhysicsComponent::maybe_break_vert (   )
                     
 bool CSkaterCorePhysicsComponent::maybe_spine_transfer (   )
 {
+#ifdef THUG_DESKTOP
+	if (desktop_rules_classic()) return false;	// THPS4 brought it
+#endif
 	DESKTOP_STEER_FLIP( mp_input_component->GetControlPad());
 	// Break spin button is pressed, so try to break the spine
 			
@@ -3433,7 +3437,7 @@ bool CSkaterCorePhysicsComponent::look_for_transfer_target ( const Mth::Vector& 
 bool CSkaterCorePhysicsComponent::maybe_acid_drop ( bool skated_off_edge, const Mth::Vector &pos, const Mth::Vector& old_pos, Mth::Vector& vel, SAcidDropData& acid_drop_data )
 {
 #ifdef THUG_DESKTOP
-	if (desktop_th4_active()) return false;	// THPS4 career: no acid drops (THUG's)
+	if (desktop_rules_game()) return false;	// Pro Skater careers: no acid drops (THUG's)
 #endif
 	// horizontal direction in which a drop would occur
 	Mth::Vector drop_direction;
@@ -4239,6 +4243,9 @@ bool CSkaterCorePhysicsComponent::check_side ( float side, float side_col )
 
 bool CSkaterCorePhysicsComponent::check_for_wallpush (   )
 {
+#ifdef THUG_DESKTOP
+	if (desktop_rules_classic()) return false;	// not in THPS1-3
+#endif
 	// requires that m_feeler is a wall
 	
 	if (!mp_input_component->GetControlPad().m_triangle.GetPressed()) return false;
@@ -4802,6 +4809,9 @@ bool CSkaterCorePhysicsComponent::maybe_flag_ollie_exception (   )
  
 void CSkaterCorePhysicsComponent::maybe_skitch (   )
 {
+#ifdef THUG_DESKTOP
+	if (desktop_rules_classic()) return;	// THPS4 brought it
+#endif
 	CControlPad& control_pad = mp_input_component->GetControlPad();
 
 	if (GetFlag(SKITCHING) || !SKITCH_BUTTON || GetState() != GROUND) return;

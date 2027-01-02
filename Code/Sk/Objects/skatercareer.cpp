@@ -37,7 +37,7 @@
 
 #ifdef THUG_DESKTOP
 bool desktop_chaos_cheat( uint32 cheat );	// desktop_extras_glue.cpp: chaos mode
-bool desktop_th4_active( void );		// desktop_th4_glue.cpp: the Pro Skater 4 career is on
+bool desktop_rules_flag( int flag );	// desktop_rules.cpp: a Pro Skater career's own rules
 #endif
 bool g_CheatsEnabled = false;
 
@@ -522,13 +522,8 @@ bool	CSkaterCareer::GetGlobalFlag(int flag)
 	// Imported THAW scripts can pass checksums as flags; ignore out of range.
 	if ((unsigned)flag>=vMAX_GLOBAL_FLAGS*32) return false;
 #ifdef THUG_DESKTOP
-	// Pro Skater 4 career: THPS4 had no walking (Marcus 2026-11-28)
-	if (desktop_th4_active())
-	{
-		static int s_sans_marche = -2;
-		if (s_sans_marche == -2) s_sans_marche = Script::GetInteger(CRCD(0x414c1cf4,"FLAG_EXPERT_MODE_NO_WALKING"), Script::NO_ASSERT);
-		if (flag == s_sans_marche) return true;
-	}
+	// Pro Skater careers: no walking, no reverts before THPS3, no manuals in THPS1
+	if (desktop_rules_flag(flag)) return true;
 #endif
 	if (m_global_flags[flag>>5] & (1<<(flag&31)))
 	{

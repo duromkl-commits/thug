@@ -73,6 +73,8 @@
 
 #include <string>
 
+void desktop_rules_selftest( void );	// desktop_rules.cpp
+
 namespace
 {
 
@@ -506,6 +508,7 @@ static void debut_course( void )
 	}
 	VLOG( "PS3", "%s run starts (SKATE line %d)", s_tab[s_niv].nom, l );
 	if( getenv( "THUG_PS3_TEST" )) Script::SpawnScript( "desktop_th3_selftest" );	// headless test runs only
+	if( getenv( "THUG_PS3_TEST" )) desktop_rules_selftest();
 }
 
 static void fin_course( void )

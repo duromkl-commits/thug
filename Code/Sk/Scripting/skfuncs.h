@@ -199,6 +199,7 @@ bool ScriptDesktopTH3VarSet(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3VarInc(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3VarGE(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3InCareer(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopClassicRules(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3GetGoal(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3Run(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3TrickspotIds(Script::CStruct *pParams, Script::CScript *pScript);

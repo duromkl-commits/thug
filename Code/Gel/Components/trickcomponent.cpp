@@ -54,6 +54,8 @@ int g_vita_trace_trk = 0;
 #ifdef THUG_DESKTOP
 extern "C" int desktop_full_log( void );
 extern "C" int desktop_control_opt( int i );	// desktop_extras.cpp: 0 No Air Shuffles, 1 No Flips/Rolls
+uint32 desktop_rules_tricks( uint32 table, Script::CStruct *p );	// desktop_rules.cpp: the career's game's own trick tables
+#define DESKTOP_TABLE(t) desktop_rules_tricks((t), pScript ? pScript->GetParams() : NULL)
 #endif
 static const char *trk_nom_direction( uint Button )
 {
@@ -2664,6 +2666,9 @@ void CTrickComponent::SetExtraTricks(Script::CStruct *pParams, Script::CScript *
 	if (pParams->GetChecksum(CRCD(0x1e26fd3e,"Tricks"),&ExtraTrickArrayChecksum))
 	{
 		mNumExtraTrickArrays=1;
+#ifdef THUG_DESKTOP
+		ExtraTrickArrayChecksum=DESKTOP_TABLE(ExtraTrickArrayChecksum);
+#endif
 		mpExtraTrickArrays[0]=ExtraTrickArrayChecksum;
 	}
 	else
@@ -2683,7 +2688,11 @@ void CTrickComponent::SetExtraTricks(Script::CStruct *pParams, Script::CScript *
 				// Found a name, so add it to the array.
 				Dbg_MsgAssert(mNumExtraTrickArrays<MAX_EXTRA_TRICK_ARRAYS,("\n%s\nToo many extra trick arrays, ask Ken to increase MAX_EXTRA_TRICK_ARRAYS",pScript->GetScriptInfo()));
 				Dbg_MsgAssert(pComp->mChecksum,("Zero checksum ???"));
+#ifdef THUG_DESKTOP
+				mpExtraTrickArrays[mNumExtraTrickArrays++]=DESKTOP_TABLE(pComp->mChecksum);
+#else
 				mpExtraTrickArrays[mNumExtraTrickArrays++]=pComp->mChecksum;
+#endif
 			}	
 		}
 	}
@@ -3452,7 +3461,11 @@ CBaseComponent::EMemberFunctionResult CTrickComponent::CallMemberFunction( uint3
 					// Found a name, so add it to the array.
 					Dbg_MsgAssert(mNumQueueTricksArrays<MAX_QUEUE_TRICK_ARRAYS,("\n%s\nToo many trick arrays",pScript->GetScriptInfo()));
 					Dbg_MsgAssert(pComp->mChecksum,("Zero checksum ???"));
+#ifdef THUG_DESKTOP
+					mpQueueTricksArrays[mNumQueueTricksArrays++]=DESKTOP_TABLE(pComp->mChecksum);
+#else
 					mpQueueTricksArrays[mNumQueueTricksArrays++]=pComp->mChecksum;
+#endif
 				}	
 			}
 			
