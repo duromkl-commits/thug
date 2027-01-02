@@ -5139,6 +5139,10 @@ bool ScriptPrintf(Script::CStruct *pParams, Script::CScript *pScript)
 	s_get_string_from_params(buffer, pParams, pScript);
 	
 	printf( buffer );
+#ifdef THUG_DESKTOP
+	// headless level tests (desktop/tools/rig): the scripts' printf in thug.log
+	if( getenv( "THUG_PS3_TEST" )) VLOG( "QB", "printf: %s", buffer );
+#endif
 
 	return true;
 }

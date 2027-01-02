@@ -647,8 +647,9 @@ def th3_ped(fields, ped, model):
 def th3_controller(fields, ctl):
     """A ReTHAWed game object made THPS3's script-only controller."""
     script, created = ctl
-    drop = {crc('Model'), crc('TriggerScript')}
+    drop = {crc('Model'), crc('TriggerScript'), crc('Class')}
     e = [(k, v) for k, v in fields if k not in drop and not (k == 0 and v == crc('CreatedAtStart'))]
+    e.append((crc('Class'), Q.Key(crc('GameObject'))))
     e.append((crc('TriggerScript'), Q.Key(script)))
     if created:
         e.append((0, Q.Key(crc('CreatedAtStart'))))
@@ -682,7 +683,9 @@ def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl
             if ped and ped[0] in (th3_models or {}):
                 out.append(Q.Struct(th3_ped(e, ped, th3_models[ped[0]])))
                 continue
-            if cls == crc('GameObject') and nm in (th3_ctl or {}) and nm not in sectors:
+            # ReTHAWed has some as LevelObjects with no sector (Foundry's
+            # Obj_Valve_Goal_Counter, Obj_FlagSet_Valves, the booth controls)
+            if cls in (crc('GameObject'), crc('LevelObject')) and nm in (th3_ctl or {}) and nm not in sectors:
                 out.append(Q.Struct(th3_controller(e, th3_ctl[nm])))
                 continue
             if cls in INERT_CLASSES or (cls == crc('LevelObject') and nm not in sectors):

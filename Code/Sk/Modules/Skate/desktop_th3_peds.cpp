@@ -86,6 +86,39 @@ bool ScriptDesktopTH3VarGE( Script::CStruct *pParams, Script::CScript *pScript )
 	return ( v ? v->val : 0 ) >= val;
 }
 
+// Obj_VarEQ / GT / LT Var = n Value = v, Obj_VarDec Var = n (Foundry's
+// valve counter: "n of 5 Valves Un-Jammed", then the goal at 5)
+static int var_val( Script::CScript *pScript, Script::CStruct *pParams, int *val )
+{
+	Var *v = var( pScript, pParams, false );
+	*val = 0;
+	pParams->GetInteger( Script::GenerateCRC("value"), val, Script::NO_ASSERT );
+	return v ? v->val : 0;
+}
+
+bool ScriptDesktopTH3VarEQ( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	int val; return var_val( pScript, pParams, &val ) == val;
+}
+
+bool ScriptDesktopTH3VarGT( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	int val; return var_val( pScript, pParams, &val ) > val;
+}
+
+bool ScriptDesktopTH3VarLT( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	int val; return var_val( pScript, pParams, &val ) < val;
+}
+
+bool ScriptDesktopTH3VarDec( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	Var *v = var( pScript, pParams, true );
+	if( !v ) return false;
+	--v->val;
+	return true;
+}
+
 // Ped_AvoidSkater's direction (script Ped_AvoidSkater in custom_music.cpp):
 // away from the skater's line, sideways. Turns the ped so the chosen jump
 // animation goes that way and gives the script <desktop_anim> (one of its

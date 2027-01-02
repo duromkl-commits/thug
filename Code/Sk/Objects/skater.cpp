@@ -2233,6 +2233,20 @@ bool CSkater::_function1( uint32 Checksum, Script::CStruct *pParams, Script::CSc
 				
 				int node = pScript->mNode;
 				Dbg_MsgAssert(node !=  -1,( "%s\nKillSkater called from non node script with no 'node' parameter",pScript->GetScriptInfo()));			
+#ifdef THUG_DESKTOP
+				// no node (a spawned script) or no restart linked (converted
+				// levels): the standard restart, not left in the lava / water
+				bool desktop_lie = false;
+				if (node != -1)
+					for (int l = 0; l < SkateScript::GetNumLinks(node); l++)
+						if (IsRestart(SkateScript::GetLink(node, l))) { desktop_lie = true; break; }
+				if (!desktop_lie)
+				{
+					VLOG("SKT", "KillSkater: node %d has no restart linked, standard restart", node);
+					Mdl::Skate::Instance()->skip_to_restart_point( this, -1, walk );
+					break;
+				}
+#endif
 				{
 					// Otherwise, check the links to see if we are linked to a restart point
 				

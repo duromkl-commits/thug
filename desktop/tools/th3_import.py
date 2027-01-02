@@ -27,6 +27,12 @@ C_NODEARRAY, C_NAME, C_CLASS, C_TYPE = crc('NodeArray'), crc('Name'), crc('Class
 C_TRIGGER, C_CREATED, C_PED = crc('TriggerScript'), crc('CreatedAtStart'), crc('Pedestrian')
 ANIM_SET = 'animload_th3_ped'
 
+# Levels whose goal and event scripts all come from THPS3 (every script of its
+# level qb and its designer's <prefix>* scripts), not ReTHAWed's rewrites: those
+# lean on THAW helpers (z_<zone>_rethawed.qb) THUG lacks, so the goals never
+# fired. Other levels: ped and controller scripts only.
+THPS3_SCRIPTS = {'rt_found': ('CJR_Foun_',)}
+
 
 def top_items(d):
     """THPS3/THUG binary qb -> {checksum: item bytes} for scripts and globals."""
@@ -72,6 +78,15 @@ def cfunc_names():
     import re
     f = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Code', 'Sk', 'Scripting', 'ftables.cpp')
     return {crc(n) for n in re.findall(r'\{\s*"([A-Za-z_0-9]+)"\s*,', open(f).read())}
+
+
+def desktop_script_names():
+    """Scripts the desktop port compiles in (custom_music.cpp): THPS3's
+    Got_TrickSpot / Got_ScriptedN there hand the goal to the Pro Skater 3
+    career; THPS3's own copies loaded with the level would replace them."""
+    import re
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'custom_music.cpp')
+    return {crc(n) for n in re.findall(r'"script (\w+)\\n"', open(f).read())}
 
 
 def ped_nodes(d):
@@ -179,9 +194,17 @@ class Level:
         self.peds = ped_nodes(lq)
         self.names = name_strings(lq)
         self.controllers = controller_nodes(lq)
-        thug = defined_names(thug_scripts) | cfunc_names()
+        thug = defined_names(thug_scripts) | cfunc_names() | desktop_script_names()
         todo = [s for _, s, _ in self.peds.values() if s in pool] + \
             [s for s, _ in self.controllers.values() if s in pool]
+        if L in THPS3_SCRIPTS:
+            todo += [c for c, b in top_items(lq).items() if b[0] == 0x23]
+            nm = {}
+            for f in sorted(os.listdir(sc)):
+                if f.lower().endswith('.qb'):
+                    nm.update(name_strings(open(os.path.join(sc, f), 'rb').read()))
+            todo += [c for c, n in nm.items() if c in pool and pool[c][0] == 0x23
+                     and n.lower().startswith(tuple(p.lower() for p in THPS3_SCRIPTS[L]))]
         self.items = {}
         self.thug_kept = set()
         while todo:

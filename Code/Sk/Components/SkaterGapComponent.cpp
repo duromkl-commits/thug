@@ -737,6 +737,17 @@ void CSkaterGapComponent::start_gap_trick ( Script::CStruct *pParams, Script::CS
 	pGapTrick->m_trickString = p_trickString;
 	
 	pGapTrick->m_script = 0;
+#ifdef THUG_DESKTOP
+	// THPS3's trickspots (Foundry's TC's Rail): StartGapTrick TrickText = "50-50"
+	// GapScript = Got_TrickSpot, from the gap's own GapScript once the gap is
+	// made; the script runs if the combo holds that trick when it lands
+	if (!pParams->GetChecksum(CRCD(0xa26994e6, "trickscript"), &pGapTrick->m_script, Script::NO_ASSERT))
+	{
+		pParams->GetChecksum(CRCD(0x7c9e51ab, "GapScript"), &pGapTrick->m_script, Script::NO_ASSERT);
+		pGapTrick->m_th3 = true;
+	}
+	return;
+#endif
 	pParams->GetChecksum(CRCD(0xa26994e6, "trickscript"), &pGapTrick->m_script, Script::ASSERT);
 }
 
@@ -929,6 +940,13 @@ void CSkaterGapComponent::check_gap_tricks ( Script::CStruct *pParams )
 	while (pGapTrick)
 	{
 		CGapTrick* pNext = static_cast< CGapTrick* >(pGapTrick->GetNext());
+#ifdef THUG_DESKTOP
+		if (pGapTrick->m_th3 && !pGapTrick->m_got && pGapTrick->m_script && mp_score
+			&& mp_score->CountStringMatches(pGapTrick->m_trickString.getString()) > 0)
+		{
+			pGapTrick->m_got = true;
+		}
+#endif
 		if (pGapTrick->m_got)
 		{
 			GetObject()->SpawnAndRunScript(pGapTrick->m_script, pGapTrick->m_node);
