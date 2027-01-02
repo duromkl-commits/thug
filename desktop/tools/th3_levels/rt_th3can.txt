@@ -1,0 +1,13 @@
+# THPS3 Canada (Levels\Can\can.qb, Scripts\ajc_scripts.qb): the level runs
+# THPS3's own scripts (th3_import.level_options).
+#
+# ReTHAWed rewrote Canada's goals for THAW's goal system: its
+# AJC_Can_Script_Dump_Snow waits on THAW exceptions the bully never gets,
+# Chuck, the bully, the victim and the laughers are killed at load by
+# proximity nodes that lost THPS3's CreatedAtStart, and the grommet counter
+# (Impress the Skaters) was a dead LevelObject.
++all_triggers
++thps3_created
+# restarts and goal pickups keep ReTHAWed's scripts: THPS3's run its whole
+# career startup (letters, tape, MakeSkaterGoto StartSkating1)
++keep_startup
