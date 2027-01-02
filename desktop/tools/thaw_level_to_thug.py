@@ -173,7 +173,8 @@ def material(m, has_alpha):
     return o
 
 
-def convert_scn(d, has_alpha):
+def convert_scn(d, has_alpha, offsets=None):
+    # offsets: {sector crc: (x, y, z)} moved (vehicle wheels, th3_vehicle_model)
     sz, = struct.unpack_from('<I', d, 0x24)
     S = 0x20 + sz
     B = S + 8 + struct.unpack_from('<I', d, S + 4)[0]
@@ -220,6 +221,8 @@ def convert_scn(d, has_alpha):
         P = np.concatenate(P) if P else np.zeros((0, 3), np.float32)
         C = np.concatenate(C) if C else np.zeros(0, np.uint32)
         UV = np.concatenate(UV) if UV else np.zeros((0, 2), np.float32)
+        if offsets and scs in offsets:
+            P = P + np.array(offsets[scs], np.float32)
         if base > 65535:
             raise ValueError('sector %08x: %d vertices' % (scs, base))
         flags = 0x80000003
@@ -247,7 +250,7 @@ def convert_scn(d, has_alpha):
 
 # ---------------------------------------------------------------- collision
 
-def convert_col(d, drop=()):
+def convert_col(d, drop=(), offsets=None):
     version, nobj, total_verts, nfl, nfs = struct.unpack_from('<5i', d, 0)
     if version != 10:
         raise ValueError('col version %d, expected 10' % version)
@@ -274,6 +277,8 @@ def convert_col(d, drop=()):
         else:
             v = np.frombuffer(d, '<f4', nv * 3, vb + voff_b).reshape(-1, 3)
         verts[vidx:vidx + nv] = v
+        if offsets and cs in offsets:
+            verts[vidx:vidx + nv] += np.array(offsets[cs], np.float32)
     nfl -= sum(o[3] for o in objs if o[0] in drop and not o[4])
     nfs -= sum(o[3] for o in objs if o[0] in drop and o[4])
     hdr = struct.pack('<8i', 9, nobj, total_verts, nfl, nfs, total_verts, 0, 0)
@@ -288,6 +293,11 @@ def convert_col(d, drop=()):
         nodes += struct.pack('<BBHI', 3, 0, nf, nidx)
         fidx += struct.pack('<%dH' % nf, *range(nf))
         nidx += nf
+        if offsets and cs in offsets:
+            b = list(struct.unpack('<8f', bbox))
+            for k in range(3):
+                b[k] += offsets[cs][k]; b[4 + k] += offsets[cs][k]
+            bbox = struct.pack('<8f', *b)
         obj_out += struct.pack('<IHHHBBI', cs, fla, nv, nf, small, 0, new_foff) + bbox
         obj_out += struct.pack('<4I', vidx * 12, bsp_off, vidx, 0)
     out = bytearray(hdr + obj_out)
@@ -658,7 +668,17 @@ def th3_controller(fields, ctl):
     return e
 
 
-def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl=None, solid=None):
+# Classes whose CreatedAtStart follows THPS3's in a th3_import.FULL level
+TH3_CREATED_CLASSES = {crc('LevelGeometry'), crc('LevelObject'), crc('RailNode')}
+
+
+def th3_created(e, created):
+    """A node's CreatedAtStart as THPS3's node of that name has it."""
+    e = [(k, v) for k, v in e if not (k == 0 and v == crc('CreatedAtStart'))]
+    return e + [(0, Q.Key(crc('CreatedAtStart')))] if created else e
+
+
+def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl=None, th3_made=None, solid=None, th3_veh=None):
     """Node array fix-up: THAW's node compression and model objects.
 
     Bigger zones store shared node fields once, as root structs
@@ -693,15 +713,114 @@ def node_fixer(root_structs, sectors=(), th3_peds=None, th3_models=None, th3_ctl
             # controllers (Quake_Checker, Quake_North...) empty sectors, and
             # makes some (TRG_Quaker, which starts the earthquake) sector-less
             # LevelObjects.
+            # ReTHAWed made Tokyo's trains and jets game objects, its cars vehicles
+            veh = (th3_veh or {}).get(nm) if cls in (crc('Vehicle'), crc('GameObject')) else None
+            if veh:
+                out.append(Q.Struct(th3_vehicle(e, *veh)))
+                continue
             if cls in (crc('GameObject'), crc('LevelObject')) and nm in (th3_ctl or {}) and nm not in solid:
                 out.append(Q.Struct(th3_controller(e, th3_ctl[nm])))
                 continue
             if cls in INERT_CLASSES or (cls == crc('LevelObject') and nm not in sectors):
                 e = [(k, Q.Key(INERT) if k == crc('Class') else v) for k, v in e
                      if k not in (crc('Model'),) and not (k == 0 and v == crc('CreatedAtStart'))]
+            elif cls in TH3_CREATED_CLASSES and nm in (th3_made or {}):
+                e = th3_created(e, th3_made[nm])
             out.append(Q.Struct(e))
         return out
     return fix
+
+
+T_MDL, T_MDL_TEX, T_MDL_COL = 0x9bcc234d, 0x2b0a3095, 0x6290993b
+
+
+def pak_models(pak):
+    """{crc("models/<n>/<n>.mdl"): (mdl, tex, col)} of a zone pak's own models
+    (Tokyo's cars, bullet train and jet): the texture entry comes just before
+    its model, the collision names the model's checksum."""
+    d = open(pak, 'rb').read()
+    E = []
+    o = 0
+    while o + 32 <= len(d):
+        e = struct.unpack_from('<8I', d, o)
+        if e[0] in (0, 0x2cb3ef3b):
+            break
+        E.append((e, d[o + e[1]:o + e[1] + e[2]]))
+        o += 192 if e[7] & 0x20 else 32
+    out = {}
+    for i, (e, b) in enumerate(E):
+        if e[0] == T_MDL and i and E[i - 1][0][0] == T_MDL_TEX:
+            col = next((cb for ce, cb in E if ce[0] == T_MDL_COL and e[3] in ce[3:7]), None)
+            out[e[3]] = (b, E[i - 1][1], col)
+    return out
+
+
+# A ReTHAWed car: body, four wheels and a shadow, placed by THAW's car
+# skeleton, which ReTHAWed doesn't ship. THUG draws the model without one,
+# so the parts are moved to where the skeleton would put them: shadow on the
+# ground (y 0, where ReTHAWed has it), wheels at the body's corners,
+# body on the wheels.
+CAR_BODY, CAR_SHADOW = 0x88c21962, 0x92e19120
+CAR_WHEELS = (0x80212262, 0x1e45b7c1, 0x6e2f434e, 0xf72612f4)
+
+
+def car_offsets(mdl):
+    g = sector_geometry(mdl)
+    if CAR_BODY not in g or not all(w in g for w in CAR_WHEELS):
+        return None
+    P = g[CAR_BODY][0]
+    lo, hi = P.min(0), P.max(0)
+    W = g[CAR_WHEELS[0]][0]
+    r = float(W[:, 1].max())			# wheel radius
+    hw = float(W[:, 0].max())			# wheel half width
+    off = {CAR_BODY: (0.0, r - 1 - float(lo[1]), 0.0), CAR_SHADOW: (0.0, 0.5, 0.0)}
+    cx, cz, hx, hz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, (hi[0] - lo[0]) / 2 - hw, (hi[2] - lo[2]) / 2 * 0.62
+    for w, (sx, sz) in zip(CAR_WHEELS, ((-1, 1), (1, 1), (-1, -1), (1, -1))):
+        off[w] = (float(cx + sx * hx), r, float(cz + sz * hz))
+    return off
+
+
+def th3_vehicle_models(pak, names, dst):
+    """THPS3's vehicle models (node Model = "buick_blue") from the zone pak ->
+    models/th3veh/<n>.mdl.xbx + .tex.xbx + .col.xbx.
+    {model crc: 'th3veh\\<n>.mdl'} for those converted."""
+    have = pak_models(pak)
+    out = {}
+    o = os.path.join(dst, 'models', 'th3veh')
+    for n in sorted(set(names)):
+        m = have.get(crc('models/%s/%s.mdl' % (n.lower(), n.lower())))
+        if not m or not m[2]:
+            print('  THPS3 vehicle %s: no model in the zone pak' % n)
+            continue
+        mdl, tex, col = m
+        os.makedirs(o, exist_ok=True)
+        tex_x, alpha = convert_tex(tex)
+        off = car_offsets(mdl)
+        scn, _ = convert_scn(mdl, alpha, off)
+        # Wheels and shadow don't collide; the body does, where it is drawn.
+        c = convert_col(col, drop=CAR_WHEELS + (CAR_SHADOW,) if off else (), offsets=off)
+        b = os.path.join(o, n.lower())
+        open(b + '.mdl.xbx', 'wb').write(scn)
+        open(b + '.tex.xbx', 'wb').write(tex_x)
+        open(b + '.col.xbx', 'wb').write(c)
+        out[crc(n)] = 'th3veh\\%s.mdl' % n.lower()
+    return out
+
+
+def th3_vehicle(fields, veh, model):
+    """A ReTHAWed vehicle node made THPS3's: a game object with its model
+    following its path (THPS3's Obj_FollowPathLinked trigger script), not a
+    THUG car."""
+    _, script, created = veh
+    drop = {crc('Class'), crc('Model'), crc('TriggerScript'), crc('SkeletonName'), crc('profile'),
+            crc('Type'), crc('AnimName')}
+    e = [(k, v) for k, v in fields if k not in drop and not (k == 0 and v == crc('CreatedAtStart'))]
+    e += [(crc('Class'), Q.Key(crc('GameObject'))), (crc('Model'), model)]
+    if script:
+        e.append((crc('TriggerScript'), Q.Key(script)))
+    if created:
+        e.append((0, Q.Key(crc('CreatedAtStart'))))
+    return e
 
 
 class TH3Level:
@@ -797,8 +916,14 @@ def convert_level(pak, L, dst):
         snd = (snd or b'') + th3.sounds		# THPS3's own level sounds (<Lv>_Startup)
     peds, models, keep = (th3.peds, th3.models, th3.keep) if th3 else (None, None, None)
     ctl = th3.lv.controllers if th3 else None
+    veh = None
+    if th3 and th3.lv.vehicles:
+        vm = th3_vehicle_models(pak, [m for m, _, _ in th3.lv.vehicles.values()], dst)
+        veh = {n: (v, vm[crc(v[0])]) for n, v in th3.lv.vehicles.items() if crc(v[0]) in vm}
+        print('  THPS3: %d of %d vehicles live' % (len(veh), len(th3.lv.vehicles)))
     solid = set(sector_geometry(next(b for t, n, b in files if t == T_SCN))) if th3 else None
-    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl, solid)},
+    made = th3.lv.created if th3 else None
+    q, _ = qb_to_thug(main, renames, {crc('NodeArray'): node_fixer(roots, set(sectors), peds, models, ctl, made, solid, veh)},
                       keep=keep, extra={crc('LoadTerrain'): snd} if snd else None,
                       add={crc('LoadTerrain'): default_load_terrain() + (snd or b'') + b'\x24',
                            **({crc('LoadCameras'): cams} if cams else {})})

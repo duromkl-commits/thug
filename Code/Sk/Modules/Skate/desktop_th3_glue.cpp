@@ -1015,6 +1015,18 @@ bool ScriptDesktopTH3Level( Script::CStruct *pParams, Script::CScript *pScript )
 	return true;
 }
 
+// @script | LaunchPanelMessage | desktop: THPS3's own panel lines in the Pro
+// Skater 3 career ("3 of 5 Valves Un-Jammed"), as its notices; lines built
+// from %s parameters (THPS3's score panel) and every other mode: nothing
+bool ScriptDesktopTH3Panel( Script::CStruct *pParams, Script::CScript *pScript )
+{
+	const char *t = NULL;
+	if( !s_choix || s_niv < 0 || !pParams->GetString( NONAME, &t, Script::NO_ASSERT ) || !t || !t[0] || strchr( t, '%' ))
+		return true;
+	message( t );
+	return true;
+}
+
 // @script | DesktopTH3Got | desktop: THPS3's Got_TrickSpot / Got_ScriptedN
 // (goal = 5 trickspot, 6-8 scripted 1-3)
 bool ScriptDesktopTH3Got( Script::CStruct *pParams, Script::CScript *pScript )

@@ -23,9 +23,27 @@ from thps4_to_thug import fix_randoms, skip, crc
 # THUG level -> THPS3 level folder (Levels\<Foun>\foun.qb)
 LEVELS = {'rt_found': 'Foun', 'rt_th3can': 'Can', 'rt_rio': 'Rio', 'rt_sub': 'Sub', 'rt_th3ap': 'Ap', 'rt_si': 'SI', 'rt_la': 'LA', 'rt_tok': 'Tok', 'rt_crushp': 'Shp'}
 
+# Levels that take THPS3's whole level script set, not only its peds': every
+# node's TriggerScript and what it calls replaces ReTHAWed's version, and the
+# level's objects start as THPS3 starts them (node_created). ReTHAWed left
+# their goal objects (Suburbia's axe, boards, branches) to its own goal
+# scripts, which never run in the Pro Skater 3 career.
+def level_options(L):
+    """th3_levels/<L>.txt '+option' lines (+all_triggers, +thps3_created)."""
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'th3_levels', L + '.txt')
+    return {l.split('#')[0].strip()[1:] for l in open(f) if l.startswith('+')} if os.path.exists(f) else set()
+
+
+# Levels that run THPS3's whole script set and its CreatedAtStart (Suburbia)
+FULL = {L for L in ('rt_sub', 'rt_found', 'rt_la', 'rt_si', 'rt_th3can', 'rt_rio', 'rt_tok', 'rt_th3ap', 'rt_crushp')
+        if 'all_triggers' in level_options(L)}
+
 C_NODEARRAY, C_NAME, C_CLASS, C_TYPE = crc('NodeArray'), crc('Name'), crc('Class'), crc('Type')
 C_TRIGGER, C_CREATED, C_PED = crc('TriggerScript'), crc('CreatedAtStart'), crc('Pedestrian')
 ANIM_SET = 'animload_th3_ped'
+# The Pro Skater 3 career's own (custom_music.cpp: DesktopTH3Got): THPS3's
+# call SetGoal with THPS3's goal numbers, which THUG's career doesn't know.
+DESKTOP_OWN = {crc(n) for n in ('Got_TrickSpot', 'Got_Scripted1', 'Got_Scripted2', 'Got_Scripted3')}
 
 # THPS3 scripts a level's goals need beyond its peds and controllers: they
 # replace ReTHAWed's guesses of the same name (ReTHAWed's run goals through
@@ -46,6 +64,12 @@ LEVEL_SCRIPTS = {
 # are skipped): never imported, so THPS3's loading scripts skip them.
 GLUE_OWNED = {crc(n) for n in ('SetUpSkaterDefaults', 'CreateSkateLines', 'CreateDeckIcon',
                                'CreateSecretTape', 'CreateTrickPoints')}
+
+# Levels whose goal and event scripts all come from THPS3 (every script of its
+# level qb and its designer's <prefix>* scripts), not ReTHAWed's rewrites: those
+# lean on THAW helpers (z_<zone>_rethawed.qb) THUG lacks, so the goals never
+# fired. Other levels: ped and controller scripts only.
+THPS3_SCRIPTS = {'rt_found': ('CJR_Foun_',)}
 
 
 def top_items(d):
@@ -164,6 +188,35 @@ def name_strings(d):
 C_GAMEOBJ, C_MODEL = crc('GameObject'), crc('Model')
 
 
+def node_fields(d):
+    """THPS3 level qb -> [{field: value}] for every node (names as checksums,
+    bare flags True)."""
+    i = d.find(b'\x16' + struct.pack('<I', C_NODEARRAY) + b'\x07')
+    out = []
+    if i < 0:
+        return out
+    i += 6
+    depth, f = 0, None
+    while i < len(d) and d[i]:
+        t = d[i]
+        if t == 3:
+            depth += 1
+            if depth == 1: f = {}
+        elif t == 4:
+            if depth == 1: out.append(f)
+            depth -= 1
+        elif t == 6 and depth == 0:
+            break
+        elif t == 0x16 and depth == 1:
+            c = struct.unpack_from('<I', d, i + 1)[0]
+            if d[i + 5] == 7 and d[i + 6] == 0x16:
+                f[c] = struct.unpack_from('<I', d, i + 7)[0]
+            elif d[i + 5] != 7:
+                f[c] = True
+        i = skip(d, i, 4)
+    return out
+
+
 def controller_nodes(d):
     """THPS3 level qb -> {node name: (TriggerScript, CreatedAtStart)} for its
     model-less GameObjects: script-only controllers (Foundry's valve booth
@@ -258,6 +311,42 @@ def drop_culling(b):
     return bytes(b)
 
 
+C_VEHICLE = crc('Vehicle')
+
+
+def vehicle_nodes(d):
+    """THPS3 level qb -> {node name: (model, TriggerScript or None, CreatedAtStart)}
+    for its vehicles (Tokyo's cars, bullet trains and jets: Model = "buick_blue")."""
+    i = d.find(b'\x16' + struct.pack('<I', C_NODEARRAY) + b'\x07')
+    out = {}
+    if i < 0:
+        return out
+    i += 6
+    depth, f = 0, None
+    while i < len(d) and d[i]:
+        t = d[i]
+        if t == 3:
+            depth += 1
+            if depth == 1: f = {}
+        elif t == 4:
+            if depth == 1 and f.get(C_CLASS) == C_VEHICLE and C_NAME in f and isinstance(f.get(C_MODEL), str):
+                out[f[C_NAME]] = (f[C_MODEL], f.get(C_TRIGGER), C_CREATED in f)
+            depth -= 1
+        elif t == 6 and depth == 0:
+            break
+        elif t == 0x16 and depth == 1:
+            c = struct.unpack_from('<I', d, i + 1)[0]
+            if d[i + 5] == 7 and d[i + 6] == 0x16:
+                f[c] = struct.unpack_from('<I', d, i + 7)[0]
+            elif d[i + 5] == 7 and d[i + 6] == 0x1b:
+                n = struct.unpack_from('<I', d, i + 7)[0]
+                f[c] = d[i + 11:i + 10 + n].decode('latin1')
+            else:
+                f[c] = True
+        i = skip(d, i, 4)
+    return out
+
+
 def refs(b):
     i, out = 0, set()
     while i < len(b):
@@ -274,7 +363,8 @@ def level_take(L):
     f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'th3_levels', L + '.txt')
     if not os.path.exists(f):
         return []
-    return [crc(l.split('#')[0].strip()) for l in open(f) if l.split('#')[0].strip()]
+    names = [l.split('#')[0].strip() for l in open(f)]
+    return [crc(n) for n in names if n and not n.startswith('+')]  # +option lines: level_options
 
 
 C_LOADSOUND = crc('LoadSound')
@@ -319,17 +409,35 @@ class Level:
         self.peds = ped_nodes(lq)
         self.names = name_strings(lq)
         self.controllers = controller_nodes(lq)
+        self.vehicles = vehicle_nodes(lq)
         self.triggers = node_triggers(lq)
         self.pool = pool
-        self.thug = thug = defined_names(thug_scripts) | cfunc_names() | runtime_names()
+        self.thug = thug = defined_names(thug_scripts) | cfunc_names() | runtime_names() | DESKTOP_OWN
         todo = [s for _, s, _ in self.peds.values() if s in pool] + \
             [s for s, _ in self.controllers.values() if s in pool] + \
             [s for s in level_take(L) if s in pool] + \
             [crc(n) for n in LEVEL_SCRIPTS.get(L, ()) if crc(n) in pool] + \
             [c for n in LEVEL_SCRIPTS.get(L, ()) if n.endswith('*') for c, m in self.names.items()
-             if c in pool and m.lower().startswith(n[:-1].lower())]
+             if c in pool and m.lower().startswith(n[:-1].lower())] + \
+            [s for _, s, _ in self.vehicles.values() if s in pool]
         thug |= GLUE_OWNED
         self.sounds = startup_sounds(pool.get(crc(lv + '_Startup')))
+        if L in THPS3_SCRIPTS:
+            todo += [c for c, b in top_items(lq).items() if b[0] == 0x23]
+            nm = {}
+            for f in sorted(os.listdir(sc)):
+                if f.lower().endswith('.qb'):
+                    nm.update(name_strings(open(os.path.join(sc, f), 'rb').read()))
+            todo += [c for c, n in nm.items() if c in pool and pool[c][0] == 0x23
+                     and n.lower().startswith(tuple(p.lower() for p in THPS3_SCRIPTS[L]))]
+        # {node name: CreatedAtStart} in THPS3, for FULL levels
+        self.created = {}
+        if L in FULL:
+            for f in node_fields(lq):
+                if C_NAME in f:
+                    self.created[f[C_NAME]] = C_CREATED in f
+                if f.get(C_TRIGGER) in pool:
+                    todo.append(f[C_TRIGGER])
         self.items = {}
         self.thug_kept = set()
         self.take(todo)

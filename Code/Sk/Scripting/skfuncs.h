@@ -198,6 +198,11 @@ bool ScriptDesktopTH3AvoidDir(Script::CStruct *pParams, Script::CScript *pScript
 bool ScriptDesktopTH3VarSet(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3VarInc(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3VarGE(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3VarEQ(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3VarGT(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3VarLT(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3VarDec(Script::CStruct *pParams, Script::CScript *pScript);
+bool ScriptDesktopTH3Panel(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3InCareer(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopClassicRules(Script::CStruct *pParams, Script::CScript *pScript);
 bool ScriptDesktopTH3GetGoal(Script::CStruct *pParams, Script::CScript *pScript);

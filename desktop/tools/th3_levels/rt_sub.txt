@@ -1,0 +1,10 @@
+# THPS3 Suburbia (Levels\Sub\sub.qb, Scripts\alf_scripts.qb): the level runs
+# THPS3's own scripts (th3_import.level_options).
+#
+# ReTHAWed rewrote Suburbia's goals for its own goal system: the Thin Man's
+# axe, the boarded door and blockers, the dish branches only appear through
+# ReTHAWed's goal scripts, which never run in the Pro Skater 3 career, and its
+# branch and pumpkin scripts skip THPS3's counters and cutscenes (Cam_Sat01,
+# the Thin Man chopping the door, the pumpkin count).
++all_triggers
++thps3_created
